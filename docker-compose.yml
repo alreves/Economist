@@ -32,6 +32,18 @@ services:
       ConnectionStrings__EconomistDb: "Host=db;Port=5432;Database=economist;Username=postgres;Password=postgres"
     ports:
       - "8080:8080"
+
+  client:
+    build:
+      context: ./Client
+      dockerfile: Dockerfile
+    image: economist-client:dev
+    container_name: economist-client
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "8081:80"
 volumes:
   economist-pgdata:
 

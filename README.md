@@ -11,8 +11,8 @@ ASP.NET Core Web API with EF Core + PostgreSQL, plus a Docker setup.
 - `Economist.Data.Tests` — unit tests for services (xUnit + EF Core InMemory)
 - `Api.Tests` — controller unit tests (xUnit + Moq) and API integration tests (WebApplicationFactory)
 - `Economist.slnx` — solution file
-- `Dockerfile` / `docker-compose.yml` — containerized run with PostgreSQL
+- `Client/` — Vue 3 + Vite web UI (left menu, Subdivisions CRUD)
+- `Dockerfile`, `Client/Dockerfile` / `docker-compose.yml` — containerized run with PostgreSQL
 
-## Tests
-
+## Docker
 
