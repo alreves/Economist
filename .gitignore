@@ -5,4 +5,7 @@ obj/
 *.suo
 *.nupkg
 .dockerconfig/
+client/node_modules/
+client/dist/
+client/*.local
 
