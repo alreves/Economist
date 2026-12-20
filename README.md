@@ -4,6 +4,7 @@ ASP.NET Core Web API with EF Core + PostgreSQL, plus a Docker setup.
 
 ## Structure
 
+- `Server/` — .NET solution and projects
 - `Api` — web API project (controllers, DI, configuration)
 - `Economist.Data` — application data layer (DTOs, services behind interfaces, DI registration)
 - `Economist.DataAccess` — EF Core model (DbContext, entities, migrations)
@@ -13,4 +14,5 @@ ASP.NET Core Web API with EF Core + PostgreSQL, plus a Docker setup.
 - `Dockerfile` / `docker-compose.yml` — containerized run with PostgreSQL
 
 ## Tests
+
 

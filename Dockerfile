@@ -7,16 +7,16 @@ ENV ASPNETCORE_URLS=http://+:8080 \
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
-COPY Economist.slnx .
-COPY Api/Api.csproj Api/
-COPY Economist.Data/Economist.Data.csproj Economist.Data/
-COPY Economist.DataAccess/Economist.DataAccess.csproj Economist.DataAccess/
+COPY Server/Economist.slnx Server/
+COPY Server/Api/Api.csproj Server/Api/
+COPY Server/Economist.Data/Economist.Data.csproj Server/Economist.Data/
+COPY Server/Economist.DataAccess/Economist.DataAccess.csproj Server/Economist.DataAccess/
 
-RUN dotnet restore Api/Api.csproj
+RUN dotnet restore Server/Api/Api.csproj
 
 COPY . .
 
-RUN dotnet publish Api/Api.csproj -c Release -o /app/publish /p:UseAppHost=false
+RUN dotnet publish Server/Api/Api.csproj -c Release -o /app/publish /p:UseAppHost=false
 
 FROM runtime AS final
 WORKDIR /app
