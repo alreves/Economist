@@ -1,0 +1,16 @@
+using Economist.Data.Models;
+
+namespace Economist.Data.Services;
+
+public interface ISubdivisionService
+{
+    Task<IReadOnlyList<SubdivisionDto>> GetAllAsync(CancellationToken cancellationToken = default);
+
+    Task<SubdivisionDto?> GetByIdAsync(int id, CancellationToken cancellationToken = default);
+
+    Task<SubdivisionDto> CreateAsync(SaveSubdivisionDto model, CancellationToken cancellationToken = default);
+
+    Task<SubdivisionDto?> UpdateAsync(int id, SaveSubdivisionDto model, CancellationToken cancellationToken = default);
+
+    Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default);
+}

@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="Api/Api.csproj" />
+  <Project Path="Economist.Data/Economist.Data.csproj" />
+  <Project Path="Economist.DataAccess/Economist.DataAccess.csproj" />
+</Solution>

@@ -1,0 +1,37 @@
+services:
+  db:
+    image: postgres:17
+    container_name: economist-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: economist
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - economist-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d economist"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: economist-api:dev
+    container_name: economist-api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__EconomistDb: "Host=db;Port=5432;Database=economist;Username=postgres;Password=postgres"
+    ports:
+      - "8080:8080"
+volumes:
+  economist-pgdata:
+
