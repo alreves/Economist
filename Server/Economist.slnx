@@ -1,6 +1,7 @@
 <Solution>
   <Project Path="Api.Tests/Api.Tests.csproj" />
   <Project Path="Api/Api.csproj" />
+  <Project Path="Auth/Auth.csproj" />
   <Project Path="Economist.Data.Tests/Economist.Data.Tests.csproj" />
   <Project Path="Economist.Data/Economist.Data.csproj" />
   <Project Path="Economist.DataAccess/Economist.DataAccess.csproj" />

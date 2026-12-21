@@ -1,6 +1,8 @@
 using Economist.Data;
 using Economist.DataAccess;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -11,6 +13,35 @@ builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
 builder.Services.AddEconomistData(builder.Configuration);
+
+// JWT bearer authentication against the separate Auth server (OpenIddict).
+var authAuthority = builder.Configuration["Auth:Authority"] ?? "http://localhost:5034";
+var authAudience = builder.Configuration["Auth:Audience"] ?? "economist-api";
+
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.Authority = authAuthority;
+        options.Audience = authAudience;
+        options.RequireHttpsMetadata = false;
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = builder.Configuration.GetValue("Auth:ValidateIssuer", true),
+            ValidIssuer = builder.Configuration["Auth:Issuer"] ?? authAuthority,
+            ValidateAudience = true,
+            ValidAudience = authAudience,
+            ValidateLifetime = true,
+        };
+    });
+
+builder.Services.AddAuthorization(options =>
+{
+    // Everything except /health requires an authenticated user by default.
+    options.FallbackPolicy = new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .Build();
+});
 
 var app = builder.Build();
 
@@ -34,9 +65,10 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
+app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
+app.MapGet("/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
 
 app.MapControllers();
 

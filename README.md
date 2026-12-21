@@ -1,18 +1,64 @@
-# Economist API
+# Economist
 
-ASP.NET Core Web API with EF Core + PostgreSQL, plus a Docker setup.
+ASP.NET Core Web API with EF Core + PostgreSQL, a separate OpenIddict authentication server, and a Vue 3 web UI.
 
 ## Structure
 
 - `Server/` — .NET solution and projects
-- `Api` — web API project (controllers, DI, configuration)
+- `Api` — web API project (controllers, DI, JWT bearer validation)
+- `Auth` — separate authentication server based on OpenIddict (OIDC / OAuth 2.0, authorization code + PKCE)
 - `Economist.Data` — application data layer (DTOs, services behind interfaces, DI registration)
 - `Economist.DataAccess` — EF Core model (DbContext, entities, migrations)
 - `Economist.Data.Tests` — unit tests for services (xUnit + EF Core InMemory)
 - `Api.Tests` — controller unit tests (xUnit + Moq) and API integration tests (WebApplicationFactory)
 - `Economist.slnx` — solution file
-- `Client/` — Vue 3 + Vite web UI (left menu, Subdivisions CRUD)
-- `Dockerfile`, `Client/Dockerfile` / `docker-compose.yml` — containerized run with PostgreSQL
+- `Client/` — Vue 3 + Vite web UI (left menu, Subdivisions CRUD, popup login)
+- `Dockerfile`, `Auth.Dockerfile`, `Client/Dockerfile` / `docker-compose.yml` — containerized run with PostgreSQL
+
+## Authentication
+
+The `Auth` server is a standalone OpenIddict authorization server:
+
+- OIDC discovery is not exposed; endpoints are `/connect/authorize`, `/connect/token`,
+  `/connect/userinfo`, `/connect/endsession`.
+- Public client `economist-web` (authorization code flow with PKCE, refresh tokens).
+- Demo users are seeded: `admin` and `user` with password `Passw0rd!` (see `Seed:DemoPassword`).
+- The web UI signs in through a popup window: the popup opens the Auth server's
+  `/login` page, completes the authorization-code flow and posts the code back
+  to the opener via `Client/public/auth-callback.html`.
+- The API validates JWT access tokens against the Auth server (`Auth:Authority`, `Auth:Audience`).
+  All endpoints except `/health` require authentication.
 
 ## Docker
 
+```bash
+docker build -t economist-api:dev -f Dockerfile .
+docker build -t economist-auth:dev -f Auth.Dockerfile .
+docker build -t economist-client:dev -f Client/Dockerfile Client
+docker compose up -d --no-build
+```
+
+- API: http://localhost:8080 (OpenAPI at http://localhost:8080/openapi/v1.json in Development)
+- Auth: http://localhost:8090
+- UI: http://localhost:8081 (nginx serves the SPA and proxies `/api`, `/connect` and `/api/account`)
+
+## Run locally
+
+```bash
+# Auth server (http://localhost:5034)
+cd Server/Auth && dotnet run
+
+# API (http://localhost:5033)
+cd Server/Api && dotnet run
+
+# Client (http://localhost:5173)
+cd Client && npm install && npm run dev
+```
+
+The Vite dev server proxies `/connect` and `/api/account` to the Auth server and `/api` to the API.
+
+## Tests
+
+```bash
+dotnet test Server/Economist.slnx
+```
