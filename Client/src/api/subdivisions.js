@@ -1,10 +1,23 @@
+import { authStore, logout } from '../auth/authStore'
+
 const BASE_URL = '/api/subdivision'
 
 async function request(url, options = {}) {
+  const token = authStore.accessToken
+  const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) }
+  if (token) {
+    headers.Authorization = `Bearer ${token}`
+  }
+
   const response = await fetch(url, {
-    headers: { 'Content-Type': 'application/json' },
+    headers,
     ...options,
   })
+
+  if (response.status === 401) {
+    logout()
+    throw new Error('Unauthorized — please sign in again.')
+  }
 
   if (!response.ok) {
     let message = `Request failed with status ${response.status}`
@@ -16,7 +29,7 @@ async function request(url, options = {}) {
         message = body.title
       }
     } catch {
-      // ниbody — оставляем статус
+      // no body — keep the status message
     }
     throw new Error(message)
   }
@@ -59,3 +72,4 @@ export const subdivisionsApi = {
     return request('/health')
   },
 }
+
