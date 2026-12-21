@@ -22,6 +22,42 @@ namespace Economist.DataAccess.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Economist.DataAccess.Entities.IncomeExpensesItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsFolder")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int?>("ParentId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("TypeId")
+                        .HasColumnType("integer")
+                        .HasColumnName("type_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ParentId");
+
+                    b.ToTable("IncomeExpensesItems", (string)null);
+                });
+
             modelBuilder.Entity("Economist.DataAccess.Entities.Subdivision", b =>
                 {
                     b.Property<int>("Id")
@@ -51,6 +87,21 @@ namespace Economist.DataAccess.Migrations
                         .IsUnique();
 
                     b.ToTable("Subdivisions");
+                });
+
+            modelBuilder.Entity("Economist.DataAccess.Entities.IncomeExpensesItem", b =>
+                {
+                    b.HasOne("Economist.DataAccess.Entities.IncomeExpensesItem", "Parent")
+                        .WithMany("Children")
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("Parent");
+                });
+
+            modelBuilder.Entity("Economist.DataAccess.Entities.IncomeExpensesItem", b =>
+                {
+                    b.Navigation("Children");
                 });
 #pragma warning restore 612, 618
         }

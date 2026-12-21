@@ -195,12 +195,15 @@ button:disabled {
 }
 
 input,
+select,
 textarea {
   font: inherit;
   padding: 8px 10px;
   border: 1px solid var(--border);
   border-radius: 6px;
   width: 100%;
+  background: #fff;
+  color: var(--text);
 }
 
 textarea {

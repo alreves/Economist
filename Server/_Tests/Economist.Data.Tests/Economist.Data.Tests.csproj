@@ -20,7 +20,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Economist.Data\Economist.Data.csproj" />
+    <ProjectReference Include="..\..\Economist.Data\Economist.Data.csproj" />
   </ItemGroup>
 
 </Project>

@@ -8,6 +8,10 @@ export default defineConfig({
     port: 5173,
     proxy: {
       // Auth server (OpenIddict) endpoints
+      '/login': {
+        target: 'http://localhost:5034',
+        changeOrigin: true,
+      },
       '/connect': {
         target: 'http://localhost:5034',
         changeOrigin: true,
