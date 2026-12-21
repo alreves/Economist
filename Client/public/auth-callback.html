@@ -33,9 +33,16 @@
           window.opener.postMessage(payload, window.location.origin)
         }
 
-        // Give the opener a moment to process the message, then close the popup.
+        if (window.parent && window.parent !== window) {
+          // The SPA embeds this page in a hidden frame and listens on message events.
+          window.parent.postMessage(payload, window.location.origin)
+        }
+
+        // Give the receiving window a moment to process the message.
         setTimeout(function () {
-          window.close()
+          if (window.opener) {
+            window.close()
+          }
         }, 300)
       })()
     </script>

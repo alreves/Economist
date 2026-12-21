@@ -16,12 +16,19 @@ public class AccountController : Controller
         _db = db;
     }
 
-    public record LoginRequest(string UserName, string Password);
+    public class LoginRequest
+    {
+        public string UserName { get; set; } = string.Empty;
+
+        public string Password { get; set; } = string.Empty;
+    }
 
     [HttpPost("api/account/login")]
-    public async Task<IActionResult> Login([FromBody] LoginRequest request)
+    public async Task<IActionResult> Login([FromBody] LoginRequest? request)
     {
-        if (string.IsNullOrWhiteSpace(request.UserName) || string.IsNullOrWhiteSpace(request.Password))
+        if (request is null
+            || string.IsNullOrWhiteSpace(request.UserName)
+            || string.IsNullOrWhiteSpace(request.Password))
         {
             return BadRequest(new { error = "Username and password are required." });
         }

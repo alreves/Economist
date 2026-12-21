@@ -90,14 +90,43 @@ function parseJwt(token) {
 }
 
 /**
- * Opens the auth server login page in a popup window and completes the
- * authorization-code flow. Resolves with the token response when done.
+ * Signs the user in with username/password from the in-page JS modal, then
+ * completes the authorization-code flow in a hidden frame (no popup window).
  */
-export async function loginWithPopup() {
+export async function loginWithCredentials(userName, password) {
+  await signInWithPassword(userName, password)
+
   const verifier = randomString(48)
   const challenge = await sha256Challenge(verifier)
   const state = randomString(16)
 
+  const code = await authorizeWithHiddenFrame(authorizeUrl(challenge, state), state)
+  const token = await exchangeCode(code, verifier)
+
+  applyToken(token)
+  return authStore.user
+}
+
+async function signInWithPassword(userName, password) {
+  const response = await fetch(`${AUTH_BASE}/api/account/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ userName, password }),
+  })
+
+  if (!response.ok) {
+    let message = `Sign in failed (${response.status})`
+    try {
+      const body = await response.json()
+      message = body.error || message
+    } catch {
+      // ignore
+    }
+    throw new Error(message)
+  }
+}
+
+function authorizeUrl(challenge, state) {
   const params = new URLSearchParams({
     response_type: 'code',
     client_id: CLIENT_ID,
@@ -108,85 +137,57 @@ export async function loginWithPopup() {
     state,
   })
 
-  const url = `${AUTH_BASE}/connect/authorize?${params.toString()}`
+  return `${AUTH_BASE}/connect/authorize?${params.toString()}`
+}
 
-  const popup = window.open(url, 'economist-auth', 'width=420,height=580')
-  if (!popup) {
-    throw new Error('Popup was blocked. Please allow popups for this site.')
-  }
+function authorizeWithHiddenFrame(url, expectedState) {
+  return new Promise((resolve, reject) => {
+    const frame = document.createElement('iframe')
+    frame.src = url
+    frame.style.display = 'none'
+    frame.setAttribute('aria-hidden', 'true')
 
-  const code = await waitForCallback(popup, state)
+    const timeout = setTimeout(() => {
+      cleanup()
+      reject(new Error('Authentication timed out'))
+    }, 60_000)
 
-  const token = await exchangeCode(code, verifier)
+    function onMessage(event) {
+      if (event.origin !== window.location.origin) return
+      if (!event.data || event.data.type !== 'economist-auth') return
+      if (event.source && event.source !== frame.contentWindow) return
 
+      cleanup()
+
+      if (event.data.error) {
+        reject(new Error(event.data.error_description || event.data.error))
+      } else if (event.data.state !== expectedState) {
+        reject(new Error('Invalid state parameter'))
+      } else if (!event.data.code) {
+        reject(new Error('No authorization code returned'))
+      } else {
+        resolve(event.data.code)
+      }
+    }
+
+    function cleanup() {
+      clearTimeout(timeout)
+      window.removeEventListener('message', onMessage)
+      frame.remove()
+    }
+
+    window.addEventListener('message', onMessage)
+    document.body.appendChild(frame)
+  })
+}
+
+function applyToken(token) {
   authStore.accessToken = token.access_token
   authStore.idToken = token.id_token || ''
   authStore.refreshToken = token.refresh_token || ''
   authStore.expiresAt = Date.now() + (token.expires_in ?? 3600) * 1000
   authStore.user = readUser(token)
   persist()
-
-  return authStore.user
-}
-
-function waitForCallback(popup, expectedState) {
-  return new Promise((resolve, reject) => {
-    const origin = window.location.origin
-    const timer = setInterval(() => {
-      if (popup.closed) {
-        clearInterval(timer)
-        window.removeEventListener('message', onMessage)
-        reject(new Error('Login cancelled'))
-        return
-      }
-      // The popup is cross-origin (auth server), so we poll its location, which only
-      // throws once it navigates back to our own origin (the callback page).
-      try {
-        const href = popup.location.href
-        if (href && href.startsWith(origin)) {
-          clearInterval(timer)
-          window.removeEventListener('message', onMessage)
-          const callback = new URL(href)
-          const code = callback.searchParams.get('code')
-          const state = callback.searchParams.get('state')
-          const error = callback.searchParams.get('error')
-          popup.close()
-          if (error) {
-            reject(new Error(callback.searchParams.get('error_description') || error))
-            return
-          }
-          if (state !== expectedState) {
-            reject(new Error('Invalid state parameter'))
-            return
-          }
-          if (!code) {
-            reject(new Error('No authorization code returned'))
-            return
-          }
-          resolve(code)
-        }
-      } catch {
-        // cross-origin — expected until the popup returns to our origin
-      }
-    }, 300)
-
-    function onMessage(event) {
-      if (event.origin !== origin) return
-      if (event.data?.type === 'economist-auth') {
-        clearInterval(timer)
-        window.removeEventListener('message', onMessage)
-        if (event.data.error) {
-          reject(new Error(event.data.error))
-        } else if (event.data.state !== expectedState) {
-          reject(new Error('Invalid state parameter'))
-        } else {
-          resolve(event.data.code)
-        }
-      }
-    }
-
-    window.addEventListener('message', onMessage)
-  })
 }
 
 async function exchangeCode(code, verifier) {

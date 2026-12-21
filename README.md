@@ -12,7 +12,7 @@ ASP.NET Core Web API with EF Core + PostgreSQL, a separate OpenIddict authentica
 - `Economist.Data.Tests` — unit tests for services (xUnit + EF Core InMemory)
 - `Api.Tests` — controller unit tests (xUnit + Moq) and API integration tests (WebApplicationFactory)
 - `Economist.slnx` — solution file
-- `Client/` — Vue 3 + Vite web UI (left menu, Subdivisions CRUD, popup login)
+- `Client/` — Vue 3 + Vite web UI (left menu, Subdivisions CRUD, in-page login modal)
 - `Dockerfile`, `Auth.Dockerfile`, `Client/Dockerfile` / `docker-compose.yml` — containerized run with PostgreSQL
 
 ## Authentication
@@ -23,9 +23,10 @@ The `Auth` server is a standalone OpenIddict authorization server:
   `/connect/userinfo`, `/connect/endsession`.
 - Public client `economist-web` (authorization code flow with PKCE, refresh tokens).
 - Demo users are seeded: `admin` and `user` with password `Passw0rd!` (see `Seed:DemoPassword`).
-- The web UI signs in through a popup window: the popup opens the Auth server's
-  `/login` page, completes the authorization-code flow and posts the code back
-  to the opener via `Client/public/auth-callback.html`.
+- The web UI signs in through an in-page JS modal: it posts credentials to the
+  Auth server's `/api/account/login` endpoint, then completes the
+  authorization-code flow in a hidden frame and receives the code via
+  `Client/public/auth-callback.html`.
 - The API validates JWT access tokens against the Auth server (`Auth:Authority`, `Auth:Audience`).
   All endpoints except `/health` require authentication.
 

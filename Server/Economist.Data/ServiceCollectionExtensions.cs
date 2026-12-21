@@ -17,6 +17,7 @@ public static class ServiceCollectionExtensions
             options.UseNpgsql(connectionString));
 
         services.AddScoped<ISubdivisionService, SubdivisionService>();
+        services.AddScoped<IIncomeExpensesItemService, IncomeExpensesItemService>();
 
         return services;
     }

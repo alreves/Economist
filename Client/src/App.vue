@@ -7,6 +7,7 @@ import { authStore, loadAuth, isAuthenticated } from './auth/authStore'
 const menuItems = [
   { to: '/', label: 'Dashboard', icon: '📊' },
   { to: '/subdivisions', label: 'Subdivisions', icon: '🏢' },
+  { to: '/income-expenses-items', label: 'Income / Expenses', icon: '💶' },
 ]
 
 const user = computed(() => (isAuthenticated() ? authStore.user : null))

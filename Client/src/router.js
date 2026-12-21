@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import HomeView from './views/HomeView.vue'
 import SubdivisionsView from './views/SubdivisionsView.vue'
+import IncomeExpensesItemsView from './views/IncomeExpensesItemsView.vue'
 
 const routes = [
   { path: '/', name: 'home', component: HomeView, meta: { title: 'Dashboard' } },
@@ -9,6 +10,12 @@ const routes = [
     name: 'subdivisions',
     component: SubdivisionsView,
     meta: { title: 'Subdivisions' },
+  },
+  {
+    path: '/income-expenses-items',
+    name: 'income-expenses-items',
+    component: IncomeExpensesItemsView,
+    meta: { title: 'Income / Expenses' },
   },
   { path: '/:pathMatch(.*)*', redirect: '/' },
 ]
