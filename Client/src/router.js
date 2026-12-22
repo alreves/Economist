@@ -10,7 +10,7 @@ const routes = [
     path: '/subdivisions',
     name: 'subdivisions',
     component: SubdivisionsView,
-    meta: { title: 'Subdivisions' },
+    meta: { title: 'Подразделения' },
   },
   {
     path: '/income-expenses-items',

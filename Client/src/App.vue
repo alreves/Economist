@@ -6,7 +6,7 @@ import { authStore } from './auth/authStore'
 
 const menuItems = [
   { to: '/', label: 'Dashboard', icon: '📊' },
-  { to: '/subdivisions', label: 'Subdivisions', icon: '🏢' },
+  { to: '/subdivisions', label: 'Подразделения', icon: '🏢' },
   { to: '/income-expenses-items', label: 'Income / Expenses', icon: '💶' },
 ]
 

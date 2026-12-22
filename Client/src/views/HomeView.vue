@@ -36,7 +36,7 @@ onMounted(checkHealth)
       </p>
       <p v-if="error" class="error">{{ error }}</p>
       <p class="muted">
-        Use the menu on the left to manage subdivisions.
+        Используйте меню слева для управления подразделениями.
       </p>
     </div>
   </div>

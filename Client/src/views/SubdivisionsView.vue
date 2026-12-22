@@ -78,15 +78,15 @@ onMounted(load)
 <template>
   <div>
     <div class="page-header">
-      <h1>Subdivisions</h1>
-      <button class="primary" @click="openCreate">New subdivision</button>
+      <h1>Подразделения</h1>
+      <button class="primary" @click="openCreate">Создать подразделение</button>
     </div>
 
     <p v-if="error" class="error">{{ error }}</p>
 
     <div v-if="showForm" class="card" style="margin-bottom: 20px">
       <h2 style="margin-top: 0; font-size: 1.1rem">
-        {{ editingId === null ? 'Create subdivision' : 'Edit subdivision' }}
+        {{ editingId === null ? 'Создать подразделение' : 'Редактировать подразделение' }}
       </h2>
       <form @submit.prevent="save">
         <div class="form-field">
@@ -131,7 +131,7 @@ onMounted(load)
           </tr>
         </tbody>
       </table>
-      <p v-else class="muted">No subdivisions yet.</p>
+      <p v-else class="muted">Подразделений пока нет.</p>
     </div>
   </div>
 </template>
