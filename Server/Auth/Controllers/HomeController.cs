@@ -85,6 +85,21 @@ public class HomeController : Controller
         var errorEl = document.getElementById('error')
         var button = form.querySelector('button')
 
+        function getSafeReturnUrl() {
+          var value = new URLSearchParams(window.location.search).get('ReturnUrl')
+          if (!value || value.charAt(0) !== '/' || value.charAt(1) === '/' || value.indexOf('\\') !== -1) {
+            return '/'
+          }
+
+          try {
+            var target = new URL(value, window.location.origin)
+            if (target.origin !== window.location.origin) return '/'
+            return target.pathname + target.search + target.hash
+          } catch (ex) {
+            return '/'
+          }
+        }
+
         form.addEventListener('submit', async function (e) {
           e.preventDefault()
           errorEl.style.display = 'none'
@@ -105,8 +120,8 @@ public class HomeController : Controller
               throw new Error(body.error || 'Sign in failed')
             }
 
-            // Return to the original authorize request.
-            window.location.replace(new URLSearchParams(window.location.search).get('ReturnUrl') || '/')
+            // Return to the protected UI path that originally requested login.
+            window.location.replace(getSafeReturnUrl())
           } catch (ex) {
             errorEl.textContent = ex.message
             errorEl.style.display = 'block'

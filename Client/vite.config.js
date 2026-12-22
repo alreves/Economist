@@ -1,23 +1,82 @@
+import http from 'node:http'
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
+const AUTH_TARGET = 'http://localhost:5034'
+
+function checkSession(cookie) {
+  return new Promise((resolve, reject) => {
+    const request = http.get(
+      AUTH_TARGET + '/api/account/me',
+      { headers: cookie ? { cookie } : {} },
+      (response) => {
+        response.resume()
+        resolve(response.statusCode || 500)
+      },
+    )
+
+    request.on('error', reject)
+  })
+}
+
+function authGate() {
+  return {
+    name: 'economist-auth-gate',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use(async (req, res, next) => {
+        const requestUrl = req.url || '/'
+        const pathname = new URL(requestUrl, AUTH_TARGET).pathname
+
+        if (
+          pathname === '/login' ||
+          pathname === '/health' ||
+          pathname.startsWith('/api/') ||
+          pathname.startsWith('/connect/')
+        ) {
+          next()
+          return
+        }
+
+        try {
+          const status = await checkSession(req.headers.cookie)
+
+          if (status >= 200 && status < 300) {
+            next()
+          } else if (status === 401) {
+            res.statusCode = 302
+            res.setHeader('Location', `/login?ReturnUrl=${encodeURIComponent(requestUrl)}`)
+            res.end()
+          } else {
+            res.statusCode = 503
+            res.end('Authentication service unavailable')
+          }
+        } catch {
+          res.statusCode = 503
+          res.end('Authentication service unavailable')
+        }
+      })
+    },
+  }
+}
+
 // https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [authGate(), vue()],
   server: {
     port: 5173,
     proxy: {
       // Auth server (OpenIddict) endpoints
       '/login': {
-        target: 'http://localhost:5034',
+        target: AUTH_TARGET,
         changeOrigin: true,
       },
       '/connect': {
-        target: 'http://localhost:5034',
+        target: AUTH_TARGET,
         changeOrigin: true,
       },
       '/api/account': {
-        target: 'http://localhost:5034',
+        target: AUTH_TARGET,
         changeOrigin: true,
       },
       '/api': {

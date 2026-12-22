@@ -12,7 +12,7 @@ ASP.NET Core Web API with EF Core + PostgreSQL, a separate OpenIddict authentica
 - `Economist.Data.Tests` — unit tests for services (xUnit + EF Core InMemory)
 - `Api.Tests` — controller unit tests (xUnit + Moq) and API integration tests (WebApplicationFactory)
 - `Economist.slnx` — solution file
-- `Client/` — Vue 3 + Vite web UI (left menu, Subdivisions CRUD, in-page login modal)
+- `Client/` — Vue 3 + Vite web UI (left menu, Subdivisions CRUD, authenticated SPA)
 - `Dockerfile`, `Auth.Dockerfile`, `Client/Dockerfile` / `docker-compose.yml` — containerized run with PostgreSQL
 
 ## Authentication
@@ -23,9 +23,13 @@ The `Auth` server is a standalone OpenIddict authorization server:
   `/connect/userinfo`, `/connect/endsession`.
 - Public client `economist-web` (authorization code flow with PKCE, refresh tokens).
 - Demo users are seeded: `admin` and `user` with password `Passw0rd!` (see `Seed:DemoPassword`).
-- The web UI signs in through an in-page JS modal: it posts credentials to the
-  Auth server's `/api/account/login` endpoint, then completes the
-  authorization-code flow in a hidden frame and receives the code via
+- The web UI itself is served only after authentication. Nginx (and the Vite
+  dev server) validates the login cookie through `/api/account/me` before
+  serving `index.html` or any SPA asset. Anonymous requests are redirected to
+  the Auth server's `/login` page with a safe local `ReturnUrl`.
+- The hosted login page posts credentials to `/api/account/login`. After the
+  redirect back to the SPA, the client obtains an access token through the
+  authorization-code flow in a hidden frame, receiving the code via
   `Client/public/auth-callback.html`.
 - The API validates JWT access tokens against the Auth server (`Auth:Authority`, `Auth:Audience`).
   All endpoints except `/health` require authentication.
@@ -56,7 +60,8 @@ cd Server/Api && dotnet run
 cd Client && npm install && npm run dev
 ```
 
-The Vite dev server proxies `/connect` and `/api/account` to the Auth server and `/api` to the API.
+The Vite dev server also checks `/api/account/me` before serving the UI, proxies
+`/connect` and `/api/account` to the Auth server, and proxies `/api` to the API.
 
 ## Tests
 

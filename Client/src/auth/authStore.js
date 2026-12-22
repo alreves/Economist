@@ -36,27 +36,31 @@ export const authStore = reactive({
   expiresAt: 0,
   user: null,
   initialized: false,
+  authenticated: false,
 })
 
 export function isAuthenticated() {
+  return authStore.authenticated && hasFreshAccessToken()
+}
+
+function hasFreshAccessToken() {
   return !!authStore.accessToken && Date.now() < authStore.expiresAt - 30_000
 }
 
-export function currentUser() {
-  return authStore.user
-}
-
-export function loadAuth() {
+function loadStoredAuth() {
   try {
     const raw = sessionStorage.getItem(STORAGE_KEY)
     if (raw) {
       const data = JSON.parse(raw)
-      Object.assign(authStore, data)
+      authStore.accessToken = data.accessToken || ''
+      authStore.idToken = data.idToken || ''
+      authStore.refreshToken = data.refreshToken || ''
+      authStore.expiresAt = Number(data.expiresAt) || 0
+      authStore.user = data.user || null
     }
   } catch {
     // ignore corrupted storage
   }
-  authStore.initialized = true
 }
 
 function persist() {
@@ -89,41 +93,141 @@ function parseJwt(token) {
   }
 }
 
-/**
- * Signs the user in with username/password from the in-page JS modal, then
- * completes the authorization-code flow in a hidden frame (no popup window).
- */
-export async function loginWithCredentials(userName, password) {
-  await signInWithPassword(userName, password)
+function tokenBelongsToUser(user) {
+  const token = authStore.idToken || authStore.accessToken
+  if (!token) return false
+
+  const claims = parseJwt(token)
+  return claims.preferred_username === user.username || claims.name === user.username
+}
+
+async function acquireAccessToken() {
+  if (authStore.refreshToken) {
+    try {
+      const token = await requestToken(
+        new URLSearchParams({
+          grant_type: 'refresh_token',
+          client_id: CLIENT_ID,
+          refresh_token: authStore.refreshToken,
+        }),
+      )
+      applyToken(token)
+      return
+    } catch {
+      authStore.refreshToken = ''
+    }
+  }
 
   const verifier = randomString(48)
   const challenge = await sha256Challenge(verifier)
   const state = randomString(16)
 
   const code = await authorizeWithHiddenFrame(authorizeUrl(challenge, state), state)
-  const token = await exchangeCode(code, verifier)
+  const token = await requestToken(
+    new URLSearchParams({
+      grant_type: 'authorization_code',
+      client_id: CLIENT_ID,
+      redirect_uri: redirectUri(),
+      code,
+      code_verifier: verifier,
+    }),
+  )
 
   applyToken(token)
-  return authStore.user
 }
 
-async function signInWithPassword(userName, password) {
-  const response = await fetch(`${AUTH_BASE}/api/account/login`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ userName, password }),
+function sessionUser(user) {
+  return {
+    name: user.displayName || user.userName || 'user',
+    username: user.userName || '',
+  }
+}
+
+async function restoreSession() {
+  loadStoredAuth()
+
+  const response = await fetch(`${AUTH_BASE}/api/account/me`, {
+    credentials: AUTH_BASE ? 'include' : 'same-origin',
+    cache: 'no-store',
   })
 
-  if (!response.ok) {
-    let message = `Sign in failed (${response.status})`
-    try {
-      const body = await response.json()
-      message = body.error || message
-    } catch {
-      // ignore
-    }
-    throw new Error(message)
+  if (response.status === 401) {
+    clearAuth()
+    authStore.initialized = true
+    return false
   }
+
+  if (!response.ok) {
+    throw new Error(`Unable to verify the session (${response.status}).`)
+  }
+
+  const user = sessionUser(await response.json())
+  authStore.user = user
+
+  // A new login can replace the server-side identity while sessionStorage
+  // still contains the previous user's tokens. Do not reuse those tokens.
+  if (!tokenBelongsToUser(user)) {
+    authStore.accessToken = ''
+    authStore.idToken = ''
+    authStore.refreshToken = ''
+    authStore.expiresAt = 0
+  }
+
+  if (!hasFreshAccessToken()) {
+    await acquireAccessToken()
+  }
+
+  authStore.user = user
+  authStore.authenticated = true
+  authStore.initialized = true
+  persist()
+  return true
+}
+
+let initializationPromise = null
+
+/**
+ * Validates the server-side login cookie before any part of the SPA is
+ * rendered. If the cookie is still valid but the short-lived access token is
+ * absent or expired, a new token is obtained through the authorization flow.
+ */
+export function initializeAuth() {
+  if (authStore.initialized) {
+    return Promise.resolve(authStore.authenticated && hasFreshAccessToken())
+  }
+
+  if (!initializationPromise) {
+    initializationPromise = restoreSession().finally(() => {
+      initializationPromise = null
+    })
+  }
+
+  return initializationPromise
+}
+
+function clearAuth() {
+  authStore.accessToken = ''
+  authStore.idToken = ''
+  authStore.refreshToken = ''
+  authStore.expiresAt = 0
+  authStore.user = null
+  authStore.initialized = false
+  authStore.authenticated = false
+  sessionStorage.removeItem(STORAGE_KEY)
+}
+
+export function redirectToLogin(returnUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`) {
+  const safeReturnUrl =
+    typeof returnUrl === 'string' && returnUrl.startsWith('/') && !returnUrl.startsWith('//')
+      ? returnUrl
+      : '/'
+
+  window.location.replace(`/login?ReturnUrl=${encodeURIComponent(safeReturnUrl)}`)
+}
+
+export function invalidateSession() {
+  clearAuth()
+  redirectToLogin()
 }
 
 function authorizeUrl(challenge, state) {
@@ -190,15 +294,7 @@ function applyToken(token) {
   persist()
 }
 
-async function exchangeCode(code, verifier) {
-  const body = new URLSearchParams({
-    grant_type: 'authorization_code',
-    client_id: CLIENT_ID,
-    redirect_uri: redirectUri(),
-    code,
-    code_verifier: verifier,
-  })
-
+async function requestToken(body) {
   const response = await fetch(`${AUTH_BASE}/connect/token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -228,10 +324,15 @@ function readUser(token) {
 }
 
 export async function logout() {
-  authStore.accessToken = ''
-  authStore.idToken = ''
-  authStore.refreshToken = ''
-  authStore.expiresAt = 0
-  authStore.user = null
-  sessionStorage.removeItem(STORAGE_KEY)
+  const response = await fetch(`${AUTH_BASE}/api/account/logout`, {
+    method: 'POST',
+    credentials: AUTH_BASE ? 'include' : 'same-origin',
+  })
+
+  if (!response.ok) {
+    throw new Error(`Sign out failed (${response.status})`)
+  }
+
+  clearAuth()
+  redirectToLogin('/')
 }

@@ -1,8 +1,8 @@
 <script setup>
-import { computed, onMounted } from 'vue'
+import { computed } from 'vue'
 import { RouterLink, RouterView } from 'vue-router'
-import LoginPopup from './components/LoginPopup.vue'
-import { authStore, loadAuth, isAuthenticated } from './auth/authStore'
+import UserMenu from './components/UserMenu.vue'
+import { authStore } from './auth/authStore'
 
 const menuItems = [
   { to: '/', label: 'Dashboard', icon: '📊' },
@@ -10,11 +10,7 @@ const menuItems = [
   { to: '/income-expenses-items', label: 'Income / Expenses', icon: '💶' },
 ]
 
-const user = computed(() => (isAuthenticated() ? authStore.user : null))
-
-onMounted(() => {
-  loadAuth()
-})
+const user = computed(() => authStore.user)
 </script>
 
 <template>
@@ -35,7 +31,7 @@ onMounted(() => {
       </nav>
 
       <div class="sidebar-footer">
-        <LoginPopup :user="user" />
+        <UserMenu :user="user" />
       </div>
     </aside>
 

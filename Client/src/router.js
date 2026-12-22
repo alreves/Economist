@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import HomeView from './views/HomeView.vue'
 import SubdivisionsView from './views/SubdivisionsView.vue'
 import IncomeExpensesItemsView from './views/IncomeExpensesItemsView.vue'
+import { isAuthenticated, redirectToLogin } from './auth/authStore'
 
 const routes = [
   { path: '/', name: 'home', component: HomeView, meta: { title: 'Dashboard' } },
@@ -23,6 +24,13 @@ const routes = [
 const router = createRouter({
   history: createWebHistory(),
   routes,
+})
+
+router.beforeEach((to) => {
+  if (isAuthenticated()) return true
+
+  redirectToLogin(to.fullPath)
+  return false
 })
 
 router.afterEach((to) => {

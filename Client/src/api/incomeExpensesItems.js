@@ -1,4 +1,4 @@
-import { authStore, logout } from '../auth/authStore'
+import { authStore, invalidateSession } from '../auth/authStore'
 
 const BASE_URL = '/api/income-expenses-items'
 
@@ -15,7 +15,7 @@ async function request(url, options = {}) {
   })
 
   if (response.status === 401) {
-    logout()
+    invalidateSession()
     throw new Error('Unauthorized — please sign in again.')
   }
 
