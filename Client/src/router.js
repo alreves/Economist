@@ -5,7 +5,7 @@ import IncomeExpensesItemsView from './views/IncomeExpensesItemsView.vue'
 import { isAuthenticated, redirectToLogin } from './auth/authStore'
 
 const routes = [
-  { path: '/', name: 'home', component: HomeView, meta: { title: 'Dashboard' } },
+  { path: '/', name: 'home', component: HomeView, meta: { title: 'Главная' } },
   {
     path: '/subdivisions',
     name: 'subdivisions',
@@ -16,7 +16,7 @@ const routes = [
     path: '/income-expenses-items',
     name: 'income-expenses-items',
     component: IncomeExpensesItemsView,
-    meta: { title: 'Income / Expenses' },
+    meta: { title: 'Доходы / Расходы' },
   },
   { path: '/:pathMatch(.*)*', redirect: '/' },
 ]

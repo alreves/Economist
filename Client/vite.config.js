@@ -49,11 +49,11 @@ function authGate() {
             res.end()
           } else {
             res.statusCode = 503
-            res.end('Authentication service unavailable')
+            res.end('Сервис аутентификации недоступен')
           }
         } catch {
           res.statusCode = 503
-          res.end('Authentication service unavailable')
+          res.end('Сервис аутентификации недоступен')
         }
       })
     },

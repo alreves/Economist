@@ -16,11 +16,11 @@ async function request(url, options = {}) {
 
   if (response.status === 401) {
     invalidateSession()
-    throw new Error('Unauthorized — please sign in again.')
+    throw new Error('Требуется авторизация. Войдите снова.')
   }
 
   if (!response.ok) {
-    let message = `Request failed with status ${response.status}`
+    let message = `Ошибка запроса (код ${response.status})`
     try {
       const body = await response.json()
       if (body && body.errors) {

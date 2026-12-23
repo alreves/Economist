@@ -62,7 +62,7 @@ async function save() {
 }
 
 async function remove(item) {
-  if (!confirm(`Delete "${item.name}"?`)) return
+  if (!confirm(`Удалить подразделение "${item.name}"?`)) return
   error.value = ''
   try {
     await subdivisionsApi.remove(item.id)
@@ -79,7 +79,17 @@ onMounted(load)
   <div>
     <div class="page-header">
       <h1>Подразделения</h1>
-      <button class="primary" @click="openCreate">Создать подразделение</button>
+      <div class="actions header-actions">
+        <button
+          class="icon-button page-action primary"
+          type="button"
+          title="Создать подразделение"
+          aria-label="Создать подразделение"
+          @click="openCreate"
+        >
+          ➕
+        </button>
+      </div>
     </div>
 
     <p v-if="error" class="error">{{ error }}</p>
@@ -90,31 +100,31 @@ onMounted(load)
       </h2>
       <form @submit.prevent="save">
         <div class="form-field">
-          <label for="name">Name</label>
+          <label for="name">Наименование</label>
           <input id="name" v-model="form.name" maxlength="200" required />
         </div>
         <div class="form-field">
-          <label for="description">Description</label>
+          <label for="description">Описание</label>
           <textarea id="description" v-model="form.description" maxlength="2000" />
         </div>
         <div class="actions">
           <button type="submit" class="primary" :disabled="saving">
-            {{ saving ? 'Saving…' : 'Save' }}
+            {{ saving ? 'Сохранение…' : 'Сохранить' }}
           </button>
-          <button type="button" @click="closeForm" :disabled="saving">Cancel</button>
+          <button type="button" @click="closeForm" :disabled="saving">Отмена</button>
         </div>
       </form>
     </div>
 
     <div class="card">
-      <p v-if="loading" class="muted">Loading…</p>
+      <p v-if="loading" class="muted">Загрузка…</p>
       <table v-else-if="items.length">
         <thead>
           <tr>
-            <th>Name</th>
-            <th>Description</th>
-            <th>Created</th>
-            <th style="width: 160px">Actions</th>
+            <th>Наименование</th>
+            <th>Описание</th>
+            <th>Создано</th>
+            <th style="width: 180px">Действия</th>
           </tr>
         </thead>
         <tbody>
@@ -124,8 +134,24 @@ onMounted(load)
             <td>{{ new Date(item.createdAt).toLocaleDateString() }}</td>
             <td>
               <div class="actions">
-                <button @click="openEdit(item)">Edit</button>
-                <button class="danger" @click="remove(item)">Delete</button>
+                <button
+                  class="icon-button"
+                  type="button"
+                  title="Редактировать"
+                  aria-label="Редактировать"
+                  @click="openEdit(item)"
+                >
+                  ✏️
+                </button>
+                <button
+                  class="icon-button danger"
+                  type="button"
+                  title="Удалить"
+                  aria-label="Удалить"
+                  @click="remove(item)"
+                >
+                  🗑️
+                </button>
               </div>
             </td>
           </tr>

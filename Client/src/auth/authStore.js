@@ -138,7 +138,7 @@ async function acquireAccessToken() {
 
 function sessionUser(user) {
   return {
-    name: user.displayName || user.userName || 'user',
+    name: user.displayName || user.userName || 'пользователь',
     username: user.userName || '',
   }
 }
@@ -158,7 +158,7 @@ async function restoreSession() {
   }
 
   if (!response.ok) {
-    throw new Error(`Unable to verify the session (${response.status}).`)
+    throw new Error(`Не удалось проверить сессию (код ${response.status}).`)
   }
 
   const user = sessionUser(await response.json())
@@ -253,7 +253,7 @@ function authorizeWithHiddenFrame(url, expectedState) {
 
     const timeout = setTimeout(() => {
       cleanup()
-      reject(new Error('Authentication timed out'))
+      reject(new Error('Время ожидания аутентификации истекло.'))
     }, 60_000)
 
     function onMessage(event) {
@@ -266,9 +266,9 @@ function authorizeWithHiddenFrame(url, expectedState) {
       if (event.data.error) {
         reject(new Error(event.data.error_description || event.data.error))
       } else if (event.data.state !== expectedState) {
-        reject(new Error('Invalid state parameter'))
+        reject(new Error('Некорректный параметр состояния.'))
       } else if (!event.data.code) {
-        reject(new Error('No authorization code returned'))
+        reject(new Error('Сервер не вернул код авторизации.'))
       } else {
         resolve(event.data.code)
       }
@@ -302,7 +302,7 @@ async function requestToken(body) {
   })
 
   if (!response.ok) {
-    let message = `Token request failed (${response.status})`
+    let message = `Не удалось получить токен (код ${response.status})`
     try {
       const body = await response.json()
       message = body.error_description || body.error || message
@@ -318,7 +318,7 @@ async function requestToken(body) {
 function readUser(token) {
   const claims = token.id_token ? parseJwt(token.id_token) : parseJwt(token.access_token)
   return {
-    name: claims.name || claims.preferred_username || claims.sub || 'user',
+    name: claims.name || claims.preferred_username || claims.sub || 'пользователь',
     username: claims.preferred_username || claims.sub || '',
   }
 }
@@ -330,7 +330,7 @@ export async function logout() {
   })
 
   if (!response.ok) {
-    throw new Error(`Sign out failed (${response.status})`)
+    throw new Error(`Не удалось выйти (код ${response.status})`)
   }
 
   clearAuth()

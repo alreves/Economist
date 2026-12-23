@@ -18,6 +18,6 @@ initializeAuth()
   .catch(() => {
     const message = document.createElement('p')
     message.className = 'auth-startup-message'
-    message.textContent = 'Unable to verify your session. Please try again later.'
+    message.textContent = 'Не удалось проверить сессию. Повторите попытку позже.'
     appRoot.replaceChildren(message)
   })

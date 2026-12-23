@@ -30,13 +30,13 @@ public class AccountController : Controller
             || string.IsNullOrWhiteSpace(request.UserName)
             || string.IsNullOrWhiteSpace(request.Password))
         {
-            return BadRequest(new { error = "Username and password are required." });
+            return BadRequest(new { error = "Укажите имя пользователя и пароль." });
         }
 
         var user = await _db.Users.FirstOrDefaultAsync(x => x.UserName == request.UserName);
         if (user is null || !PasswordHasher.Verify(request.Password, user.PasswordHash))
         {
-            return Unauthorized(new { error = "Invalid username or password." });
+            return Unauthorized(new { error = "Неверное имя пользователя или пароль." });
         }
 
         var identity = new ClaimsIdentity(

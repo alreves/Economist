@@ -5,9 +5,9 @@ import UserMenu from './components/UserMenu.vue'
 import { authStore } from './auth/authStore'
 
 const menuItems = [
-  { to: '/', label: 'Dashboard', icon: '📊' },
+  { to: '/', label: 'Главная', icon: '📊' },
   { to: '/subdivisions', label: 'Подразделения', icon: '🏢' },
-  { to: '/income-expenses-items', label: 'Income / Expenses', icon: '💶' },
+  { to: '/income-expenses-items', label: 'Доходы / Расходы', icon: '💶' },
 ]
 
 const user = computed(() => authStore.user)

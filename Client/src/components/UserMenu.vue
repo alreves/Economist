@@ -16,7 +16,7 @@ async function signOut() {
   try {
     await logout()
   } catch (e) {
-    error.value = e.message || 'Sign out failed'
+    error.value = e.message || 'Не удалось выйти'
   } finally {
     signingOut.value = false
   }
@@ -27,7 +27,7 @@ async function signOut() {
   <div class="auth-box">
     <span class="auth-user">👤 {{ user.name }}</span>
     <button type="button" :disabled="signingOut" @click="signOut">
-      {{ signingOut ? 'Signing out…' : 'Sign out' }}
+      {{ signingOut ? 'Выход…' : 'Выйти' }}
     </button>
     <p v-if="error" class="auth-error">{{ error }}</p>
   </div>

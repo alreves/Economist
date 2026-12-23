@@ -1,20 +1,30 @@
-using Api.Controllers;
+using System.Net;
+using System.Net.Http.Json;
+using Api.Tests.Integration;
 using Economist.Data.Models;
 using Economist.Data.Services;
-using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Moq;
 
 namespace Api.Tests.Controllers;
 
-public class SubdivisionControllerTests
+public class SubdivisionControllerTests : IClassFixture<SubdivisionControllerTestFactory>, IDisposable
 {
-    private readonly Mock<ISubdivisionService> _serviceMock;
-    private readonly SubdivisionController _controller;
+    private readonly Mock<ISubdivisionService> _service;
+    private readonly HttpClient _client;
 
-    public SubdivisionControllerTests()
+    public SubdivisionControllerTests(SubdivisionControllerTestFactory factory)
     {
-        _serviceMock = new Mock<ISubdivisionService>();
-        _controller = new SubdivisionController(_serviceMock.Object);
+        _service = factory.Service;
+        _service.Reset();
+        _client = factory.CreateClient();
+    }
+
+    public void Dispose()
+    {
+        _client.Dispose();
     }
 
     [Fact]
@@ -24,34 +34,50 @@ public class SubdivisionControllerTests
         {
             new() { Id = 1, Name = "IT", CreatedAt = DateTime.UtcNow }
         };
-        _serviceMock.Setup(x => x.GetAllAsync(It.IsAny<CancellationToken>())).ReturnsAsync(items);
+        _service
+            .Setup(x => x.GetAllAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(items);
 
-        var result = await _controller.GetAll(CancellationToken.None);
+        var response = await _client.GetAsync("/api/subdivision");
 
-        var ok = Assert.IsType<OkObjectResult>(result.Result);
-        Assert.Same(items, ok.Value);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var actual = await response.Content.ReadFromJsonAsync<List<SubdivisionDto>>();
+        Assert.NotNull(actual);
+        var item = Assert.Single(actual!);
+        Assert.Equal(items[0].Id, item.Id);
+        Assert.Equal(items[0].Name, item.Name);
     }
 
     [Fact]
     public async Task GetById_ReturnsOk_WhenFound()
     {
         var item = new SubdivisionDto { Id = 5, Name = "IT", CreatedAt = DateTime.UtcNow };
-        _serviceMock.Setup(x => x.GetByIdAsync(5, It.IsAny<CancellationToken>())).ReturnsAsync(item);
+        _service
+            .Setup(x => x.GetByIdAsync(5, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(item);
 
-        var result = await _controller.GetById(5, CancellationToken.None);
+        var response = await _client.GetAsync("/api/subdivision/5");
 
-        var ok = Assert.IsType<OkObjectResult>(result.Result);
-        Assert.Same(item, ok.Value);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var actual = await response.Content.ReadFromJsonAsync<SubdivisionDto>();
+        Assert.NotNull(actual);
+        Assert.Equal(item.Id, actual!.Id);
+        Assert.Equal(item.Name, actual.Name);
     }
 
     [Fact]
     public async Task GetById_ReturnsNotFound_WhenMissing()
     {
-        _serviceMock.Setup(x => x.GetByIdAsync(999, It.IsAny<CancellationToken>())).ReturnsAsync((SubdivisionDto?)null);
+        _service
+            .Setup(x => x.GetByIdAsync(999, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((SubdivisionDto?)null);
 
-        var result = await _controller.GetById(999, CancellationToken.None);
+        var response = await _client.GetAsync("/api/subdivision/999");
 
-        Assert.IsType<NotFoundResult>(result.Result);
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        _service.Verify(
+            x => x.GetByIdAsync(999, It.IsAny<CancellationToken>()),
+            Times.Once);
     }
 
     [Fact]
@@ -59,13 +85,21 @@ public class SubdivisionControllerTests
     {
         var model = new SaveSubdivisionDto { Name = "Finance" };
         var created = new SubdivisionDto { Id = 10, Name = "Finance", CreatedAt = DateTime.UtcNow };
-        _serviceMock.Setup(x => x.CreateAsync(model, It.IsAny<CancellationToken>())).ReturnsAsync(created);
+        _service
+            .Setup(x => x.CreateAsync(
+                It.Is<SaveSubdivisionDto>(dto => dto.Name == "Finance"),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(created);
 
-        var result = await _controller.Create(model, CancellationToken.None);
+        var response = await _client.PostAsJsonAsync("/api/subdivision", model);
 
-        var createdResult = Assert.IsType<CreatedAtActionResult>(result.Result);
-        Assert.Equal(nameof(SubdivisionController.GetById), createdResult.ActionName);
-        Assert.Same(created, createdResult.Value);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.NotNull(response.Headers.Location);
+        Assert.Equal("/api/Subdivision/10", response.Headers.Location.AbsolutePath, ignoreCase: true);
+        var actual = await response.Content.ReadFromJsonAsync<SubdivisionDto>();
+        Assert.NotNull(actual);
+        Assert.Equal(created.Id, actual!.Id);
+        Assert.Equal(created.Name, actual.Name);
     }
 
     [Fact]
@@ -73,42 +107,84 @@ public class SubdivisionControllerTests
     {
         var model = new SaveSubdivisionDto { Name = "Updated" };
         var updated = new SubdivisionDto { Id = 3, Name = "Updated", CreatedAt = DateTime.UtcNow };
-        _serviceMock.Setup(x => x.UpdateAsync(3, model, It.IsAny<CancellationToken>())).ReturnsAsync(updated);
+        _service
+            .Setup(x => x.UpdateAsync(
+                3,
+                It.Is<SaveSubdivisionDto>(dto => dto.Name == "Updated"),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(updated);
 
-        var result = await _controller.Update(3, model, CancellationToken.None);
+        var response = await _client.PutAsJsonAsync("/api/subdivision/3", model);
 
-        var ok = Assert.IsType<OkObjectResult>(result.Result);
-        Assert.Same(updated, ok.Value);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var actual = await response.Content.ReadFromJsonAsync<SubdivisionDto>();
+        Assert.NotNull(actual);
+        Assert.Equal(updated.Id, actual!.Id);
+        Assert.Equal(updated.Name, actual.Name);
     }
 
     [Fact]
     public async Task Update_ReturnsNotFound_WhenMissing()
     {
         var model = new SaveSubdivisionDto { Name = "Updated" };
-        _serviceMock.Setup(x => x.UpdateAsync(999, model, It.IsAny<CancellationToken>())).ReturnsAsync((SubdivisionDto?)null);
+        _service
+            .Setup(x => x.UpdateAsync(
+                999,
+                It.IsAny<SaveSubdivisionDto>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync((SubdivisionDto?)null);
 
-        var result = await _controller.Update(999, model, CancellationToken.None);
+        var response = await _client.PutAsJsonAsync("/api/subdivision/999", model);
 
-        Assert.IsType<NotFoundResult>(result.Result);
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        _service.Verify(
+            x => x.UpdateAsync(
+                999,
+                It.IsAny<SaveSubdivisionDto>(),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
     }
 
     [Fact]
     public async Task Delete_ReturnsNoContent_WhenDeleted()
     {
-        _serviceMock.Setup(x => x.DeleteAsync(4, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        _service
+            .Setup(x => x.DeleteAsync(4, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
 
-        var result = await _controller.Delete(4, CancellationToken.None);
+        var response = await _client.DeleteAsync("/api/subdivision/4");
 
-        Assert.IsType<NoContentResult>(result);
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
     }
 
     [Fact]
     public async Task Delete_ReturnsNotFound_WhenMissing()
     {
-        _serviceMock.Setup(x => x.DeleteAsync(404, It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        _service
+            .Setup(x => x.DeleteAsync(404, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
 
-        var result = await _controller.Delete(404, CancellationToken.None);
+        var response = await _client.DeleteAsync("/api/subdivision/404");
 
-        Assert.IsType<NotFoundResult>(result);
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        _service.Verify(
+            x => x.DeleteAsync(404, It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+}
+
+public sealed class SubdivisionControllerTestFactory : ApiTestFactory
+{
+    public Mock<ISubdivisionService> Service { get; } = new();
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        base.ConfigureWebHost(builder);
+
+        builder.ConfigureServices(services =>
+        {
+            services.RemoveAll<ISubdivisionService>();
+            services.AddSingleton(Service.Object);
+        });
     }
 }

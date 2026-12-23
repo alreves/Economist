@@ -23,16 +23,16 @@ onMounted(checkHealth)
 <template>
   <div>
     <div class="page-header">
-      <h1>Dashboard</h1>
-      <button @click="checkHealth">Check API status</button>
+      <h1>Главная</h1>
+      <button @click="checkHealth">Проверить статус API</button>
     </div>
 
     <div class="card">
       <p>
-        API status:
-        <strong v-if="status === 'ok'" style="color: #16a34a">online</strong>
-        <strong v-else-if="status === 'down'" style="color: #dc2626">offline</strong>
-        <span v-else class="muted">checking…</span>
+        Статус API:
+        <strong v-if="status === 'ok'" style="color: #16a34a">доступен</strong>
+        <strong v-else-if="status === 'down'" style="color: #dc2626">недоступен</strong>
+        <span v-else class="muted">проверка…</span>
       </p>
       <p v-if="error" class="error">{{ error }}</p>
       <p class="muted">

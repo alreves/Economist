@@ -14,11 +14,11 @@ public class HomeController : Controller
 
     private static string LoginPageHtml() => """
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ru">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Economist — Sign in</title>
+    <title>Economist — Вход</title>
     <style>
       * { box-sizing: border-box; }
       body {
@@ -68,16 +68,16 @@ public class HomeController : Controller
   <body>
     <div class="card">
       <h1>Economist</h1>
-      <p class="sub">Sign in to continue</p>
+      <p class="sub">Войдите, чтобы продолжить</p>
       <form id="form">
         <p id="error" class="error" style="display: none"></p>
-        <label for="username">Username</label>
+        <label for="username">Имя пользователя</label>
         <input id="username" name="username" autocomplete="username" required />
-        <label for="password">Password</label>
+        <label for="password">Пароль</label>
         <input id="password" name="password" type="password" autocomplete="current-password" required />
-        <button type="submit">Sign in</button>
+        <button type="submit">Войти</button>
       </form>
-      <p class="hint">Demo users: admin / user, password: Passw0rd!</p>
+      <p class="hint">Демо-пользователи: admin / user, пароль: Passw0rd!</p>
     </div>
     <script>
       ;(function () {
@@ -117,7 +117,7 @@ public class HomeController : Controller
 
             if (!response.ok) {
               var body = await response.json().catch(function () { return {} })
-              throw new Error(body.error || 'Sign in failed')
+              throw new Error(body.error || 'Не удалось войти')
             }
 
             // Return to the protected UI path that originally requested login.

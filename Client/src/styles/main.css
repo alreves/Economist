@@ -194,6 +194,52 @@ button:disabled {
   cursor: not-allowed;
 }
 
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: #4b5563;
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.icon-button:hover {
+  background: #f3f4f6;
+  border-color: #e5e7eb;
+}
+
+.icon-button.danger {
+  color: #dc2626;
+}
+
+.icon-button.danger:hover {
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+
+.page-action {
+  width: 36px;
+  height: 36px;
+  font-size: 1.1rem;
+}
+
+.icon-button.primary {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #fff;
+}
+
+.icon-button.primary:hover {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+}
+
 .form-field {
   display: flex;
   flex-direction: column;

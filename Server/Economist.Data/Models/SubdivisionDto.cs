@@ -17,10 +17,10 @@ public class SubdivisionDto
 
 public class SaveSubdivisionDto
 {
-    [Required]
-    [MaxLength(200)]
+    [Required(ErrorMessage = "Поле «Наименование» обязательно.")]
+    [MaxLength(200, ErrorMessage = "Наименование не должно превышать 200 символов.")]
     public string Name { get; set; } = string.Empty;
 
-    [MaxLength(2000)]
+    [MaxLength(2000, ErrorMessage = "Описание не должно превышать 2000 символов.")]
     public string? Description { get; set; }
 }

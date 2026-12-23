@@ -13,8 +13,8 @@ const breadcrumbs = ref([])
 const form = reactive({ name: '', typeId: 1, parentId: null, isFolder: false })
 
 const TYPE_LABELS = {
-  1: 'Income',
-  2: 'Expenses',
+  1: 'Доход',
+  2: 'Расход',
 }
 
 function compareItems(a, b) {
@@ -26,8 +26,8 @@ function compareItems(a, b) {
 const currentItems = computed(() => [...items.value].sort(compareItems))
 
 const formTitle = computed(() => {
-  if (editingId.value !== null) return 'Edit item'
-  return form.isFolder ? 'Create folder' : 'Create element'
+  if (editingId.value !== null) return 'Редактировать элемент'
+  return form.isFolder ? 'Создать папку' : 'Создать элемент'
 })
 
 async function load() {
@@ -106,7 +106,7 @@ async function save() {
 }
 
 async function remove(item) {
-  if (!confirm(`Delete "${item.name}" and all nested items?`)) return
+  if (!confirm(`Удалить "${item.name}" и все вложенные элементы?`)) return
   error.value = ''
   try {
     await incomeExpensesItemsApi.remove(item.id)
@@ -143,13 +143,13 @@ onMounted(load)
 <template>
   <div>
     <div class="page-header">
-      <h1>Income / Expenses items</h1>
+      <h1>Доходы / Расходы</h1>
       <div class="actions header-actions">
         <button
           class="icon-button page-action primary"
           type="button"
-          title="New element"
-          aria-label="New element"
+          title="Создать элемент"
+          aria-label="Создать элемент"
           @click="openCreateElement(currentFolderId)"
         >
           ➕
@@ -157,8 +157,8 @@ onMounted(load)
         <button
           class="icon-button page-action"
           type="button"
-          title="New folder"
-          aria-label="New folder"
+          title="Создать папку"
+          aria-label="Создать папку"
           @click="openCreateFolder(currentFolderId)"
         >
           📁
@@ -166,8 +166,8 @@ onMounted(load)
       </div>
     </div>
 
-    <nav class="breadcrumbs" aria-label="Breadcrumb">
-      <button class="crumb-link" type="button" @click="goRoot">Home</button>
+    <nav class="breadcrumbs" aria-label="Навигационная цепочка">
+      <button class="crumb-link" type="button" @click="goRoot">Главная</button>
       <template v-for="crumb in breadcrumbs" :key="crumb.id">
         <span class="crumb-sep">/</span>
         <span class="crumb-icon">📁</span>
@@ -183,33 +183,33 @@ onMounted(load)
       </h2>
       <form @submit.prevent="save">
         <div class="form-field">
-          <label for="ie-name">Name</label>
+          <label for="ie-name">Наименование</label>
           <input id="ie-name" v-model="form.name" maxlength="200" required />
         </div>
         <div v-if="!form.isFolder" class="form-field">
-          <label for="ie-type">Type</label>
+          <label for="ie-type">Тип</label>
           <select id="ie-type" v-model.number="form.typeId">
-            <option :value="1">Income</option>
-            <option :value="2">Expenses</option>
+            <option :value="1">Доход</option>
+            <option :value="2">Расход</option>
           </select>
         </div>
         <div class="actions">
           <button type="submit" class="primary" :disabled="saving">
-            {{ saving ? 'Saving…' : 'Save' }}
+            {{ saving ? 'Сохранение…' : 'Сохранить' }}
           </button>
-          <button type="button" :disabled="saving" @click="closeForm">Cancel</button>
+          <button type="button" :disabled="saving" @click="closeForm">Отмена</button>
         </div>
       </form>
     </div>
 
     <div class="card">
-      <p v-if="loading" class="muted">Loading…</p>
+      <p v-if="loading" class="muted">Загрузка…</p>
       <table v-else-if="currentItems.length">
         <thead>
           <tr>
-            <th>Name</th>
-            <th>Type</th>
-            <th style="width: 180px">Actions</th>
+            <th>Наименование</th>
+            <th>Тип</th>
+            <th style="width: 180px">Действия</th>
           </tr>
         </thead>
         <tbody>
@@ -235,8 +235,8 @@ onMounted(load)
                   <button
                     class="icon-button"
                     type="button"
-                    title="Add element"
-                    aria-label="Add element"
+                    title="Добавить элемент"
+                    aria-label="Добавить элемент"
                     @click="openCreateElement(item.id)"
                   >
                     ➕
@@ -244,8 +244,8 @@ onMounted(load)
                   <button
                     class="icon-button"
                     type="button"
-                    title="Add folder"
-                    aria-label="Add folder"
+                    title="Добавить папку"
+                    aria-label="Добавить папку"
                     @click="openCreateFolder(item.id)"
                   >
                     📁
@@ -254,8 +254,8 @@ onMounted(load)
                 <button
                   class="icon-button"
                   type="button"
-                  title="Edit"
-                  aria-label="Edit"
+                  title="Редактировать"
+                  aria-label="Редактировать"
                   @click="openEdit(item)"
                 >
                   ✏️
@@ -263,8 +263,8 @@ onMounted(load)
                 <button
                   class="icon-button danger"
                   type="button"
-                  title="Delete"
-                  aria-label="Delete"
+                  title="Удалить"
+                  aria-label="Удалить"
                   @click="remove(item)"
                 >
                   🗑️
@@ -274,7 +274,7 @@ onMounted(load)
           </tr>
         </tbody>
       </table>
-      <p v-else class="muted">No items here.</p>
+      <p v-else class="muted">Здесь пока нет элементов.</p>
     </div>
   </div>
 </template>
@@ -332,52 +332,6 @@ onMounted(load)
 .folder-link:hover {
   color: #2563eb;
   text-decoration: underline;
-}
-
-.icon-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  background: transparent;
-  color: #4b5563;
-  font-size: 1rem;
-  line-height: 1;
-}
-
-.icon-button:hover {
-  background: #f3f4f6;
-  border-color: #e5e7eb;
-}
-
-.icon-button.danger {
-  color: #dc2626;
-}
-
-.icon-button.danger:hover {
-  background: #fef2f2;
-  border-color: #fecaca;
-}
-
-.page-action {
-  width: 36px;
-  height: 36px;
-  font-size: 1.1rem;
-}
-
-.icon-button.primary {
-  background: #2563eb;
-  border-color: #2563eb;
-  color: #fff;
-}
-
-.icon-button.primary:hover {
-  background: #1d4ed8;
-  border-color: #1d4ed8;
 }
 
 .type-badge {
