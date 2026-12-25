@@ -1,0 +1,108 @@
+using System.Net;
+using System.Net.Http.Json;
+using Economist.Data.Models;
+
+namespace Api.Tests.Integration;
+
+public class SubdivisionTaskPerformanceEndpointsTests : IClassFixture<ApiTestFactory>
+{
+    private readonly HttpClient _client;
+
+    public SubdivisionTaskPerformanceEndpointsTests(ApiTestFactory factory)
+    {
+        _client = factory.CreateClient();
+    }
+
+    [Fact]
+    public async Task Document_CrudMaintainsMonthlyRecipientsAndAudit()
+    {
+        var executor = await CreateSubdivisionAsync("Лаборатория " + Guid.NewGuid().ToString("N"));
+        var therapy = await CreateSubdivisionAsync("Терапия " + Guid.NewGuid().ToString("N"));
+        var surgery = await CreateSubdivisionAsync("Хирургия " + Guid.NewGuid().ToString("N"));
+
+        var createResponse = await _client.PostAsJsonAsync(
+            "/api/subdivision-task-performance-documents",
+            new SaveSubdivisionTaskPerformanceDocumentDto
+            {
+                ExecutorSubdivisionId = executor.Id,
+                PeriodMonth = new DateOnly(2026, 12, 1),
+                RecipientSubdivisionIds = [therapy.Id, surgery.Id]
+            });
+
+        Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
+        var created = await createResponse.Content
+            .ReadFromJsonAsync<SubdivisionTaskPerformanceDocumentDto>();
+        Assert.NotNull(created);
+        Assert.Equal(2, created!.Recipients.Count);
+        Assert.Equal("test-user", created.CreatedBy);
+        Assert.Null(created.UpdatedBy);
+
+        var duplicateResponse = await _client.PostAsJsonAsync(
+            "/api/subdivision-task-performance-documents",
+            new SaveSubdivisionTaskPerformanceDocumentDto
+            {
+                ExecutorSubdivisionId = executor.Id,
+                PeriodMonth = new DateOnly(2026, 12, 1),
+                RecipientSubdivisionIds = [therapy.Id]
+            });
+        Assert.Equal(HttpStatusCode.Conflict, duplicateResponse.StatusCode);
+
+        var monthDocuments = await _client.GetFromJsonAsync<List<SubdivisionTaskPerformanceDocumentDto>>(
+            "/api/subdivision-task-performance-documents?year=2026&month=12");
+        Assert.NotNull(monthDocuments);
+        Assert.Contains(monthDocuments!, x => x.Id == created.Id);
+
+        var updateResponse = await _client.PutAsJsonAsync(
+            $"/api/subdivision-task-performance-documents/{created.Id}",
+            new SaveSubdivisionTaskPerformanceDocumentDto
+            {
+                ExecutorSubdivisionId = executor.Id,
+                PeriodMonth = new DateOnly(2026, 11, 1),
+                RecipientSubdivisionIds = [therapy.Id]
+            });
+        Assert.Equal(HttpStatusCode.OK, updateResponse.StatusCode);
+        var updated = await updateResponse.Content
+            .ReadFromJsonAsync<SubdivisionTaskPerformanceDocumentDto>();
+        Assert.NotNull(updated);
+        Assert.Equal(new DateOnly(2026, 11, 1), updated!.PeriodMonth);
+        Assert.Equal("test-user", updated.CreatedBy);
+        Assert.Equal("test-user", updated.UpdatedBy);
+        Assert.Single(updated.Recipients);
+
+        var deleteRecipientResponse = await _client.DeleteAsync($"/api/subdivision/{therapy.Id}");
+        Assert.Equal(HttpStatusCode.Conflict, deleteRecipientResponse.StatusCode);
+
+        var deleteDocumentResponse = await _client.DeleteAsync(
+            $"/api/subdivision-task-performance-documents/{created.Id}");
+        Assert.Equal(HttpStatusCode.NoContent, deleteDocumentResponse.StatusCode);
+
+        var deleteRecipientAfterCleanup = await _client.DeleteAsync($"/api/subdivision/{therapy.Id}");
+        Assert.Equal(HttpStatusCode.NoContent, deleteRecipientAfterCleanup.StatusCode);
+    }
+
+    [Fact]
+    public async Task CreateDocument_WithExecutorAsRecipient_ReturnsBadRequest()
+    {
+        var executor = await CreateSubdivisionAsync("Лаборатория " + Guid.NewGuid().ToString("N"));
+
+        var response = await _client.PostAsJsonAsync(
+            "/api/subdivision-task-performance-documents",
+            new SaveSubdivisionTaskPerformanceDocumentDto
+            {
+                ExecutorSubdivisionId = executor.Id,
+                PeriodMonth = new DateOnly(2026, 12, 1),
+                RecipientSubdivisionIds = [executor.Id]
+            });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    private async Task<SubdivisionDto> CreateSubdivisionAsync(string name)
+    {
+        var response = await _client.PostAsJsonAsync(
+            "/api/subdivision",
+            new SaveSubdivisionDto { Name = name });
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<SubdivisionDto>())!;
+    }
+}

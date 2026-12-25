@@ -33,7 +33,8 @@ public class AccountController : Controller
             return BadRequest(new { error = "Укажите имя пользователя и пароль." });
         }
 
-        var user = await _db.Users.FirstOrDefaultAsync(x => x.UserName == request.UserName);
+        var userName = request.UserName.Trim();
+        var user = await _db.Users.FirstOrDefaultAsync(x => x.UserName == userName);
         if (user is null || !PasswordHasher.Verify(request.Password, user.PasswordHash))
         {
             return Unauthorized(new { error = "Неверное имя пользователя или пароль." });

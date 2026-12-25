@@ -23,6 +23,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ISubdivisionCharacteristicService, SubdivisionCharacteristicService>();
         services.AddScoped<ISubdivisionCharacteristicDocumentService, SubdivisionCharacteristicDocumentService>();
         services.AddScoped<ISubdivisionCharacteristicRegisterService, SubdivisionCharacteristicRegisterService>();
+        services.AddScoped<ISubdivisionTaskPerformanceDocumentService, SubdivisionTaskPerformanceDocumentService>();
 
         return services;
     }

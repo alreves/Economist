@@ -77,6 +77,18 @@ The `Auth` server is a standalone OpenIddict authorization server:
 - The UI at `/subdivision-characteristics` combines the characteristic
   directory, editable documents, and the register with an as-of-date view.
 
+## Internal task performance
+
+- `SubdivisionTaskPerformanceDocument` records a monthly fact: one executor
+  subdivision performed tasks for one or more recipient subdivisions.
+- The document currently stores only the month, executor, and recipients. It
+  does not store task descriptions or amounts.
+- A subdivision cannot be both executor and recipient, and only one document
+  per executor and month is allowed. This keeps later cost calculations
+  unambiguous.
+- The UI at `/subdivision-task-performance` lists documents by month and edits
+  them in a compact modal form.
+
 ## Docker
 
 ```bash

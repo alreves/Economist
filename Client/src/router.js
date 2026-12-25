@@ -4,6 +4,7 @@ import SubdivisionsView from './views/SubdivisionsView.vue'
 import SubdivisionCharacteristicsView from './views/SubdivisionCharacteristicsView.vue'
 import IncomeExpensesItemsView from './views/IncomeExpensesItemsView.vue'
 import IncomeExpensesView from './views/IncomeExpensesView.vue'
+import SubdivisionTaskPerformanceView from './views/SubdivisionTaskPerformanceView.vue'
 import { isAuthenticated, redirectToLogin } from './auth/authStore'
 
 const routes = [
@@ -39,6 +40,12 @@ const routes = [
     name: 'income-expenses-items',
     component: IncomeExpensesItemsView,
     meta: { title: 'Статьи доходов и расходов' },
+  },
+  {
+    path: '/subdivision-task-performance',
+    name: 'subdivision-task-performance',
+    component: SubdivisionTaskPerformanceView,
+    meta: { title: 'Выполнение задач' },
   },
   { path: '/:pathMatch(.*)*', redirect: '/' },
 ]

@@ -93,6 +93,17 @@ public class SubdivisionService : ISubdivisionService
                 "Нельзя удалить подразделение, значения характеристик которого уже сохранены в регистре.");
         }
 
+        if (await _dbContext.SubdivisionTaskPerformanceDocuments.AnyAsync(
+                x => x.ExecutorSubdivisionId == id,
+                cancellationToken)
+            || await _dbContext.SubdivisionTaskPerformanceRecipients.AnyAsync(
+                x => x.SubdivisionId == id,
+                cancellationToken))
+        {
+            throw new InvalidOperationException(
+                "Нельзя удалить подразделение, указанное в документах выполнения задач.");
+        }
+
         _dbContext.Subdivisions.Remove(subdivision);
         await _dbContext.SaveChangesAsync(cancellationToken);
 

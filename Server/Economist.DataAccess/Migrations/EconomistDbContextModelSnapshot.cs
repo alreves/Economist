@@ -361,6 +361,72 @@ namespace Economist.DataAccess.Migrations
                     b.ToTable("SubdivisionCharacteristicRegisterEntries", (string)null);
                 });
 
+            modelBuilder.Entity("Economist.DataAccess.Entities.SubdivisionTaskPerformanceDocument", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("ExecutorSubdivisionId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("PeriodMonth")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExecutorSubdivisionId");
+
+                    b.HasIndex("PeriodMonth");
+
+                    b.HasIndex("ExecutorSubdivisionId", "PeriodMonth")
+                        .IsUnique();
+
+                    b.ToTable("SubdivisionTaskPerformanceDocuments", (string)null);
+                });
+
+            modelBuilder.Entity("Economist.DataAccess.Entities.SubdivisionTaskPerformanceRecipient", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("DocumentId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SubdivisionId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DocumentId");
+
+                    b.HasIndex("SubdivisionId");
+
+                    b.HasIndex("DocumentId", "SubdivisionId")
+                        .IsUnique();
+
+                    b.ToTable("SubdivisionTaskPerformanceRecipients", (string)null);
+                });
+
             modelBuilder.Entity("Economist.DataAccess.Entities.IncomeExpensesInput", b =>
                 {
                     b.HasOne("Economist.DataAccess.Entities.Subdivision", "Subdivision")
@@ -484,6 +550,36 @@ namespace Economist.DataAccess.Migrations
                     b.Navigation("Subdivision");
                 });
 
+            modelBuilder.Entity("Economist.DataAccess.Entities.SubdivisionTaskPerformanceDocument", b =>
+                {
+                    b.HasOne("Economist.DataAccess.Entities.Subdivision", "ExecutorSubdivision")
+                        .WithMany()
+                        .HasForeignKey("ExecutorSubdivisionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ExecutorSubdivision");
+                });
+
+            modelBuilder.Entity("Economist.DataAccess.Entities.SubdivisionTaskPerformanceRecipient", b =>
+                {
+                    b.HasOne("Economist.DataAccess.Entities.SubdivisionTaskPerformanceDocument", "Document")
+                        .WithMany("Recipients")
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Economist.DataAccess.Entities.Subdivision", "Subdivision")
+                        .WithMany()
+                        .HasForeignKey("SubdivisionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Document");
+
+                    b.Navigation("Subdivision");
+                });
+
             modelBuilder.Entity("Economist.DataAccess.Entities.IncomeExpensesInput", b =>
                 {
                     b.Navigation("Lines");
@@ -507,6 +603,11 @@ namespace Economist.DataAccess.Migrations
             modelBuilder.Entity("Economist.DataAccess.Entities.SubdivisionCharacteristicDocumentLine", b =>
                 {
                     b.Navigation("RegisterEntry");
+                });
+
+            modelBuilder.Entity("Economist.DataAccess.Entities.SubdivisionTaskPerformanceDocument", b =>
+                {
+                    b.Navigation("Recipients");
                 });
 #pragma warning restore 612, 618
         }

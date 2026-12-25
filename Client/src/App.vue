@@ -16,6 +16,7 @@ const organizationLinks = [
 const trailingMenuItems = [
   { to: '/income-expenses', label: 'Доходы и расходы', icon: '💰' },
   { to: '/income-expenses-items', label: 'Статьи', icon: '🗂️' },
+  { to: '/subdivision-task-performance', label: 'Выполнение задач', icon: '🤝' },
 ]
 
 const organizationOpen = ref(

@@ -110,7 +110,7 @@ public class HomeController : Controller
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
-                userName: document.getElementById('username').value,
+                userName: document.getElementById('username').value.trim(),
                 password: document.getElementById('password').value,
               }),
             })

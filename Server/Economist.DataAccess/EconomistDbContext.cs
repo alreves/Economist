@@ -28,6 +28,10 @@ public class EconomistDbContext : DbContext
 
     public DbSet<SubdivisionCharacteristicRegisterEntry> SubdivisionCharacteristicRegisterEntries => Set<SubdivisionCharacteristicRegisterEntry>();
 
+    public DbSet<SubdivisionTaskPerformanceDocument> SubdivisionTaskPerformanceDocuments => Set<SubdivisionTaskPerformanceDocument>();
+
+    public DbSet<SubdivisionTaskPerformanceRecipient> SubdivisionTaskPerformanceRecipients => Set<SubdivisionTaskPerformanceRecipient>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -185,6 +189,39 @@ public class EconomistDbContext : DbContext
             entity.HasIndex(x => x.DocumentLineId).IsUnique();
             entity.HasIndex(x => x.EffectiveDate);
             entity.HasIndex(x => new { x.SubdivisionId, x.CharacteristicId, x.EffectiveDate }).IsUnique();
+        });
+
+        modelBuilder.Entity<SubdivisionTaskPerformanceDocument>(entity =>
+        {
+            entity.ToTable("SubdivisionTaskPerformanceDocuments");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.PeriodMonth).HasColumnType("date");
+            entity.Property(x => x.CreatedBy).HasMaxLength(200);
+            entity.Property(x => x.UpdatedBy).HasMaxLength(200);
+            entity.HasOne(x => x.ExecutorSubdivision)
+                .WithMany()
+                .HasForeignKey(x => x.ExecutorSubdivisionId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(x => x.PeriodMonth);
+            entity.HasIndex(x => x.ExecutorSubdivisionId);
+            entity.HasIndex(x => new { x.ExecutorSubdivisionId, x.PeriodMonth }).IsUnique();
+        });
+
+        modelBuilder.Entity<SubdivisionTaskPerformanceRecipient>(entity =>
+        {
+            entity.ToTable("SubdivisionTaskPerformanceRecipients");
+            entity.HasKey(x => x.Id);
+            entity.HasOne(x => x.Document)
+                .WithMany(x => x.Recipients)
+                .HasForeignKey(x => x.DocumentId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.Subdivision)
+                .WithMany()
+                .HasForeignKey(x => x.SubdivisionId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(x => x.DocumentId);
+            entity.HasIndex(x => x.SubdivisionId);
+            entity.HasIndex(x => new { x.DocumentId, x.SubdivisionId }).IsUnique();
         });
     }
 }
