@@ -16,12 +16,14 @@ public interface IIncomeExpensesInputService
 
     Task<IncomeExpensesInputDto> CreateAsync(
         SaveIncomeExpensesInputDto model,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        string? createdBy = null);
 
     Task<IncomeExpensesInputDto?> UpdateAsync(
         int id,
         SaveIncomeExpensesInputDto model,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        string? updatedBy = null);
 
     Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default);
 }

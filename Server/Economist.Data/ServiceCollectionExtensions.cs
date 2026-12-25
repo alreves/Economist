@@ -20,6 +20,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IIncomeExpensesItemService, IncomeExpensesItemService>();
         services.AddScoped<IIncomeExpensesInputService, IncomeExpensesInputService>();
         services.AddScoped<IIncomeExpensesRegisterService, IncomeExpensesRegisterService>();
+        services.AddScoped<ISubdivisionCharacteristicService, SubdivisionCharacteristicService>();
+        services.AddScoped<ISubdivisionCharacteristicDocumentService, SubdivisionCharacteristicDocumentService>();
+        services.AddScoped<ISubdivisionCharacteristicRegisterService, SubdivisionCharacteristicRegisterService>();
 
         return services;
     }

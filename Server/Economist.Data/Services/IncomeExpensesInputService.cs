@@ -65,7 +65,8 @@ public class IncomeExpensesInputService : IIncomeExpensesInputService
 
     public async Task<IncomeExpensesInputDto> CreateAsync(
         SaveIncomeExpensesInputDto model,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? createdBy = null)
     {
         ValidateModel(model);
         var subdivision = await ResolveSubdivisionAsync(model.SubdivisionId, cancellationToken);
@@ -78,7 +79,8 @@ public class IncomeExpensesInputService : IIncomeExpensesInputService
             Subdivision = subdivision,
             TypeId = model.TypeId,
             OperationDate = model.OperationDate,
-            CreatedAt = now
+            CreatedAt = now,
+            CreatedBy = NormalizeActor(createdBy)
         };
 
         foreach (var lineModel in model.Lines)
@@ -108,7 +110,8 @@ public class IncomeExpensesInputService : IIncomeExpensesInputService
     public async Task<IncomeExpensesInputDto?> UpdateAsync(
         int id,
         SaveIncomeExpensesInputDto model,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? updatedBy = null)
     {
         ValidateModel(model);
 
@@ -160,6 +163,7 @@ public class IncomeExpensesInputService : IIncomeExpensesInputService
         input.Subdivision = subdivision;
         input.OperationDate = model.OperationDate;
         input.UpdatedAt = now;
+        input.UpdatedBy = NormalizeActor(updatedBy);
 
         foreach (var lineModel in model.Lines)
         {
@@ -328,6 +332,17 @@ public class IncomeExpensesInputService : IIncomeExpensesInputService
         };
     }
 
+    private static string? NormalizeActor(string? actor)
+    {
+        if (string.IsNullOrWhiteSpace(actor))
+        {
+            return null;
+        }
+
+        var trimmed = actor.Trim();
+        return trimmed.Length <= 200 ? trimmed : trimmed[..200];
+    }
+
     private static IncomeExpensesInputDto MapToDto(IncomeExpensesInput input)
     {
         var lines = input.Lines
@@ -354,7 +369,9 @@ public class IncomeExpensesInputService : IIncomeExpensesInputService
             Lines = lines,
             Total = lines.Sum(x => x.Amount),
             CreatedAt = input.CreatedAt,
-            UpdatedAt = input.UpdatedAt
+            CreatedBy = input.CreatedBy,
+            UpdatedAt = input.UpdatedAt,
+            UpdatedBy = input.UpdatedBy
         };
     }
 

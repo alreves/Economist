@@ -33,29 +33,33 @@ public class IncomeExpensesInputServiceTests : IDisposable
         var incomeArticle = AddArticle("Оплата услуг", IncomeExpensesTypes.Income);
         await _dbContext.SaveChangesAsync();
 
-        var created = await _service.CreateAsync(new SaveIncomeExpensesInputDto
-        {
-            SubdivisionId = subdivision.Id,
-            TypeId = IncomeExpensesTypes.Income,
-            OperationDate = new DateOnly(2026, 12, 23),
-            Lines =
-            [
-                new SaveIncomeExpensesInputLineDto
-                {
-                    ArticleId = incomeArticle.Id,
-                    Amount = 10000m
-                },
-                new SaveIncomeExpensesInputLineDto
-                {
-                    ArticleId = incomeArticle.Id,
-                    Amount = 2500.50m
-                }
-            ]
-        });
+        var created = await _service.CreateAsync(
+            new SaveIncomeExpensesInputDto
+            {
+                SubdivisionId = subdivision.Id,
+                TypeId = IncomeExpensesTypes.Income,
+                OperationDate = new DateOnly(2026, 12, 23),
+                Lines =
+                [
+                    new SaveIncomeExpensesInputLineDto
+                    {
+                        ArticleId = incomeArticle.Id,
+                        Amount = 10000m
+                    },
+                    new SaveIncomeExpensesInputLineDto
+                    {
+                        ArticleId = incomeArticle.Id,
+                        Amount = 2500.50m
+                    }
+                ]
+            },
+            createdBy: "Анна Смирнова");
 
         Assert.Equal(IncomeExpensesTypes.Income, created.TypeId);
         Assert.Equal(2, created.Lines.Count);
         Assert.Equal(12500.50m, created.Total);
+        Assert.Equal("Анна Смирнова", created.CreatedBy);
+        Assert.Null(created.UpdatedBy);
 
         var registerEntries = await _dbContext.IncomeExpensesRegisterEntries
             .AsNoTracking()
@@ -113,11 +117,13 @@ public class IncomeExpensesInputServiceTests : IDisposable
         var incomeArticle = AddArticle("Операции", IncomeExpensesTypes.Income);
         await _dbContext.SaveChangesAsync();
 
-        var created = await _service.CreateAsync(CreateInput(
-            subdivision.Id,
-            incomeArticle.Id,
-            IncomeExpensesTypes.Income,
-            new DateOnly(2026, 12, 10)));
+        var created = await _service.CreateAsync(
+            CreateInput(
+                subdivision.Id,
+                incomeArticle.Id,
+                IncomeExpensesTypes.Income,
+                new DateOnly(2026, 12, 10)),
+            createdBy: "Анна Смирнова");
         var keptLineId = created.Lines[0].Id;
         var removedLineId = created.Lines[1].Id;
         var keptRegisterId = await _dbContext.IncomeExpensesRegisterEntries
@@ -125,31 +131,36 @@ public class IncomeExpensesInputServiceTests : IDisposable
             .Select(x => x.Id)
             .SingleAsync();
 
-        var updated = await _service.UpdateAsync(created.Id, new SaveIncomeExpensesInputDto
-        {
-            SubdivisionId = subdivision.Id,
-            TypeId = IncomeExpensesTypes.Income,
-            OperationDate = new DateOnly(2026, 12, 15),
-            Lines =
-            [
-                new SaveIncomeExpensesInputLineDto
-                {
-                    Id = keptLineId,
-                    ArticleId = incomeArticle.Id,
-                    Amount = 400m
-                },
-                new SaveIncomeExpensesInputLineDto
-                {
-                    ArticleId = incomeArticle.Id,
-                    Amount = 900m
-                }
-            ]
-        });
+        var updated = await _service.UpdateAsync(
+            created.Id,
+            new SaveIncomeExpensesInputDto
+            {
+                SubdivisionId = subdivision.Id,
+                TypeId = IncomeExpensesTypes.Income,
+                OperationDate = new DateOnly(2026, 12, 15),
+                Lines =
+                [
+                    new SaveIncomeExpensesInputLineDto
+                    {
+                        Id = keptLineId,
+                        ArticleId = incomeArticle.Id,
+                        Amount = 400m
+                    },
+                    new SaveIncomeExpensesInputLineDto
+                    {
+                        ArticleId = incomeArticle.Id,
+                        Amount = 900m
+                    }
+                ]
+            },
+            updatedBy: "Борис Иванов");
 
         Assert.NotNull(updated);
         Assert.Equal(2, updated!.Lines.Count);
         Assert.DoesNotContain(updated.Lines, x => x.Id == removedLineId);
         Assert.Equal(1300m, updated.Total);
+        Assert.Equal("Анна Смирнова", updated.CreatedBy);
+        Assert.Equal("Борис Иванов", updated.UpdatedBy);
 
         var entries = await _dbContext.IncomeExpensesRegisterEntries
             .AsNoTracking()

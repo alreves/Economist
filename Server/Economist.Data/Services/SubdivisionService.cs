@@ -85,6 +85,14 @@ public class SubdivisionService : ISubdivisionService
                 "Нельзя удалить подразделение, по которому уже зарегистрированы доходы или расходы.");
         }
 
+        if (await _dbContext.SubdivisionCharacteristicRegisterEntries.AnyAsync(
+                x => x.SubdivisionId == id,
+                cancellationToken))
+        {
+            throw new InvalidOperationException(
+                "Нельзя удалить подразделение, значения характеристик которого уже сохранены в регистре.");
+        }
+
         _dbContext.Subdivisions.Remove(subdivision);
         await _dbContext.SaveChangesAsync(cancellationToken);
 

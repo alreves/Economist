@@ -1,0 +1,19 @@
+namespace Economist.DataAccess.Entities;
+
+public class SubdivisionCharacteristicDocument
+{
+    public int Id { get; set; }
+
+    public DateOnly EffectiveDate { get; set; }
+
+    public DateTime CreatedAt { get; set; }
+
+    public string? CreatedBy { get; set; }
+
+    public DateTime? UpdatedAt { get; set; }
+
+    public string? UpdatedBy { get; set; }
+
+    public ICollection<SubdivisionCharacteristicDocumentLine> Lines { get; set; } =
+        new List<SubdivisionCharacteristicDocumentLine>();
+}

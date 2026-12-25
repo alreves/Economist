@@ -497,6 +497,8 @@ onMounted(initialize)
           <tr>
             <th>Дата</th>
             <th>Подразделение</th>
+            <th>Автор</th>
+            <th>Последний редактор</th>
             <th>Строк</th>
             <th>Сумма</th>
             <th style="width: 110px">Действия</th>
@@ -506,6 +508,8 @@ onMounted(initialize)
           <tr v-for="input in activeDocumentSection.items" :key="input.id">
             <td class="nowrap">{{ formatDate(input.operationDate) }}</td>
             <td>{{ input.subdivisionName }}</td>
+            <td>{{ input.createdBy || '—' }}</td>
+            <td>{{ input.updatedBy || '—' }}</td>
             <td>{{ input.lines.length }}</td>
             <td :class="activeDocumentSection.totalClass">{{ formatAmount(input.total) }}</td>
             <td>

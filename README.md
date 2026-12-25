@@ -40,6 +40,8 @@ The `Auth` server is a standalone OpenIddict authorization server:
 - An input document (`IncomeExpensesInput`) belongs to one subdivision, one
   calendar date and one document type (income or expense). Income and expense
   inputs are stored as separate documents.
+- Input documents store the author and the last editor from the authenticated
+  user. Register entries do not contain these audit fields.
 - An input line stores only an article and amount. The income/expense type is
   always derived from the selected article and must match the document type;
   input documents and register entries do not store comments.
@@ -56,6 +58,24 @@ The `Auth` server is a standalone OpenIddict authorization server:
   register page.
 - Referenced subdivisions and articles cannot be deleted, and the type of a
   referenced article cannot be changed.
+
+## Subdivision characteristics
+
+- `SubdivisionCharacteristic` is the directory of numeric characteristics. Each
+  item has a name and an optional unit of measure, for example `Площадь` and `м²`.
+- A characteristic value is never edited directly in the directory or register.
+  A `SubdivisionCharacteristicDocument` contains one or more subdivision /
+  characteristic pairs, their numeric values, and an effective date.
+- Saving a document creates or updates the corresponding
+  `SubdivisionCharacteristicRegisterEntry` records in the same database
+  transaction. A pair can have only one value for the same effective date.
+- Documents store the user who created them and the user who last edited them.
+  These audit fields belong to the document only and are not copied to the register.
+- `GET /api/subdivision-characteristic-register?asOfDate=2026-12-25` returns the
+  latest value effective on that date for every subdivision / characteristic
+  pair. Without `asOfDate`, the endpoint returns the complete history.
+- The UI at `/subdivision-characteristics` combines the characteristic
+  directory, editable documents, and the register with an as-of-date view.
 
 ## Docker
 

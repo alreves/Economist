@@ -44,6 +44,8 @@ public class IncomeExpensesInputsEndpointsTests : IClassFixture<ApiTestFactory>
         Assert.Equal(IncomeExpensesTypes.Income, createdIncome!.TypeId);
         Assert.Single(createdIncome.Lines);
         Assert.Equal(15000.50m, createdIncome.Total);
+        Assert.Equal("test-user", createdIncome.CreatedBy);
+        Assert.Null(createdIncome.UpdatedBy);
 
         var createExpenseResponse = await _client.PostAsJsonAsync(
             "/api/income-expenses-inputs",
@@ -68,6 +70,8 @@ public class IncomeExpensesInputsEndpointsTests : IClassFixture<ApiTestFactory>
         Assert.Equal(IncomeExpensesTypes.Expenses, createdExpense!.TypeId);
         Assert.Single(createdExpense.Lines);
         Assert.Equal(2200.75m, createdExpense.Total);
+        Assert.Equal("test-user", createdExpense.CreatedBy);
+        Assert.Null(createdExpense.UpdatedBy);
 
         var inputsResponse = await _client.GetAsync(
             $"/api/income-expenses-inputs?year=2026&month=12&subdivisionId={subdivision.Id}");
@@ -112,6 +116,10 @@ public class IncomeExpensesInputsEndpointsTests : IClassFixture<ApiTestFactory>
                 ]
             });
         Assert.Equal(HttpStatusCode.OK, updateResponse.StatusCode);
+        var updatedIncome = await updateResponse.Content.ReadFromJsonAsync<IncomeExpensesInputDto>();
+        Assert.NotNull(updatedIncome);
+        Assert.Equal("test-user", updatedIncome!.CreatedBy);
+        Assert.Equal("test-user", updatedIncome.UpdatedBy);
 
         var updatedRegister = await _client.GetFromJsonAsync<List<IncomeExpensesRegisterEntryDto>>(
             $"/api/income-expenses-register?year=2026&month=12&subdivisionId={subdivision.Id}");

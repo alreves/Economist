@@ -1,6 +1,7 @@
 using Economist.Data.Models;
 using Economist.Data.Services;
 using Economist.DataAccess.Entities;
+using Api.Extensions;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Api.Controllers;
@@ -61,7 +62,10 @@ public class IncomeExpensesInputsController : ControllerBase
 
         try
         {
-            var created = await _inputService.CreateAsync(model, cancellationToken);
+            var created = await _inputService.CreateAsync(
+                model,
+                cancellationToken,
+                User.GetAuditUserName());
             return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
         }
         catch (ArgumentException ex)
@@ -83,7 +87,11 @@ public class IncomeExpensesInputsController : ControllerBase
 
         try
         {
-            var updated = await _inputService.UpdateAsync(id, model, cancellationToken);
+            var updated = await _inputService.UpdateAsync(
+                id,
+                model,
+                cancellationToken,
+                User.GetAuditUserName());
             return updated is null ? NotFound() : Ok(updated);
         }
         catch (ArgumentException ex)

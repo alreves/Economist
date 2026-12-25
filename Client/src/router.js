@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import HomeView from './views/HomeView.vue'
 import SubdivisionsView from './views/SubdivisionsView.vue'
+import SubdivisionCharacteristicsView from './views/SubdivisionCharacteristicsView.vue'
 import IncomeExpensesItemsView from './views/IncomeExpensesItemsView.vue'
 import IncomeExpensesRegisterView from './views/IncomeExpensesRegisterView.vue'
 import IncomeExpensesView from './views/IncomeExpensesView.vue'
@@ -13,6 +14,12 @@ const routes = [
     name: 'subdivisions',
     component: SubdivisionsView,
     meta: { title: 'Подразделения' },
+  },
+  {
+    path: '/subdivision-characteristics',
+    name: 'subdivision-characteristics',
+    component: SubdivisionCharacteristicsView,
+    meta: { title: 'Характеристики подразделений' },
   },
   {
     path: '/income-expenses',
