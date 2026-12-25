@@ -3,7 +3,6 @@ import HomeView from './views/HomeView.vue'
 import SubdivisionsView from './views/SubdivisionsView.vue'
 import SubdivisionCharacteristicsView from './views/SubdivisionCharacteristicsView.vue'
 import IncomeExpensesItemsView from './views/IncomeExpensesItemsView.vue'
-import IncomeExpensesRegisterView from './views/IncomeExpensesRegisterView.vue'
 import IncomeExpensesView from './views/IncomeExpensesView.vue'
 import { isAuthenticated, redirectToLogin } from './auth/authStore'
 
@@ -30,9 +29,10 @@ const routes = [
   },
   {
     path: '/income-expenses-register',
-    name: 'income-expenses-register',
-    component: IncomeExpensesRegisterView,
-    meta: { title: 'Регистр доходов/расходов' },
+    redirect: (to) => ({
+      path: '/income-expenses',
+      query: { ...to.query, tab: 'register' },
+    }),
   },
   {
     path: '/income-expenses-items',

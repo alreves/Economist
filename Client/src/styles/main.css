@@ -75,6 +75,110 @@ body {
   color: #ffffff;
 }
 
+.menu-group {
+  margin: 2px 8px;
+  border-radius: 8px;
+  transition: background-color 0.15s ease;
+}
+
+.menu-group.open {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.menu-group-toggle {
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-weight: inherit;
+  text-align: left;
+}
+
+.menu-group-toggle:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.menu-group-label {
+  flex: 1;
+  white-space: nowrap;
+}
+
+.menu-group-arrow {
+  flex-shrink: 0;
+  font-size: 1.15rem;
+  line-height: 1;
+  color: #94a3b8;
+  transition: transform 0.15s ease, color 0.15s ease;
+}
+
+.menu-group.open .menu-group-arrow {
+  color: #e2e8f0;
+  transform: rotate(90deg);
+}
+
+.menu-group.active > .menu-group-toggle {
+  color: #ffffff;
+}
+
+.menu-submenu {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 1px 6px 6px;
+  overflow: hidden;
+}
+
+.menu-submenu-enter-active,
+.menu-submenu-leave-active {
+  overflow: hidden;
+  transition: max-height 0.18s ease, opacity 0.15s ease, transform 0.18s ease;
+}
+
+.menu-submenu-enter-from,
+.menu-submenu-leave-to {
+  max-height: 0;
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+.menu-submenu-enter-to,
+.menu-submenu-leave-from {
+  max-height: 110px;
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.menu-submenu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  color: #cbd5e1;
+  text-decoration: none;
+  font-size: 0.88rem;
+  line-height: 1.25;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.menu-submenu-item:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.menu-submenu-item.active {
+  color: #ffffff;
+  background: var(--accent);
+  font-weight: 600;
+}
+
+.menu-submenu-icon {
+  width: 18px;
+  flex-shrink: 0;
+  text-align: center;
+}
+
 .menu-icon {
   width: 18px;
   text-align: center;

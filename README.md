@@ -54,8 +54,8 @@ The `Auth` server is a standalone OpenIddict authorization server:
   documents; `GET /api/income-expenses-register?year=2026&month=12` returns the
   generated register within strict calendar-month boundaries.
 - The UI edits input documents in a modal on the main income/expenses page. The
-  read-only register, monthly totals and subdivision filter live on a separate
-  register page.
+  read-only register, monthly totals and shared month/subdivision filters live
+  in a third tab on that page.
 - Referenced subdivisions and articles cannot be deleted, and the type of a
   referenced article cannot be changed.
 

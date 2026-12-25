@@ -1,8 +1,13 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import IncomeExpensesRegisterPanel from '../components/IncomeExpensesRegisterPanel.vue'
 import { incomeExpensesInputsApi } from '../api/incomeExpensesInputs'
 import { incomeExpensesItemsApi } from '../api/incomeExpensesItems'
 import { subdivisionsApi } from '../api/subdivisions'
+
+const route = useRoute()
+const router = useRouter()
 
 const amountFormatter = new Intl.NumberFormat('ru-RU', {
   style: 'currency',
@@ -34,7 +39,7 @@ const showForm = ref(false)
 const editingId = ref(null)
 const selectedMonth = ref(currentMonth())
 const selectedSubdivisionId = ref('')
-const activeDocumentType = ref(1)
+const activeDocumentType = ref(route.query.tab === 'register' ? 3 : 1)
 const form = reactive({
   operationDate: '',
   subdivisionId: '',
@@ -66,7 +71,12 @@ const documentSections = computed(() => [
   },
 ])
 const activeDocumentSection = computed(() =>
-  documentSections.value.find((section) => section.typeId === activeDocumentType.value),
+  documentSections.value.find((section) => section.typeId === activeDocumentType.value)
+    ?? documentSections.value[0],
+)
+const isRegisterTab = computed(() => activeDocumentType.value === 3)
+const registerEntryCount = computed(() =>
+  inputs.value.reduce((total, input) => total + input.lines.length, 0),
 )
 const formTitle = computed(() =>
   editingId.value === null
@@ -99,6 +109,17 @@ function monthParts() {
 
 function documentTypeName(typeId) {
   return typeId === 1 ? 'доходов' : 'расходов'
+}
+
+function selectTab(typeId) {
+  activeDocumentType.value = typeId
+  const query = { ...route.query }
+  if (typeId === 3) {
+    query.tab = 'register'
+  } else {
+    delete query.tab
+  }
+  router.replace({ query })
 }
 
 function articlesForType(typeId) {
@@ -270,6 +291,17 @@ async function remove(input) {
 }
 
 onMounted(initialize)
+
+watch(
+  () => route.query.tab,
+  (tab) => {
+    if (tab === 'register') {
+      activeDocumentType.value = 3
+    } else if (activeDocumentType.value === 3) {
+      activeDocumentType.value = 1
+    }
+  },
+)
 </script>
 
 <template>
@@ -461,14 +493,38 @@ onMounted(initialize)
         role="tab"
         :aria-selected="section.typeId === activeDocumentType"
         :aria-controls="`document-panel-${section.typeId}`"
-        @click="activeDocumentType = section.typeId"
+        @click="selectTab(section.typeId)"
       >
         <span>{{ section.title }}</span>
         <span class="tab-count">{{ section.items.length }}</span>
       </button>
+      <button
+        id="document-tab-register"
+        class="document-tab"
+        :class="{ active: isRegisterTab }"
+        type="button"
+        role="tab"
+        :aria-selected="isRegisterTab"
+        aria-controls="document-panel-register"
+        @click="selectTab(3)"
+      >
+        <span>Регистр</span>
+        <span class="tab-count">{{ registerEntryCount }}</span>
+      </button>
     </div>
 
+    <IncomeExpensesRegisterPanel
+      v-if="isRegisterTab"
+      id="document-panel-register"
+      class="register-tab"
+      role="tabpanel"
+      aria-labelledby="document-tab-register"
+      :month="selectedMonth"
+      :subdivision-id="selectedSubdivisionId"
+    />
+
     <section
+      v-else
       :id="`document-panel-${activeDocumentSection.typeId}`"
       class="card table-card document-section"
       role="tabpanel"
@@ -678,6 +734,10 @@ onMounted(initialize)
   gap: 4px;
   padding-left: 4px;
   border-bottom: 1px solid var(--border);
+}
+
+.register-tab {
+  padding-top: 20px;
 }
 
 .document-tab {

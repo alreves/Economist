@@ -1,7 +1,6 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { incomeExpensesRegisterApi } from '../api/incomeExpensesRegister'
-import { subdivisionsApi } from '../api/subdivisions'
 
 const TYPE_LABELS = {
   1: 'Доход',
@@ -14,23 +13,21 @@ const amountFormatter = new Intl.NumberFormat('ru-RU', {
   minimumFractionDigits: 2,
 })
 
-function localDateString(date) {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
-
-function currentMonth() {
-  return localDateString(new Date()).slice(0, 7)
-}
+const props = defineProps({
+  month: {
+    type: String,
+    required: true,
+  },
+  subdivisionId: {
+    type: [String, Number],
+    default: '',
+  },
+})
 
 const entries = ref([])
-const subdivisions = ref([])
 const loading = ref(false)
 const error = ref('')
-const selectedMonth = ref(currentMonth())
-const selectedSubdivisionId = ref('')
+let requestSequence = 0
 
 const incomeTotal = computed(() => sumByType(1))
 const expenseTotal = computed(() => sumByType(2))
@@ -61,84 +58,42 @@ function typeLabel(typeId) {
   return TYPE_LABELS[typeId] || typeId
 }
 
-function monthParts() {
-  const [year, month] = selectedMonth.value.split('-').map(Number)
-  return { year, month }
-}
-
-async function initialize() {
-  loading.value = true
-  error.value = ''
-
-  try {
-    const { year, month } = monthParts()
-    const [subdivisionItems, monthEntries] = await Promise.all([
-      subdivisionsApi.getAll(),
-      incomeExpensesRegisterApi.getByMonth(year, month),
-    ])
-    subdivisions.value = subdivisionItems
-    entries.value = monthEntries
-  } catch (e) {
-    error.value = e.message
-  } finally {
-    loading.value = false
-  }
-}
-
 async function loadData() {
+  const sequence = ++requestSequence
+  const [year, month] = props.month.split('-').map(Number)
   loading.value = true
   error.value = ''
 
   try {
-    const { year, month } = monthParts()
-    entries.value = await incomeExpensesRegisterApi.getByMonth(
+    const result = await incomeExpensesRegisterApi.getByMonth(
       year,
       month,
-      selectedSubdivisionId.value,
+      props.subdivisionId,
     )
+    if (sequence === requestSequence) {
+      entries.value = result
+    }
   } catch (e) {
-    error.value = e.message
+    if (sequence === requestSequence) {
+      error.value = e.message
+    }
   } finally {
-    loading.value = false
+    if (sequence === requestSequence) {
+      loading.value = false
+    }
   }
 }
 
-onMounted(initialize)
+watch(
+  () => [props.month, props.subdivisionId],
+  loadData,
+  { immediate: true },
+)
 </script>
 
 <template>
   <div>
-    <div class="page-header">
-      <h1>Регистр доходов/расходов</h1>
-    </div>
-
     <p v-if="error" class="error">{{ error }}</p>
-
-    <div class="period-controls card">
-      <div class="form-field">
-        <label for="register-month">Календарный месяц</label>
-        <input
-          id="register-month"
-          v-model="selectedMonth"
-          type="month"
-          required
-          @change="loadData"
-        />
-      </div>
-      <div class="form-field">
-        <label for="register-subdivision">Подразделение</label>
-        <select
-          id="register-subdivision"
-          v-model="selectedSubdivisionId"
-          @change="loadData"
-        >
-          <option value="">Все подразделения</option>
-          <option v-for="subdivision in subdivisions" :key="subdivision.id" :value="subdivision.id">
-            {{ subdivision.name }}
-          </option>
-        </select>
-      </div>
-    </div>
 
     <div class="summary-grid" aria-label="Итоги регистра за выбранный месяц">
       <div class="card summary-card">
@@ -199,17 +154,6 @@ onMounted(initialize)
 </template>
 
 <style scoped>
-.period-controls {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-  margin-bottom: 20px;
-}
-
-.period-controls .form-field {
-  margin-bottom: 0;
-}
-
 .summary-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -256,7 +200,6 @@ onMounted(initialize)
 }
 
 @media (max-width: 760px) {
-  .period-controls,
   .summary-grid {
     grid-template-columns: 1fr;
   }
