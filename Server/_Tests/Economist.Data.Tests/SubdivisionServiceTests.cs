@@ -129,4 +129,91 @@ public class SubdivisionServiceTests : IDisposable
 
         Assert.False(deleted);
     }
+
+    [Fact]
+    public async Task Hierarchy_NavigatesChildrenAndBuildsPath()
+    {
+        var root = await _service.CreateAsync(new SaveSubdivisionDto
+        {
+            Name = "Корпуса",
+            IsFolder = true
+        });
+        var childFolder = await _service.CreateAsync(new SaveSubdivisionDto
+        {
+            Name = "Хирургический корпус",
+            IsFolder = true,
+            ParentId = root.Id
+        });
+        var department = await _service.CreateAsync(new SaveSubdivisionDto
+        {
+            Name = "Операционный блок",
+            ParentId = childFolder.Id
+        });
+
+        var rootChildren = await _service.GetChildrenAsync(null);
+        var folderChildren = await _service.GetChildrenAsync(childFolder.Id);
+        var path = await _service.GetPathAsync(department.Id);
+
+        Assert.Equal(root.Id, Assert.Single(rootChildren).Id);
+        Assert.Equal(department.Id, Assert.Single(folderChildren).Id);
+        Assert.Equal(["Корпуса", "Хирургический корпус", "Операционный блок"], path!.Select(x => x.Name));
+    }
+
+    [Fact]
+    public async Task CreateAsync_Throws_WhenParentIsNotFolder()
+    {
+        var department = await _service.CreateAsync(new SaveSubdivisionDto { Name = "Терапия" });
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            _service.CreateAsync(new SaveSubdivisionDto
+            {
+                Name = "Кабинет",
+                IsFolder = true,
+                ParentId = department.Id
+            }));
+    }
+
+    [Fact]
+    public async Task UpdateAsync_Throws_WhenFolderMovesInsideDescendant()
+    {
+        var root = await _service.CreateAsync(new SaveSubdivisionDto
+        {
+            Name = "Корпуса",
+            IsFolder = true
+        });
+        var child = await _service.CreateAsync(new SaveSubdivisionDto
+        {
+            Name = "Корпус 1",
+            IsFolder = true,
+            ParentId = root.Id
+        });
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            _service.UpdateAsync(root.Id, new SaveSubdivisionDto
+            {
+                Name = root.Name,
+                IsFolder = true,
+                ParentId = child.Id
+            }));
+    }
+
+    [Fact]
+    public async Task DeleteAsync_RemovesFolderWithNestedElements()
+    {
+        var folder = await _service.CreateAsync(new SaveSubdivisionDto
+        {
+            Name = "Корпуса",
+            IsFolder = true
+        });
+        var department = await _service.CreateAsync(new SaveSubdivisionDto
+        {
+            Name = "Терапия",
+            ParentId = folder.Id
+        });
+
+        var deleted = await _service.DeleteAsync(folder.Id);
+
+        Assert.True(deleted);
+        Assert.Null(await _dbContext.Subdivisions.FindAsync(department.Id));
+    }
 }

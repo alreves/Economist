@@ -51,7 +51,7 @@ async function initialize() {
       subdivisionsApi.getAll(),
       subdivisionTaskPerformanceApi.getByMonth(year, month),
     ])
-    subdivisions.value = subdivisionItems
+    subdivisions.value = subdivisionItems.filter((item) => !item.isFolder)
     documents.value = documentItems
   } catch (e) {
     error.value = e.message

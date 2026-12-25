@@ -10,6 +10,10 @@ public class SubdivisionDto
 
     public string? Description { get; set; }
 
+    public bool IsFolder { get; set; }
+
+    public int? ParentId { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     public DateTime? UpdatedAt { get; set; }
@@ -23,4 +27,8 @@ public class SaveSubdivisionDto
 
     [MaxLength(2000, ErrorMessage = "Описание не должно превышать 2000 символов.")]
     public string? Description { get; set; }
+
+    public bool IsFolder { get; set; }
+
+    public int? ParentId { get; set; }
 }

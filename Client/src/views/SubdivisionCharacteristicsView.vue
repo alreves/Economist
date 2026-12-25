@@ -44,6 +44,7 @@ const registerEntries = ref([])
 const showCharacteristicForm = ref(false)
 const editingCharacteristicId = ref(null)
 const savingCharacteristic = ref(false)
+const characteristicFormError = ref('')
 const characteristicForm = reactive({ name: '', unit: '' })
 
 const showDocumentForm = ref(false)
@@ -67,7 +68,7 @@ async function initialize() {
       subdivisionCharacteristicDocumentsApi.getAll(),
     ])
     characteristics.value = characteristicItems
-    subdivisions.value = subdivisionItems
+    subdivisions.value = subdivisionItems.filter((item) => !item.isFolder)
     documents.value = documentItems
     await loadRegister()
   } catch (e) {
@@ -101,7 +102,7 @@ async function loadRegister() {
 }
 
 function openCreateCharacteristic() {
-  error.value = ''
+  characteristicFormError.value = ''
   editingCharacteristicId.value = null
   characteristicForm.name = ''
   characteristicForm.unit = ''
@@ -109,7 +110,7 @@ function openCreateCharacteristic() {
 }
 
 function openEditCharacteristic(item) {
-  error.value = ''
+  characteristicFormError.value = ''
   editingCharacteristicId.value = item.id
   characteristicForm.name = item.name
   characteristicForm.unit = item.unit ?? ''
@@ -119,11 +120,12 @@ function openEditCharacteristic(item) {
 function closeCharacteristicForm() {
   showCharacteristicForm.value = false
   editingCharacteristicId.value = null
+  characteristicFormError.value = ''
 }
 
 async function saveCharacteristic() {
   savingCharacteristic.value = true
-  error.value = ''
+  characteristicFormError.value = ''
   const payload = {
     name: characteristicForm.name,
     unit: characteristicForm.unit || null,
@@ -138,7 +140,7 @@ async function saveCharacteristic() {
     closeCharacteristicForm()
     await Promise.all([loadCharacteristics(), loadDocuments(), loadRegister()])
   } catch (e) {
-    error.value = e.message
+    characteristicFormError.value = e.message
   } finally {
     savingCharacteristic.value = false
   }
@@ -341,45 +343,6 @@ onMounted(initialize)
         </button>
       </div>
 
-      <form
-        v-if="showCharacteristicForm"
-        class="inline-form"
-        @submit.prevent="saveCharacteristic"
-      >
-        <h3>
-          {{ editingCharacteristicId === null ? 'Новая характеристика' : 'Изменение характеристики' }}
-        </h3>
-        <div class="inline-form-grid">
-          <div class="form-field">
-            <label for="characteristic-name">Наименование</label>
-            <input
-              id="characteristic-name"
-              v-model="characteristicForm.name"
-              maxlength="200"
-              placeholder="Например, площадь"
-              required
-            />
-          </div>
-          <div class="form-field">
-            <label for="characteristic-unit">Единица измерения</label>
-            <input
-              id="characteristic-unit"
-              v-model="characteristicForm.unit"
-              maxlength="50"
-              placeholder="Например, м²"
-            />
-          </div>
-        </div>
-        <div class="actions">
-          <button type="submit" class="primary" :disabled="savingCharacteristic">
-            {{ savingCharacteristic ? 'Сохранение…' : 'Сохранить' }}
-          </button>
-          <button type="button" :disabled="savingCharacteristic" @click="closeCharacteristicForm">
-            Отмена
-          </button>
-        </div>
-      </form>
-
       <p v-if="loading" class="muted">Загрузка…</p>
       <div v-else-if="characteristics.length" class="table-wrap">
         <table>
@@ -565,6 +528,76 @@ onMounted(initialize)
         {{ registerShowHistory ? 'В регистре пока нет записей.' : 'На выбранную дату значений нет.' }}
       </p>
     </section>
+
+    <Teleport to="body">
+      <div
+        v-if="showCharacteristicForm"
+        class="characteristic-modal-backdrop"
+        @click.self="!savingCharacteristic && closeCharacteristicForm()"
+      >
+        <div
+          class="card characteristic-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="characteristic-modal-title"
+        >
+          <div class="modal-header">
+            <h2 id="characteristic-modal-title" class="modal-title">
+              {{ editingCharacteristicId === null ? 'Новая характеристика' : 'Изменение характеристики' }}
+            </h2>
+            <button
+              class="icon-button modal-close"
+              type="button"
+              title="Закрыть"
+              aria-label="Закрыть"
+              :disabled="savingCharacteristic"
+              @click="closeCharacteristicForm"
+            >
+              ✕
+            </button>
+          </div>
+
+          <form @submit.prevent="saveCharacteristic">
+            <p v-if="characteristicFormError" class="error modal-error">
+              {{ characteristicFormError }}
+            </p>
+            <div class="characteristic-fields">
+              <div class="form-field">
+                <label for="characteristic-name">Наименование</label>
+                <input
+                  id="characteristic-name"
+                  v-model="characteristicForm.name"
+                  maxlength="200"
+                  placeholder="Например, площадь"
+                  required
+                />
+              </div>
+              <div class="form-field">
+                <label for="characteristic-unit">Единица измерения</label>
+                <input
+                  id="characteristic-unit"
+                  v-model="characteristicForm.unit"
+                  maxlength="50"
+                  placeholder="Например, м²"
+                />
+              </div>
+            </div>
+            <div class="actions characteristic-actions">
+              <button type="submit" class="primary" :disabled="savingCharacteristic">
+                {{ savingCharacteristic ? 'Сохранение…' : 'Сохранить' }}
+              </button>
+              <button
+                type="button"
+                :disabled="savingCharacteristic"
+                @click="closeCharacteristicForm"
+              >
+                Отмена
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </Teleport>
 
     <Teleport to="body">
       <div
@@ -764,25 +797,6 @@ onMounted(initialize)
   font-size: 0.88rem;
 }
 
-.inline-form {
-  margin-bottom: 20px;
-  padding: 16px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: #f8fafc;
-}
-
-.inline-form h3 {
-  margin: 0 0 12px;
-  font-size: 1rem;
-}
-
-.inline-form-grid {
-  display: grid;
-  grid-template-columns: minmax(220px, 2fr) minmax(180px, 1fr);
-  gap: 16px;
-}
-
 .table-wrap,
 .lines-wrap {
   overflow-x: auto;
@@ -825,6 +839,35 @@ onMounted(initialize)
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+.characteristic-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  overflow-y: auto;
+  background: rgba(15, 23, 42, 0.5);
+}
+
+.characteristic-modal {
+  width: min(620px, 100%);
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
+}
+
+.characteristic-fields {
+  display: grid;
+  grid-template-columns: minmax(220px, 2fr) minmax(180px, 1fr);
+  gap: 16px;
+}
+
+.characteristic-actions {
+  margin-top: 4px;
 }
 
 .document-modal-backdrop {
@@ -938,7 +981,6 @@ onMounted(initialize)
 }
 
 @media (max-width: 820px) {
-  .inline-form-grid,
   .register-controls {
     grid-template-columns: 1fr;
   }
@@ -951,6 +993,15 @@ onMounted(initialize)
 }
 
 @media (max-width: 620px) {
+  .characteristic-modal-backdrop {
+    align-items: flex-start;
+    padding: 10px;
+  }
+
+  .characteristic-fields {
+    grid-template-columns: 1fr;
+  }
+
   .document-modal-backdrop {
     align-items: flex-start;
     padding: 10px;

@@ -5,6 +5,7 @@ import { incomeExpensesItemsApi } from '../api/incomeExpensesItems'
 const items = ref([])
 const loading = ref(false)
 const error = ref('')
+const formError = ref('')
 const saving = ref(false)
 const showForm = ref(false)
 const editingId = ref(null)
@@ -55,6 +56,7 @@ function openCreate(parentId, isFolder, typeId) {
   form.parentId = parentId
   form.isFolder = isFolder
   form.typeId = isFolder ? null : typeId ?? 1
+  formError.value = ''
   showForm.value = true
 }
 
@@ -72,17 +74,19 @@ function openEdit(item) {
   form.typeId = item.typeId ?? 1
   form.parentId = currentFolderId.value
   form.isFolder = item.isFolder
+  formError.value = ''
   showForm.value = true
 }
 
 function closeForm() {
   showForm.value = false
   editingId.value = null
+  formError.value = ''
 }
 
 async function save() {
   saving.value = true
-  error.value = ''
+  formError.value = ''
   const payload = {
     name: form.name,
     isFolder: form.isFolder,
@@ -99,7 +103,7 @@ async function save() {
     closeForm()
     await load()
   } catch (e) {
-    error.value = e.message
+    formError.value = e.message
   } finally {
     saving.value = false
   }
@@ -177,31 +181,6 @@ onMounted(load)
 
     <p v-if="error" class="error">{{ error }}</p>
 
-    <div v-if="showForm" class="card" style="margin-bottom: 20px">
-      <h2 style="margin-top: 0; font-size: 1.1rem">
-        {{ formTitle }}
-      </h2>
-      <form @submit.prevent="save">
-        <div class="form-field">
-          <label for="ie-name">Наименование</label>
-          <input id="ie-name" v-model="form.name" maxlength="200" required />
-        </div>
-        <div v-if="!form.isFolder" class="form-field">
-          <label for="ie-type">Тип</label>
-          <select id="ie-type" v-model.number="form.typeId">
-            <option :value="1">Доход</option>
-            <option :value="2">Расход</option>
-          </select>
-        </div>
-        <div class="actions">
-          <button type="submit" class="primary" :disabled="saving">
-            {{ saving ? 'Сохранение…' : 'Сохранить' }}
-          </button>
-          <button type="button" :disabled="saving" @click="closeForm">Отмена</button>
-        </div>
-      </form>
-    </div>
-
     <div class="card">
       <p v-if="loading" class="muted">Загрузка…</p>
       <table v-else-if="currentItems.length">
@@ -276,6 +255,51 @@ onMounted(load)
       </table>
       <p v-else class="muted">Здесь пока нет статей.</p>
     </div>
+
+    <Teleport to="body">
+      <div
+        v-if="showForm"
+        class="item-modal-backdrop"
+        @click.self="!saving && closeForm()"
+      >
+        <div class="card item-modal" role="dialog" aria-modal="true" aria-labelledby="item-modal-title">
+          <div class="modal-header">
+            <h2 id="item-modal-title">{{ formTitle }}</h2>
+            <button
+              class="icon-button"
+              type="button"
+              title="Закрыть"
+              aria-label="Закрыть"
+              :disabled="saving"
+              @click="closeForm"
+            >
+              ✕
+            </button>
+          </div>
+
+          <form @submit.prevent="save">
+            <p v-if="formError" class="error modal-error">{{ formError }}</p>
+            <div class="form-field">
+              <label for="ie-name">Наименование</label>
+              <input id="ie-name" v-model="form.name" maxlength="200" required />
+            </div>
+            <div v-if="!form.isFolder" class="form-field">
+              <label for="ie-type">Тип</label>
+              <select id="ie-type" v-model.number="form.typeId">
+                <option :value="1">Доход</option>
+                <option :value="2">Расход</option>
+              </select>
+            </div>
+            <div class="modal-actions">
+              <button type="submit" class="primary" :disabled="saving">
+                {{ saving ? 'Сохранение…' : 'Сохранить' }}
+              </button>
+              <button type="button" :disabled="saving" @click="closeForm">Отмена</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>
 
@@ -332,6 +356,57 @@ onMounted(load)
 .folder-link:hover {
   color: #2563eb;
   text-decoration: underline;
+}
+
+.item-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  overflow-y: auto;
+  background: rgba(15, 23, 42, 0.5);
+}
+
+.item-modal {
+  width: min(620px, 100%);
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.modal-header h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.modal-error {
+  padding: 8px 10px;
+  border: 1px solid #fecaca;
+  border-radius: 6px;
+  background: #fef2f2;
+}
+
+.modal-actions {
+  display: flex;
+  gap: 8px;
+}
+
+@media (max-width: 620px) {
+  .item-modal-backdrop {
+    align-items: flex-start;
+    padding: 10px;
+  }
 }
 
 </style>

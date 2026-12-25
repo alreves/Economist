@@ -41,7 +41,13 @@ public class EconomistDbContext : DbContext
             entity.HasKey(x => x.Id);
             entity.Property(x => x.Name).IsRequired().HasMaxLength(200);
             entity.Property(x => x.Description).HasMaxLength(2000);
+            entity.Property(x => x.IsFolder).IsRequired();
+            entity.HasOne(x => x.Parent)
+                .WithMany(x => x.Children)
+                .HasForeignKey(x => x.ParentId)
+                .OnDelete(DeleteBehavior.Cascade);
             entity.HasIndex(x => x.Name).IsUnique();
+            entity.HasIndex(x => x.ParentId);
         });
 
         modelBuilder.Entity<IncomeExpensesItem>(entity =>

@@ -1,21 +1,49 @@
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { subdivisionsApi } from '../api/subdivisions'
 
 const items = ref([])
 const loading = ref(false)
 const error = ref('')
-
-const editingId = ref(null)
-const showForm = ref(false)
+const formError = ref('')
 const saving = ref(false)
-const form = reactive({ name: '', description: '' })
+const showForm = ref(false)
+const editingId = ref(null)
+const currentFolderId = ref(null)
+const breadcrumbs = ref([])
+const form = reactive({
+  name: '',
+  description: '',
+  isFolder: false,
+  parentId: null,
+})
+
+function compareItems(a, b) {
+  if (a.isFolder !== b.isFolder) return a.isFolder ? -1 : 1
+  return a.name.localeCompare(b.name)
+}
+
+const currentItems = computed(() => [...items.value].sort(compareItems))
+const formTitle = computed(() => {
+  if (editingId.value !== null) {
+    return form.isFolder ? 'Редактировать группу' : 'Редактировать подразделение'
+  }
+  return form.isFolder ? 'Создать группу' : 'Создать подразделение'
+})
 
 async function load() {
   loading.value = true
   error.value = ''
+
   try {
-    items.value = await subdivisionsApi.getAll()
+    const [children, path] = await Promise.all([
+      subdivisionsApi.getChildren(currentFolderId.value),
+      currentFolderId.value === null
+        ? Promise.resolve([])
+        : subdivisionsApi.getPath(currentFolderId.value),
+    ])
+    items.value = children
+    breadcrumbs.value = path
   } catch (e) {
     error.value = e.message
   } finally {
@@ -23,29 +51,50 @@ async function load() {
   }
 }
 
-function openCreate() {
+function openCreate(parentId, isFolder) {
   editingId.value = null
   form.name = ''
   form.description = ''
+  form.isFolder = isFolder
+  form.parentId = parentId
+  formError.value = ''
   showForm.value = true
+}
+
+function openCreateElement() {
+  openCreate(currentFolderId.value, false)
+}
+
+function openCreateFolder() {
+  openCreate(currentFolderId.value, true)
 }
 
 function openEdit(item) {
   editingId.value = item.id
   form.name = item.name
   form.description = item.description ?? ''
+  form.isFolder = item.isFolder
+  form.parentId = currentFolderId.value
+  formError.value = ''
   showForm.value = true
 }
 
 function closeForm() {
   showForm.value = false
   editingId.value = null
+  formError.value = ''
 }
 
 async function save() {
   saving.value = true
-  error.value = ''
-  const payload = { name: form.name, description: form.description || null }
+  formError.value = ''
+  const payload = {
+    name: form.name,
+    description: form.description || null,
+    isFolder: form.isFolder,
+    parentId: form.parentId,
+  }
+
   try {
     if (editingId.value === null) {
       await subdivisionsApi.create(payload)
@@ -55,14 +104,18 @@ async function save() {
     closeForm()
     await load()
   } catch (e) {
-    error.value = e.message
+    formError.value = e.message
   } finally {
     saving.value = false
   }
 }
 
 async function remove(item) {
-  if (!confirm(`Удалить подразделение "${item.name}"?`)) return
+  const message = item.isFolder
+    ? `Удалить группу «${item.name}» и все вложенные элементы?`
+    : `Удалить подразделение «${item.name}»?`
+  if (!confirm(message)) return
+
   error.value = ''
   try {
     await subdivisionsApi.remove(item.id)
@@ -70,6 +123,22 @@ async function remove(item) {
   } catch (e) {
     error.value = e.message
   }
+}
+
+function openFolder(item) {
+  if (!item.isFolder) return
+  currentFolderId.value = item.id
+  load()
+}
+
+function goToFolder(id) {
+  currentFolderId.value = id
+  load()
+}
+
+function goRoot() {
+  currentFolderId.value = null
+  load()
 }
 
 onMounted(load)
@@ -85,55 +154,79 @@ onMounted(load)
           type="button"
           title="Создать подразделение"
           aria-label="Создать подразделение"
-          @click="openCreate"
+          @click="openCreateElement"
         >
           ➕
+        </button>
+        <button
+          class="icon-button page-action"
+          type="button"
+          title="Создать группу"
+          aria-label="Создать группу"
+          @click="openCreateFolder"
+        >
+          📁
         </button>
       </div>
     </div>
 
+    <nav class="breadcrumbs" aria-label="Навигационная цепочка">
+      <button class="crumb-link" type="button" @click="goRoot">Подразделения</button>
+      <template v-for="crumb in breadcrumbs" :key="crumb.id">
+        <span class="crumb-sep">/</span>
+        <span class="crumb-icon">📁</span>
+        <button class="crumb-link" type="button" @click="goToFolder(crumb.id)">
+          {{ crumb.name }}
+        </button>
+      </template>
+    </nav>
+
     <p v-if="error" class="error">{{ error }}</p>
 
-    <div v-if="showForm" class="card" style="margin-bottom: 20px">
-      <h2 style="margin-top: 0; font-size: 1.1rem">
-        {{ editingId === null ? 'Создать подразделение' : 'Редактировать подразделение' }}
-      </h2>
-      <form @submit.prevent="save">
-        <div class="form-field">
-          <label for="name">Наименование</label>
-          <input id="name" v-model="form.name" maxlength="200" required />
-        </div>
-        <div class="form-field">
-          <label for="description">Описание</label>
-          <textarea id="description" v-model="form.description" maxlength="2000" />
-        </div>
-        <div class="actions">
-          <button type="submit" class="primary" :disabled="saving">
-            {{ saving ? 'Сохранение…' : 'Сохранить' }}
-          </button>
-          <button type="button" @click="closeForm" :disabled="saving">Отмена</button>
-        </div>
-      </form>
-    </div>
-
-    <div class="card">
+    <div class="card table-card">
       <p v-if="loading" class="muted">Загрузка…</p>
-      <table v-else-if="items.length">
+      <table v-else-if="currentItems.length">
         <thead>
           <tr>
             <th>Наименование</th>
             <th>Описание</th>
-            <th>Создано</th>
-            <th style="width: 180px">Действия</th>
+            <th class="action-column">Действия</th>
           </tr>
         </thead>
         <tbody>
-          <tr v-for="item in items" :key="item.id">
-            <td>{{ item.name }}</td>
+          <tr v-for="item in currentItems" :key="item.id">
+            <td>
+              <div v-if="item.isFolder" class="folder-cell">
+                <span class="folder-icon">📁</span>
+                <button class="folder-link" type="button" @click="openFolder(item)">
+                  {{ item.name }}
+                </button>
+              </div>
+              <span v-else>{{ item.name }}</span>
+            </td>
             <td>{{ item.description || '—' }}</td>
-            <td>{{ new Date(item.createdAt).toLocaleDateString() }}</td>
             <td>
               <div class="actions">
+                <template v-if="item.isFolder">
+                  <button
+                    class="icon-button"
+                    type="button"
+                    title="Добавить подразделение"
+                    aria-label="Добавить подразделение"
+                    @click="openCreate(item.id, false)"
+                  >
+                    ➕
+                  </button>
+                  <button
+                    class="icon-button"
+                    type="button"
+                    title="Добавить группу"
+                    aria-label="Добавить группу"
+                    @click="openCreate(item.id, true)"
+                  >
+                    📁
+                  </button>
+                </template>
                 <button
                   class="icon-button"
                   type="button"
@@ -157,7 +250,181 @@ onMounted(load)
           </tr>
         </tbody>
       </table>
-      <p v-else class="muted">Подразделений пока нет.</p>
+      <p v-else class="muted">В этом разделе пока нет групп и подразделений.</p>
     </div>
+
+    <Teleport to="body">
+      <div
+        v-if="showForm"
+        class="subdivision-modal-backdrop"
+        @click.self="!saving && closeForm()"
+      >
+        <div
+          class="card subdivision-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="subdivision-modal-title"
+        >
+          <div class="modal-header">
+            <h2 id="subdivision-modal-title">{{ formTitle }}</h2>
+            <button
+              class="icon-button"
+              type="button"
+              title="Закрыть"
+              aria-label="Закрыть"
+              :disabled="saving"
+              @click="closeForm"
+            >
+              ✕
+            </button>
+          </div>
+
+          <form @submit.prevent="save">
+            <p v-if="formError" class="error modal-error">{{ formError }}</p>
+
+            <div class="form-field">
+              <label for="subdivision-name">Наименование</label>
+              <input
+                id="subdivision-name"
+                v-model="form.name"
+                maxlength="200"
+                placeholder="Например, хирургический корпус"
+                required
+              />
+            </div>
+            <div class="form-field">
+              <label for="subdivision-description">Описание</label>
+              <textarea
+                id="subdivision-description"
+                v-model="form.description"
+                maxlength="2000"
+              />
+            </div>
+            <div class="modal-actions">
+              <button type="submit" class="primary" :disabled="saving">
+                {{ saving ? 'Сохранение…' : 'Сохранить' }}
+              </button>
+              <button type="button" :disabled="saving" @click="closeForm">Отмена</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>
+
+<style scoped>
+.breadcrumbs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 18px;
+  font-size: 0.9rem;
+}
+
+.crumb-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #2563eb;
+  font: inherit;
+}
+
+.crumb-link:hover {
+  text-decoration: underline;
+}
+
+.crumb-sep {
+  color: #9ca3af;
+}
+
+.crumb-icon,
+.folder-icon {
+  font-size: 1rem;
+}
+
+.folder-cell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.folder-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #1f2937;
+  font: inherit;
+}
+
+.folder-link:hover {
+  color: #2563eb;
+  text-decoration: underline;
+}
+
+.subdivision-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  overflow-y: auto;
+  background: rgba(15, 23, 42, 0.5);
+}
+
+.subdivision-modal {
+  width: min(620px, 100%);
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.modal-header h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.modal-error {
+  padding: 8px 10px;
+  border: 1px solid #fecaca;
+  border-radius: 6px;
+  background: #fef2f2;
+}
+
+.modal-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.table-card {
+  overflow-x: auto;
+}
+
+.action-column {
+  width: 210px;
+}
+
+@media (max-width: 620px) {
+  .subdivision-modal-backdrop {
+    align-items: flex-start;
+    padding: 10px;
+  }
+
+  .action-column {
+    width: auto;
+  }
+}
+</style>

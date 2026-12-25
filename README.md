@@ -37,6 +37,9 @@ The `Auth` server is a standalone OpenIddict authorization server:
 ## Monthly income and expenses
 
 - Subdivisions and income/expense articles are managed as separate directories.
+- Subdivisions form a tree of groups and elements. Group navigation uses child
+  and path endpoints, only element subdivisions can be selected in documents,
+  and deleting a group removes its unused subtree.
 - An input document (`IncomeExpensesInput`) belongs to one subdivision, one
   calendar date and one document type (income or expense). Income and expense
   inputs are stored as separate documents.

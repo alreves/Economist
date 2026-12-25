@@ -305,26 +305,28 @@ button:disabled {
   width: 30px;
   height: 30px;
   padding: 0;
-  border: 1px solid transparent;
+  border: 1px solid #cbd5e1;
   border-radius: 6px;
-  background: transparent;
+  background: #ffffff;
   color: #4b5563;
   font-size: 1rem;
   line-height: 1;
 }
 
 .icon-button:hover {
-  background: #f3f4f6;
-  border-color: #e5e7eb;
+  border-color: #94a3b8;
+  background: #f8fafc;
 }
 
 .icon-button.danger {
+  border-color: #cbd5e1;
+  background: #ffffff;
   color: #dc2626;
 }
 
 .icon-button.danger:hover {
   background: #fef2f2;
-  border-color: #fecaca;
+  border-color: #94a3b8;
 }
 
 .page-action {
@@ -334,14 +336,15 @@ button:disabled {
 }
 
 .icon-button.primary {
-  background: #2563eb;
-  border-color: #2563eb;
-  color: #fff;
+  border-color: #cbd5e1;
+  background: #ffffff;
+  color: var(--accent);
 }
 
 .icon-button.primary:hover {
-  background: #1d4ed8;
-  border-color: #1d4ed8;
+  border-color: #94a3b8;
+  background: #eff6ff;
+  color: #1d4ed8;
 }
 
 .type-badge {

@@ -198,10 +198,16 @@ namespace Economist.DataAccess.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
 
+                    b.Property<bool>("IsFolder")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
+
+                    b.Property<int?>("ParentId")
+                        .HasColumnType("integer");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -210,6 +216,8 @@ namespace Economist.DataAccess.Migrations
 
                     b.HasIndex("Name")
                         .IsUnique();
+
+                    b.HasIndex("ParentId");
 
                     b.ToTable("Subdivisions");
                 });
@@ -494,6 +502,16 @@ namespace Economist.DataAccess.Migrations
                     b.Navigation("Subdivision");
                 });
 
+            modelBuilder.Entity("Economist.DataAccess.Entities.Subdivision", b =>
+                {
+                    b.HasOne("Economist.DataAccess.Entities.Subdivision", "Parent")
+                        .WithMany("Children")
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("Parent");
+                });
+
             modelBuilder.Entity("Economist.DataAccess.Entities.SubdivisionCharacteristicDocumentLine", b =>
                 {
                     b.HasOne("Economist.DataAccess.Entities.SubdivisionCharacteristic", "Characteristic")
@@ -591,6 +609,11 @@ namespace Economist.DataAccess.Migrations
                 });
 
             modelBuilder.Entity("Economist.DataAccess.Entities.IncomeExpensesItem", b =>
+                {
+                    b.Navigation("Children");
+                });
+
+            modelBuilder.Entity("Economist.DataAccess.Entities.Subdivision", b =>
                 {
                     b.Navigation("Children");
                 });

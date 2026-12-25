@@ -48,6 +48,19 @@ export const subdivisionsApi = {
     return request(BASE_URL)
   },
 
+  getChildren(parentId) {
+    const params = new URLSearchParams()
+    if (parentId !== null && parentId !== undefined) {
+      params.set('parentId', parentId)
+    }
+    const query = params.toString()
+    return request(`${BASE_URL}/children${query ? `?${query}` : ''}`)
+  },
+
+  getPath(id) {
+    return request(`${BASE_URL}/${id}/path`)
+  },
+
   getById(id) {
     return request(`${BASE_URL}/${id}`)
   },

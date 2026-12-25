@@ -156,7 +156,7 @@ async function initialize() {
       incomeExpensesItemsApi.getAll(),
       incomeExpensesInputsApi.getByMonth(year, month),
     ])
-    subdivisions.value = subdivisionItems
+    subdivisions.value = subdivisionItems.filter((item) => !item.isFolder)
     articles.value = articleItems
     inputs.value = monthInputs
   } catch (e) {

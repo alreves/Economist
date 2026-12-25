@@ -271,7 +271,9 @@ public class IncomeExpensesInputService : IIncomeExpensesInputService
         CancellationToken cancellationToken)
     {
         return await _dbContext.Subdivisions
-            .FirstOrDefaultAsync(x => x.Id == subdivisionId, cancellationToken)
+            .FirstOrDefaultAsync(
+                x => x.Id == subdivisionId && !x.IsFolder,
+                cancellationToken)
             ?? throw new ArgumentException("Подразделение не найдено.", nameof(subdivisionId));
     }
 

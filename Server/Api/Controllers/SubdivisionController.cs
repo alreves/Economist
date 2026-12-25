@@ -22,6 +22,24 @@ public class SubdivisionController : ControllerBase
         return Ok(subdivisions);
     }
 
+    [HttpGet("children")]
+    public async Task<ActionResult<IReadOnlyList<SubdivisionDto>>> GetChildren(
+        [FromQuery] int? parentId,
+        CancellationToken cancellationToken)
+    {
+        var subdivisions = await _subdivisionService.GetChildrenAsync(parentId, cancellationToken);
+        return Ok(subdivisions);
+    }
+
+    [HttpGet("{id:int}/path")]
+    public async Task<ActionResult<IReadOnlyList<SubdivisionDto>>> GetPath(
+        int id,
+        CancellationToken cancellationToken)
+    {
+        var path = await _subdivisionService.GetPathAsync(id, cancellationToken);
+        return path is null ? NotFound() : Ok(path);
+    }
+
     [HttpGet("{id:int}")]
     public async Task<ActionResult<SubdivisionDto>> GetById(int id, CancellationToken cancellationToken)
     {
@@ -38,9 +56,15 @@ public class SubdivisionController : ControllerBase
             return ValidationProblem(ModelState);
         }
 
-        var created = await _subdivisionService.CreateAsync(model, cancellationToken);
-
-        return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
+        try
+        {
+            var created = await _subdivisionService.CreateAsync(model, cancellationToken);
+            return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
     }
 
     [HttpPut("{id:int}")]
@@ -51,9 +75,19 @@ public class SubdivisionController : ControllerBase
             return ValidationProblem(ModelState);
         }
 
-        var updated = await _subdivisionService.UpdateAsync(id, model, cancellationToken);
-
-        return updated is null ? NotFound() : Ok(updated);
+        try
+        {
+            var updated = await _subdivisionService.UpdateAsync(id, model, cancellationToken);
+            return updated is null ? NotFound() : Ok(updated);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { error = ex.Message });
+        }
     }
 
     [HttpDelete("{id:int}")]

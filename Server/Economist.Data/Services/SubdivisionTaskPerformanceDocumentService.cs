@@ -198,7 +198,7 @@ public class SubdivisionTaskPerformanceDocumentService
             .Distinct()
             .ToList();
         var subdivisions = await _dbContext.Subdivisions
-            .Where(x => ids.Contains(x.Id))
+            .Where(x => ids.Contains(x.Id) && !x.IsFolder)
             .ToDictionaryAsync(x => x.Id, cancellationToken);
 
         if (subdivisions.Count != ids.Count)
