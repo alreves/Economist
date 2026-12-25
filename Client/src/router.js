@@ -2,6 +2,8 @@ import { createRouter, createWebHistory } from 'vue-router'
 import HomeView from './views/HomeView.vue'
 import SubdivisionsView from './views/SubdivisionsView.vue'
 import IncomeExpensesItemsView from './views/IncomeExpensesItemsView.vue'
+import IncomeExpensesRegisterView from './views/IncomeExpensesRegisterView.vue'
+import IncomeExpensesView from './views/IncomeExpensesView.vue'
 import { isAuthenticated, redirectToLogin } from './auth/authStore'
 
 const routes = [
@@ -13,10 +15,23 @@ const routes = [
     meta: { title: 'Подразделения' },
   },
   {
+    path: '/income-expenses',
+    alias: '/income-expenses-records',
+    name: 'income-expenses',
+    component: IncomeExpensesView,
+    meta: { title: 'Доходы и расходы' },
+  },
+  {
+    path: '/income-expenses-register',
+    name: 'income-expenses-register',
+    component: IncomeExpensesRegisterView,
+    meta: { title: 'Регистр доходов/расходов' },
+  },
+  {
     path: '/income-expenses-items',
     name: 'income-expenses-items',
     component: IncomeExpensesItemsView,
-    meta: { title: 'Доходы / Расходы' },
+    meta: { title: 'Статьи доходов и расходов' },
   },
   { path: '/:pathMatch(.*)*', redirect: '/' },
 ]

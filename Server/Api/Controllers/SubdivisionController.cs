@@ -59,8 +59,15 @@ public class SubdivisionController : ControllerBase
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
     {
-        var deleted = await _subdivisionService.DeleteAsync(id, cancellationToken);
+        try
+        {
+            var deleted = await _subdivisionService.DeleteAsync(id, cancellationToken);
 
-        return deleted ? NoContent() : NotFound();
+            return deleted ? NoContent() : NotFound();
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { error = ex.Message });
+        }
     }
 }

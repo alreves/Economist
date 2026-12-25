@@ -18,6 +18,8 @@ public static class ServiceCollectionExtensions
 
         services.AddScoped<ISubdivisionService, SubdivisionService>();
         services.AddScoped<IIncomeExpensesItemService, IncomeExpensesItemService>();
+        services.AddScoped<IIncomeExpensesInputService, IncomeExpensesInputService>();
+        services.AddScoped<IIncomeExpensesRegisterService, IncomeExpensesRegisterService>();
 
         return services;
     }

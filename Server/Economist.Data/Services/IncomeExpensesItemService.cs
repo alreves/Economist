@@ -117,6 +117,16 @@ public class IncomeExpensesItemService : IIncomeExpensesItemService
             return null;
         }
 
+        var hasRecords = await _dbContext.IncomeExpensesRegisterEntries.AnyAsync(
+            x => x.ArticleId == id,
+            cancellationToken);
+
+        if (hasRecords && (item.IsFolder != model.IsFolder || item.TypeId != model.TypeId))
+        {
+            throw new InvalidOperationException(
+                "Нельзя изменить вид или превратить в папку статью, по которой уже зарегистрированы доходы или расходы.");
+        }
+
         item.Name = model.Name;
         item.IsFolder = model.IsFolder;
         item.TypeId = model.TypeId;
@@ -140,6 +150,14 @@ public class IncomeExpensesItemService : IIncomeExpensesItemService
 
         var idsToDelete = new HashSet<int>();
         CollectDescendantIds(id, allItems, idsToDelete);
+
+        if (await _dbContext.IncomeExpensesRegisterEntries.AnyAsync(
+                x => idsToDelete.Contains(x.ArticleId),
+                cancellationToken))
+        {
+            throw new InvalidOperationException(
+                "Нельзя удалить статью, по которой уже зарегистрированы доходы или расходы.");
+        }
 
         _dbContext.IncomeExpensesItems.RemoveRange(allItems.Where(x => idsToDelete.Contains(x.Id)));
         await _dbContext.SaveChangesAsync(cancellationToken);

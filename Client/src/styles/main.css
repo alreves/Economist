@@ -240,6 +240,24 @@ button:disabled {
   border-color: #1d4ed8;
 }
 
+.type-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.type-1 {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.type-2 {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
 .form-field {
   display: flex;
   flex-direction: column;

@@ -14,6 +14,12 @@ public class EconomistDbContext : DbContext
 
     public DbSet<IncomeExpensesItem> IncomeExpensesItems => Set<IncomeExpensesItem>();
 
+    public DbSet<IncomeExpensesInput> IncomeExpensesInputs => Set<IncomeExpensesInput>();
+
+    public DbSet<IncomeExpensesInputLine> IncomeExpensesInputLines => Set<IncomeExpensesInputLine>();
+
+    public DbSet<IncomeExpensesRegisterEntry> IncomeExpensesRegisterEntries => Set<IncomeExpensesRegisterEntry>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -40,6 +46,69 @@ public class EconomistDbContext : DbContext
                 .HasForeignKey(x => x.ParentId)
                 .OnDelete(DeleteBehavior.Cascade);
             entity.HasIndex(x => x.ParentId);
+        });
+
+        modelBuilder.Entity<IncomeExpensesInput>(entity =>
+        {
+            entity.ToTable(
+                "IncomeExpensesInputs",
+                table => table.HasCheckConstraint("CK_IncomeExpensesInputs_TypeId", "\"TypeId\" IN (1, 2)"));
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.TypeId).HasConversion<int>();
+            entity.Property(x => x.OperationDate).HasColumnType("date");
+            entity.HasOne(x => x.Subdivision)
+                .WithMany()
+                .HasForeignKey(x => x.SubdivisionId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(x => x.OperationDate);
+            entity.HasIndex(x => new { x.TypeId, x.OperationDate });
+            entity.HasIndex(x => new { x.SubdivisionId, x.OperationDate });
+        });
+
+        modelBuilder.Entity<IncomeExpensesInputLine>(entity =>
+        {
+            entity.ToTable(
+                "IncomeExpensesInputLines",
+                table => table.HasCheckConstraint("CK_IncomeExpensesInputLines_Amount", "\"Amount\" > 0"));
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Amount).HasPrecision(18, 2);
+            entity.HasOne(x => x.Input)
+                .WithMany(x => x.Lines)
+                .HasForeignKey(x => x.InputId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.Article)
+                .WithMany()
+                .HasForeignKey(x => x.ArticleId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(x => x.InputId);
+            entity.HasIndex(x => x.ArticleId);
+        });
+
+        modelBuilder.Entity<IncomeExpensesRegisterEntry>(entity =>
+        {
+            entity.ToTable(
+                "IncomeExpensesRegisterEntries",
+                table => table.HasCheckConstraint("CK_IncomeExpensesRegisterEntries_Amount", "\"Amount\" > 0"));
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Amount).HasPrecision(18, 2);
+            entity.Property(x => x.OperationDate).HasColumnType("date");
+            entity.Property(x => x.TypeId).HasConversion<int>();
+            entity.HasOne(x => x.InputLine)
+                .WithOne(x => x.RegisterEntry)
+                .HasForeignKey<IncomeExpensesRegisterEntry>(x => x.InputLineId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.Subdivision)
+                .WithMany()
+                .HasForeignKey(x => x.SubdivisionId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.Article)
+                .WithMany()
+                .HasForeignKey(x => x.ArticleId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(x => x.InputLineId).IsUnique();
+            entity.HasIndex(x => x.OperationDate);
+            entity.HasIndex(x => new { x.ArticleId, x.OperationDate });
+            entity.HasIndex(x => new { x.SubdivisionId, x.OperationDate });
         });
     }
 }

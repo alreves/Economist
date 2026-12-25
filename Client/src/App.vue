@@ -7,7 +7,9 @@ import { authStore } from './auth/authStore'
 const menuItems = [
   { to: '/', label: 'Главная', icon: '📊' },
   { to: '/subdivisions', label: 'Подразделения', icon: '🏢' },
-  { to: '/income-expenses-items', label: 'Доходы / Расходы', icon: '💶' },
+  { to: '/income-expenses', label: 'Доходы и расходы', icon: '💰' },
+  { to: '/income-expenses-register', label: 'Регистр доходов/расходов', icon: '📒' },
+  { to: '/income-expenses-items', label: 'Статьи', icon: '🗂️' },
 ]
 
 const user = computed(() => authStore.user)

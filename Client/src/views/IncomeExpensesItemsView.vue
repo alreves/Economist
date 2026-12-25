@@ -26,8 +26,8 @@ function compareItems(a, b) {
 const currentItems = computed(() => [...items.value].sort(compareItems))
 
 const formTitle = computed(() => {
-  if (editingId.value !== null) return 'Редактировать элемент'
-  return form.isFolder ? 'Создать папку' : 'Создать элемент'
+  if (editingId.value !== null) return 'Редактировать статью'
+  return form.isFolder ? 'Создать папку' : 'Создать статью'
 })
 
 async function load() {
@@ -143,13 +143,13 @@ onMounted(load)
 <template>
   <div>
     <div class="page-header">
-      <h1>Доходы / Расходы</h1>
+      <h1>Статьи доходов и расходов</h1>
       <div class="actions header-actions">
         <button
           class="icon-button page-action primary"
           type="button"
-          title="Создать элемент"
-          aria-label="Создать элемент"
+          title="Создать статью"
+          aria-label="Создать статью"
           @click="openCreateElement(currentFolderId)"
         >
           ➕
@@ -235,8 +235,8 @@ onMounted(load)
                   <button
                     class="icon-button"
                     type="button"
-                    title="Добавить элемент"
-                    aria-label="Добавить элемент"
+                    title="Добавить статью"
+                    aria-label="Добавить статью"
                     @click="openCreateElement(item.id)"
                   >
                     ➕
@@ -274,7 +274,7 @@ onMounted(load)
           </tr>
         </tbody>
       </table>
-      <p v-else class="muted">Здесь пока нет элементов.</p>
+      <p v-else class="muted">Здесь пока нет статей.</p>
     </div>
   </div>
 </template>
@@ -334,21 +334,4 @@ onMounted(load)
   text-decoration: underline;
 }
 
-.type-badge {
-  display: inline-block;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-
-.type-1 {
-  background: #dcfce7;
-  color: #15803d;
-}
-
-.type-2 {
-  background: #fee2e2;
-  color: #b91c1c;
-}
 </style>

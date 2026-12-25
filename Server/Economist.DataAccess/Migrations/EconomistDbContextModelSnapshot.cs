@@ -22,6 +22,73 @@ namespace Economist.DataAccess.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Economist.DataAccess.Entities.IncomeExpensesInput", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("OperationDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("SubdivisionId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TypeId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OperationDate");
+
+                    b.HasIndex("SubdivisionId", "OperationDate");
+
+                    b.HasIndex("TypeId", "OperationDate");
+
+                    b.ToTable("IncomeExpensesInputs", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_IncomeExpensesInputs_TypeId", "\"TypeId\" IN (1, 2)");
+                        });
+                });
+
+            modelBuilder.Entity("Economist.DataAccess.Entities.IncomeExpensesInputLine", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<int>("ArticleId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("InputId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ArticleId");
+
+                    b.HasIndex("InputId");
+
+                    b.ToTable("IncomeExpensesInputLines", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_IncomeExpensesInputLines_Amount", "\"Amount\" > 0");
+                        });
+                });
+
             modelBuilder.Entity("Economist.DataAccess.Entities.IncomeExpensesItem", b =>
                 {
                     b.Property<int>("Id")
@@ -58,6 +125,56 @@ namespace Economist.DataAccess.Migrations
                     b.ToTable("IncomeExpensesItems", (string)null);
                 });
 
+            modelBuilder.Entity("Economist.DataAccess.Entities.IncomeExpensesRegisterEntry", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<int>("ArticleId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("InputLineId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("OperationDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("SubdivisionId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TypeId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InputLineId")
+                        .IsUnique();
+
+                    b.HasIndex("OperationDate");
+
+                    b.HasIndex("ArticleId", "OperationDate");
+
+                    b.HasIndex("SubdivisionId", "OperationDate");
+
+                    b.ToTable("IncomeExpensesRegisterEntries", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_IncomeExpensesRegisterEntries_Amount", "\"Amount\" > 0");
+                        });
+                });
+
             modelBuilder.Entity("Economist.DataAccess.Entities.Subdivision", b =>
                 {
                     b.Property<int>("Id")
@@ -89,6 +206,36 @@ namespace Economist.DataAccess.Migrations
                     b.ToTable("Subdivisions");
                 });
 
+            modelBuilder.Entity("Economist.DataAccess.Entities.IncomeExpensesInput", b =>
+                {
+                    b.HasOne("Economist.DataAccess.Entities.Subdivision", "Subdivision")
+                        .WithMany()
+                        .HasForeignKey("SubdivisionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Subdivision");
+                });
+
+            modelBuilder.Entity("Economist.DataAccess.Entities.IncomeExpensesInputLine", b =>
+                {
+                    b.HasOne("Economist.DataAccess.Entities.IncomeExpensesItem", "Article")
+                        .WithMany()
+                        .HasForeignKey("ArticleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Economist.DataAccess.Entities.IncomeExpensesInput", "Input")
+                        .WithMany("Lines")
+                        .HasForeignKey("InputId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Article");
+
+                    b.Navigation("Input");
+                });
+
             modelBuilder.Entity("Economist.DataAccess.Entities.IncomeExpensesItem", b =>
                 {
                     b.HasOne("Economist.DataAccess.Entities.IncomeExpensesItem", "Parent")
@@ -97,6 +244,43 @@ namespace Economist.DataAccess.Migrations
                         .OnDelete(DeleteBehavior.Cascade);
 
                     b.Navigation("Parent");
+                });
+
+            modelBuilder.Entity("Economist.DataAccess.Entities.IncomeExpensesRegisterEntry", b =>
+                {
+                    b.HasOne("Economist.DataAccess.Entities.IncomeExpensesItem", "Article")
+                        .WithMany()
+                        .HasForeignKey("ArticleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Economist.DataAccess.Entities.IncomeExpensesInputLine", "InputLine")
+                        .WithOne("RegisterEntry")
+                        .HasForeignKey("Economist.DataAccess.Entities.IncomeExpensesRegisterEntry", "InputLineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Economist.DataAccess.Entities.Subdivision", "Subdivision")
+                        .WithMany()
+                        .HasForeignKey("SubdivisionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Article");
+
+                    b.Navigation("InputLine");
+
+                    b.Navigation("Subdivision");
+                });
+
+            modelBuilder.Entity("Economist.DataAccess.Entities.IncomeExpensesInput", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("Economist.DataAccess.Entities.IncomeExpensesInputLine", b =>
+                {
+                    b.Navigation("RegisterEntry");
                 });
 
             modelBuilder.Entity("Economist.DataAccess.Entities.IncomeExpensesItem", b =>

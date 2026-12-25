@@ -77,6 +77,14 @@ public class SubdivisionService : ISubdivisionService
             return false;
         }
 
+        if (await _dbContext.IncomeExpensesRegisterEntries.AnyAsync(
+                x => x.SubdivisionId == id,
+                cancellationToken))
+        {
+            throw new InvalidOperationException(
+                "Нельзя удалить подразделение, по которому уже зарегистрированы доходы или расходы.");
+        }
+
         _dbContext.Subdivisions.Remove(subdivision);
         await _dbContext.SaveChangesAsync(cancellationToken);
 

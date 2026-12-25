@@ -1,0 +1,429 @@
+using Economist.Data.Models;
+using Economist.DataAccess;
+using Economist.DataAccess.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace Economist.Data.Services;
+
+public class IncomeExpensesInputService : IIncomeExpensesInputService
+{
+    private const decimal MaxAmount = 999_999_999_999.99m;
+
+    private readonly EconomistDbContext _dbContext;
+
+    public IncomeExpensesInputService(EconomistDbContext dbContext)
+    {
+        _dbContext = dbContext;
+    }
+
+    public async Task<IReadOnlyList<IncomeExpensesInputDto>> GetByMonthAsync(
+        int year,
+        int month,
+        int? subdivisionId = null,
+        IncomeExpensesTypes? typeId = null,
+        CancellationToken cancellationToken = default)
+    {
+        ValidateMonth(year, month);
+        if (typeId is IncomeExpensesTypes type && !Enum.IsDefined(type))
+        {
+            throw new ArgumentException("Вид документа ввода указан неверно.", nameof(typeId));
+        }
+
+        var start = new DateOnly(year, month, 1);
+        var end = start.AddMonths(1);
+
+        var query = InputDetailsQuery()
+            .Where(x => x.OperationDate >= start && x.OperationDate < end);
+
+        if (subdivisionId is int id)
+        {
+            query = query.Where(x => x.SubdivisionId == id);
+        }
+
+        if (typeId is not null)
+        {
+            query = query.Where(x => x.TypeId == typeId);
+        }
+
+        var inputs = await query
+            .OrderByDescending(x => x.OperationDate)
+            .ThenByDescending(x => x.Id)
+            .ToListAsync(cancellationToken);
+
+        return inputs.Select(MapToDto).ToList();
+    }
+
+    public async Task<IncomeExpensesInputDto?> GetByIdAsync(
+        int id,
+        CancellationToken cancellationToken = default)
+    {
+        var input = await InputDetailsQuery()
+            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+
+        return input is null ? null : MapToDto(input);
+    }
+
+    public async Task<IncomeExpensesInputDto> CreateAsync(
+        SaveIncomeExpensesInputDto model,
+        CancellationToken cancellationToken = default)
+    {
+        ValidateModel(model);
+        var subdivision = await ResolveSubdivisionAsync(model.SubdivisionId, cancellationToken);
+        var articles = await ResolveArticlesAsync(model.Lines, model.TypeId, cancellationToken);
+        var now = DateTime.UtcNow;
+
+        var input = new IncomeExpensesInput
+        {
+            SubdivisionId = subdivision.Id,
+            Subdivision = subdivision,
+            TypeId = model.TypeId,
+            OperationDate = model.OperationDate,
+            CreatedAt = now
+        };
+
+        foreach (var lineModel in model.Lines)
+        {
+            var article = articles[lineModel.ArticleId];
+            var line = new IncomeExpensesInputLine
+            {
+                ArticleId = article.Id,
+                Article = article,
+                Amount = lineModel.Amount
+            };
+            line.RegisterEntry = CreateRegisterEntry(
+                subdivision,
+                article,
+                input.OperationDate,
+                line.Amount,
+                now);
+            input.Lines.Add(line);
+        }
+
+        _dbContext.IncomeExpensesInputs.Add(input);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        return MapToDto(input);
+    }
+
+    public async Task<IncomeExpensesInputDto?> UpdateAsync(
+        int id,
+        SaveIncomeExpensesInputDto model,
+        CancellationToken cancellationToken = default)
+    {
+        ValidateModel(model);
+
+        var input = await TrackedInputQuery()
+            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+
+        if (input is null)
+        {
+            return null;
+        }
+
+        if (input.TypeId != model.TypeId)
+        {
+            throw new ArgumentException(
+                "Вид документа ввода изменить нельзя. Создайте отдельный документ.",
+                nameof(model.TypeId));
+        }
+
+        var subdivision = await ResolveSubdivisionAsync(model.SubdivisionId, cancellationToken);
+        var articles = await ResolveArticlesAsync(model.Lines, model.TypeId, cancellationToken);
+        var requestedIds = model.Lines
+            .Where(x => x.Id is not null)
+            .Select(x => x.Id!.Value)
+            .ToHashSet();
+        var existingById = input.Lines.ToDictionary(x => x.Id);
+
+        if (requestedIds.Any(lineId => !existingById.ContainsKey(lineId)))
+        {
+            throw new ArgumentException("Одна из строк не относится к этому вводу данных.", nameof(model.Lines));
+        }
+
+        var now = DateTime.UtcNow;
+        var linesToRemove = input.Lines
+            .Where(x => !requestedIds.Contains(x.Id))
+            .ToList();
+
+        foreach (var line in linesToRemove)
+        {
+            if (line.RegisterEntry is not null)
+            {
+                _dbContext.IncomeExpensesRegisterEntries.Remove(line.RegisterEntry);
+            }
+
+            input.Lines.Remove(line);
+            _dbContext.IncomeExpensesInputLines.Remove(line);
+        }
+
+        input.SubdivisionId = subdivision.Id;
+        input.Subdivision = subdivision;
+        input.OperationDate = model.OperationDate;
+        input.UpdatedAt = now;
+
+        foreach (var lineModel in model.Lines)
+        {
+            var article = articles[lineModel.ArticleId];
+
+            IncomeExpensesInputLine line;
+            if (lineModel.Id is int lineId)
+            {
+                line = existingById[lineId];
+                line.ArticleId = article.Id;
+                line.Article = article;
+                line.Amount = lineModel.Amount;
+            }
+            else
+            {
+                line = new IncomeExpensesInputLine
+                {
+                    InputId = input.Id,
+                    Input = input,
+                    ArticleId = article.Id,
+                    Article = article,
+                    Amount = lineModel.Amount
+                };
+                input.Lines.Add(line);
+                _dbContext.IncomeExpensesInputLines.Add(line);
+            }
+
+            if (line.RegisterEntry is null)
+            {
+                line.RegisterEntry = CreateRegisterEntry(
+                    subdivision,
+                    article,
+                    input.OperationDate,
+                    line.Amount,
+                    now);
+                _dbContext.IncomeExpensesRegisterEntries.Add(line.RegisterEntry);
+            }
+            else
+            {
+                line.RegisterEntry.SubdivisionId = subdivision.Id;
+                line.RegisterEntry.Subdivision = subdivision;
+                line.RegisterEntry.ArticleId = article.Id;
+                line.RegisterEntry.Article = article;
+                line.RegisterEntry.TypeId = article.TypeId!.Value;
+                line.RegisterEntry.OperationDate = input.OperationDate;
+                line.RegisterEntry.Amount = line.Amount;
+                line.RegisterEntry.UpdatedAt = now;
+            }
+        }
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        return MapToDto(input);
+    }
+
+    public async Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default)
+    {
+        var input = await TrackedInputQuery()
+            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+
+        if (input is null)
+        {
+            return false;
+        }
+
+        foreach (var line in input.Lines)
+        {
+            if (line.RegisterEntry is not null)
+            {
+                _dbContext.IncomeExpensesRegisterEntries.Remove(line.RegisterEntry);
+            }
+
+            _dbContext.IncomeExpensesInputLines.Remove(line);
+        }
+
+        _dbContext.IncomeExpensesInputs.Remove(input);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        return true;
+    }
+
+    private IQueryable<IncomeExpensesInput> InputDetailsQuery()
+    {
+        return _dbContext.IncomeExpensesInputs
+            .AsNoTracking()
+            .Include(x => x.Subdivision)
+            .Include(x => x.Lines)
+            .ThenInclude(x => x.Article)
+            .Include(x => x.Lines)
+            .ThenInclude(x => x.RegisterEntry);
+    }
+
+    private IQueryable<IncomeExpensesInput> TrackedInputQuery()
+    {
+        return _dbContext.IncomeExpensesInputs
+            .Include(x => x.Subdivision)
+            .Include(x => x.Lines)
+            .ThenInclude(x => x.Article)
+            .Include(x => x.Lines)
+            .ThenInclude(x => x.RegisterEntry);
+    }
+
+    private async Task<Subdivision> ResolveSubdivisionAsync(
+        int subdivisionId,
+        CancellationToken cancellationToken)
+    {
+        return await _dbContext.Subdivisions
+            .FirstOrDefaultAsync(x => x.Id == subdivisionId, cancellationToken)
+            ?? throw new ArgumentException("Подразделение не найдено.", nameof(subdivisionId));
+    }
+
+    private async Task<Dictionary<int, IncomeExpensesItem>> ResolveArticlesAsync(
+        IEnumerable<SaveIncomeExpensesInputLineDto> lines,
+        IncomeExpensesTypes documentType,
+        CancellationToken cancellationToken)
+    {
+        var articleIds = lines.Select(x => x.ArticleId).Distinct().ToList();
+        var articles = await _dbContext.IncomeExpensesItems
+            .Where(x => articleIds.Contains(x.Id))
+            .ToDictionaryAsync(x => x.Id, cancellationToken);
+
+        if (articleIds.Any(id => !articles.ContainsKey(id)))
+        {
+            throw new ArgumentException("Одна из выбранных статей не найдена.");
+        }
+
+        foreach (var article in articles.Values)
+        {
+            if (article.IsFolder)
+            {
+                throw new ArgumentException("Нельзя выбрать папку в качестве статьи.");
+            }
+
+            if (article.TypeId is not IncomeExpensesTypes type || !Enum.IsDefined(type))
+            {
+                throw new ArgumentException("У выбранной статьи не указан вид операции.");
+            }
+
+            if (type != documentType)
+            {
+                throw new ArgumentException(
+                    $"Статья «{article.Name}» относится к другому виду документа ввода.");
+            }
+        }
+
+        return articles;
+    }
+
+    private static IncomeExpensesRegisterEntry CreateRegisterEntry(
+        Subdivision subdivision,
+        IncomeExpensesItem article,
+        DateOnly operationDate,
+        decimal amount,
+        DateTime now)
+    {
+        return new IncomeExpensesRegisterEntry
+        {
+            SubdivisionId = subdivision.Id,
+            Subdivision = subdivision,
+            ArticleId = article.Id,
+            Article = article,
+            TypeId = article.TypeId!.Value,
+            OperationDate = operationDate,
+            Amount = amount,
+            CreatedAt = now
+        };
+    }
+
+    private static IncomeExpensesInputDto MapToDto(IncomeExpensesInput input)
+    {
+        var lines = input.Lines
+            .OrderBy(x => x.Id)
+            .Select(x =>
+            {
+                return new IncomeExpensesInputLineDto
+                {
+                    Id = x.Id,
+                    ArticleId = x.ArticleId,
+                    ArticleName = x.Article.Name,
+                    Amount = x.Amount
+                };
+            })
+            .ToList();
+
+        return new IncomeExpensesInputDto
+        {
+            Id = input.Id,
+            SubdivisionId = input.SubdivisionId,
+            SubdivisionName = input.Subdivision.Name,
+            TypeId = input.TypeId,
+            OperationDate = input.OperationDate,
+            Lines = lines,
+            Total = lines.Sum(x => x.Amount),
+            CreatedAt = input.CreatedAt,
+            UpdatedAt = input.UpdatedAt
+        };
+    }
+
+    private static void ValidateModel(SaveIncomeExpensesInputDto model)
+    {
+        if (!Enum.IsDefined(model.TypeId))
+        {
+            throw new ArgumentException("Выберите вид документа ввода.", nameof(model.TypeId));
+        }
+
+        if (model.OperationDate == default)
+        {
+            throw new ArgumentException("Укажите дату операции.", nameof(model.OperationDate));
+        }
+
+        if (model.OperationDate.Year is < 2000 or > 2100)
+        {
+            throw new ArgumentException("Год операции должен быть в диапазоне от 2000 до 2100.", nameof(model.OperationDate));
+        }
+
+        if (model.Lines is null || model.Lines.Count == 0)
+        {
+            throw new ArgumentException("Добавьте хотя бы одну строку.", nameof(model.Lines));
+        }
+
+        if (model.Lines.Count > 100)
+        {
+            throw new ArgumentException("В одном вводе может быть не более 100 строк.", nameof(model.Lines));
+        }
+
+        var lineIds = new HashSet<int>();
+        foreach (var line in model.Lines)
+        {
+            if (line.Id is int lineId)
+            {
+                if (lineId <= 0 || !lineIds.Add(lineId))
+                {
+                    throw new ArgumentException("Идентификатор строки указан неверно.", nameof(line.Id));
+                }
+            }
+
+            ValidateAmount(line.Amount);
+        }
+    }
+
+    private static void ValidateAmount(decimal amount)
+    {
+        if (amount <= 0 || amount > MaxAmount)
+        {
+            throw new ArgumentException("Сумма должна быть больше нуля и не превышать 999 999 999 999,99 ₽.");
+        }
+
+        if (decimal.Round(amount, 2) != amount)
+        {
+            throw new ArgumentException("Сумма может содержать не более двух знаков после запятой.");
+        }
+    }
+
+    private static void ValidateMonth(int year, int month)
+    {
+        if (year is < 2000 or > 2100)
+        {
+            throw new ArgumentOutOfRangeException(nameof(year), "Год должен быть в диапазоне от 2000 до 2100.");
+        }
+
+        if (month is < 1 or > 12)
+        {
+            throw new ArgumentOutOfRangeException(nameof(month), "Месяц должен быть в диапазоне от 1 до 12.");
+        }
+    }
+
+}

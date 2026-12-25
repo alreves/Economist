@@ -12,7 +12,7 @@ ASP.NET Core Web API with EF Core + PostgreSQL, a separate OpenIddict authentica
 - `Economist.Data.Tests` — unit tests for services (xUnit + EF Core InMemory)
 - `Api.Tests` — controller unit tests (xUnit + Moq) and API integration tests (WebApplicationFactory)
 - `Economist.slnx` — solution file
-- `Client/` — Vue 3 + Vite web UI (left menu, Subdivisions CRUD, authenticated SPA)
+- `Client/` — Vue 3 + Vite web UI (subdivisions, income/expense articles and monthly records)
 - `Dockerfile`, `Auth.Dockerfile`, `Client/Dockerfile` / `docker-compose.yml` — containerized run with PostgreSQL
 
 ## Authentication
@@ -33,6 +33,29 @@ The `Auth` server is a standalone OpenIddict authorization server:
   `Client/public/auth-callback.html`.
 - The API validates JWT access tokens against the Auth server (`Auth:Authority`, `Auth:Audience`).
   All endpoints except `/health` require authentication.
+
+## Monthly income and expenses
+
+- Subdivisions and income/expense articles are managed as separate directories.
+- An input document (`IncomeExpensesInput`) belongs to one subdivision, one
+  calendar date and one document type (income or expense). Income and expense
+  inputs are stored as separate documents.
+- An input line stores only an article and amount. The income/expense type is
+  always derived from the selected article and must match the document type;
+  input documents and register entries do not store comments.
+- Saving an input atomically creates or updates the read-only register
+  (`IncomeExpensesRegisterEntry`), with one register entry per input line.
+  Both document types feed the same combined register.
+- Register entries keep the article type (income or expense) as it was when the
+  operation was registered, so later catalog changes do not rewrite history.
+- `GET /api/income-expenses-inputs?year=2026&month=12` returns editable input
+  documents; `GET /api/income-expenses-register?year=2026&month=12` returns the
+  generated register within strict calendar-month boundaries.
+- The UI edits input documents in a modal on the main income/expenses page. The
+  read-only register, monthly totals and subdivision filter live on a separate
+  register page.
+- Referenced subdivisions and articles cannot be deleted, and the type of a
+  referenced article cannot be changed.
 
 ## Docker
 
