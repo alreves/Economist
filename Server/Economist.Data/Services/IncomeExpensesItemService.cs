@@ -99,14 +99,14 @@ public class IncomeExpensesItemService : IIncomeExpensesItemService
 
         if (model.ParentId == id)
         {
-            throw new ArgumentException("An item cannot be its own parent.", nameof(model.ParentId));
+            throw new ArgumentException("Элемент не может быть собственным родителем.", nameof(model.ParentId));
         }
 
         await EnsureParentExistsAsync(model.ParentId, cancellationToken);
 
         if (model.ParentId is int parentId && await IsDescendantAsync(id, parentId, cancellationToken))
         {
-            throw new ArgumentException("An item cannot be moved under its own child.", nameof(model.ParentId));
+            throw new ArgumentException("Элемент нельзя переместить внутрь дочернего элемента.", nameof(model.ParentId));
         }
 
         var item = await _dbContext.IncomeExpensesItems
@@ -115,6 +115,16 @@ public class IncomeExpensesItemService : IIncomeExpensesItemService
         if (item is null)
         {
             return null;
+        }
+
+        var hasRecords = await _dbContext.IncomeExpensesRegisterEntries.AnyAsync(
+            x => x.ArticleId == id,
+            cancellationToken);
+
+        if (hasRecords && (item.IsFolder != model.IsFolder || item.TypeId != model.TypeId))
+        {
+            throw new InvalidOperationException(
+                "Нельзя изменить вид или превратить в папку статью, по которой уже зарегистрированы доходы или расходы.");
         }
 
         item.Name = model.Name;
@@ -141,6 +151,14 @@ public class IncomeExpensesItemService : IIncomeExpensesItemService
         var idsToDelete = new HashSet<int>();
         CollectDescendantIds(id, allItems, idsToDelete);
 
+        if (await _dbContext.IncomeExpensesRegisterEntries.AnyAsync(
+                x => idsToDelete.Contains(x.ArticleId),
+                cancellationToken))
+        {
+            throw new InvalidOperationException(
+                "Нельзя удалить статью, по которой уже зарегистрированы доходы или расходы.");
+        }
+
         _dbContext.IncomeExpensesItems.RemoveRange(allItems.Where(x => idsToDelete.Contains(x.Id)));
         await _dbContext.SaveChangesAsync(cancellationToken);
 
@@ -151,7 +169,7 @@ public class IncomeExpensesItemService : IIncomeExpensesItemService
     {
         if (parentId is int id && !await _dbContext.IncomeExpensesItems.AnyAsync(x => x.Id == id, cancellationToken))
         {
-            throw new ArgumentException("Parent item does not exist.", nameof(parentId));
+            throw new ArgumentException("Родительский элемент не найден.", nameof(parentId));
         }
     }
 
@@ -198,7 +216,7 @@ public class IncomeExpensesItemService : IIncomeExpensesItemService
         {
             if (type is not null)
             {
-                throw new ArgumentException("A folder cannot have an income/expenses type.", nameof(type));
+                throw new ArgumentException("У папки не может быть типа «Доход» или «Расход».", nameof(type));
             }
 
             return;
@@ -206,7 +224,7 @@ public class IncomeExpensesItemService : IIncomeExpensesItemService
 
         if (type is null || !Enum.IsDefined(type.Value))
         {
-            throw new ArgumentException("Income/expenses type is required for non-folder items.", nameof(type));
+            throw new ArgumentException("Для элемента, не являющегося папкой, нужно указать тип.", nameof(type));
         }
     }
 

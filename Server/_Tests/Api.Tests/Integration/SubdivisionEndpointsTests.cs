@@ -67,4 +67,42 @@ public class SubdivisionEndpointsTests : IClassFixture<ApiTestFactory>
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
+
+    [Fact]
+    public async Task Hierarchy_NavigatesByChildrenAndPathAndDeletesSubtree()
+    {
+        var folderResponse = await _client.PostAsJsonAsync(
+            "/api/subdivision",
+            new SaveSubdivisionDto
+            {
+                Name = "Корпуса " + Guid.NewGuid().ToString("N"),
+                IsFolder = true
+            });
+        folderResponse.EnsureSuccessStatusCode();
+        var folder = (await folderResponse.Content.ReadFromJsonAsync<SubdivisionDto>())!;
+
+        var childResponse = await _client.PostAsJsonAsync(
+            "/api/subdivision",
+            new SaveSubdivisionDto
+            {
+                Name = "Терапия " + Guid.NewGuid().ToString("N"),
+                ParentId = folder.Id
+            });
+        Assert.Equal(HttpStatusCode.Created, childResponse.StatusCode);
+        var child = (await childResponse.Content.ReadFromJsonAsync<SubdivisionDto>())!;
+
+        var children = await _client.GetFromJsonAsync<List<SubdivisionDto>>(
+            $"/api/subdivision/children?parentId={folder.Id}");
+        var path = await _client.GetFromJsonAsync<List<SubdivisionDto>>(
+            $"/api/subdivision/{child.Id}/path");
+
+        Assert.Contains(children!, x => x.Id == child.Id);
+        Assert.Equal([folder.Id, child.Id], path!.Select(x => x.Id));
+
+        var deleteResponse = await _client.DeleteAsync($"/api/subdivision/{folder.Id}");
+        Assert.Equal(HttpStatusCode.NoContent, deleteResponse.StatusCode);
+        Assert.Equal(
+            HttpStatusCode.NotFound,
+            (await _client.GetAsync($"/api/subdivision/{child.Id}")).StatusCode);
+    }
 }

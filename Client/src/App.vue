@@ -1,20 +1,57 @@
 <script setup>
-import { computed, onMounted } from 'vue'
-import { RouterLink, RouterView } from 'vue-router'
-import LoginPopup from './components/LoginPopup.vue'
-import { authStore, loadAuth, isAuthenticated } from './auth/authStore'
+import { computed, ref, watch } from 'vue'
+import { RouterLink, RouterView, useRoute } from 'vue-router'
+import UserMenu from './components/UserMenu.vue'
+import { authStore } from './auth/authStore'
+
+const route = useRoute()
 
 const menuItems = [
-  { to: '/', label: 'Dashboard', icon: '📊' },
-  { to: '/subdivisions', label: 'Subdivisions', icon: '🏢' },
-  { to: '/income-expenses-items', label: 'Income / Expenses', icon: '💶' },
+  { to: '/', label: 'Главная', icon: '📊' },
+]
+const organizationLinks = [
+  { to: '/subdivisions', label: 'Подразделения', icon: '🏢' },
+  { to: '/subdivision-characteristics', label: 'Характеристики', icon: '📐' },
+]
+const expenseLinks = [
+  { to: '/income-expenses', label: 'Доходы и расходы', icon: '💰' },
+  {
+    to: '/income-expenses-register',
+    label: 'Регистр доходов и расходов',
+    icon: '📒',
+  },
+  {
+    to: '/conditionally-fixed-expenses',
+    label: 'Условно-постоянные расходы',
+    icon: '🧾',
+  },
+  { to: '/subdivision-task-performance', label: 'Выполнение задач', icon: '🤝' },
+  { to: '/income-expenses-items', label: 'Статьи', icon: '🗂️' },
 ]
 
-const user = computed(() => (isAuthenticated() ? authStore.user : null))
+const organizationOpen = ref(
+  organizationLinks.some((item) => item.to === route.path),
+)
+const organizationActive = computed(() =>
+  organizationLinks.some((item) => item.to === route.path),
+)
+const expenseOpen = ref(expenseLinks.some((item) => item.to === route.path))
+const expenseActive = computed(() =>
+  expenseLinks.some((item) => item.to === route.path),
+)
+const user = computed(() => authStore.user)
 
-onMounted(() => {
-  loadAuth()
-})
+watch(
+  () => route.path,
+  (path) => {
+    if (organizationLinks.some((item) => item.to === path)) {
+      organizationOpen.value = true
+    }
+    if (expenseLinks.some((item) => item.to === path)) {
+      expenseOpen.value = true
+    }
+  },
+)
 </script>
 
 <template>
@@ -32,10 +69,73 @@ onMounted(() => {
           <span class="menu-icon">{{ item.icon }}</span>
           <span>{{ item.label }}</span>
         </RouterLink>
+
+        <div
+          class="menu-group"
+          :class="{ open: organizationOpen, active: organizationActive }"
+        >
+          <button
+            class="menu-item menu-group-toggle"
+            type="button"
+            title="Подразделения и характеристики"
+            aria-label="Подразделения и характеристики"
+            :aria-expanded="organizationOpen"
+            aria-controls="organization-menu"
+            @click="organizationOpen = !organizationOpen"
+          >
+            <span class="menu-icon">🏢</span>
+            <span class="menu-group-label">Организация</span>
+            <span class="menu-group-arrow" aria-hidden="true">›</span>
+          </button>
+          <Transition name="menu-submenu">
+            <div v-show="organizationOpen" id="organization-menu" class="menu-submenu">
+              <RouterLink
+                v-for="item in organizationLinks"
+                :key="item.to"
+                :to="item.to"
+                class="menu-submenu-item"
+                exact-active-class="active"
+              >
+                <span class="menu-submenu-icon" aria-hidden="true">{{ item.icon }}</span>
+                <span>{{ item.label }}</span>
+              </RouterLink>
+            </div>
+          </Transition>
+        </div>
+
+        <div class="menu-group" :class="{ open: expenseOpen, active: expenseActive }">
+          <button
+            class="menu-item menu-group-toggle"
+            type="button"
+            title="Доходы, расходы и выполнение задач"
+            aria-label="Доходы, расходы и выполнение задач"
+            :aria-expanded="expenseOpen"
+            aria-controls="expenses-menu"
+            @click="expenseOpen = !expenseOpen"
+          >
+            <span class="menu-icon">💰</span>
+            <span class="menu-group-label">Затраты</span>
+            <span class="menu-group-arrow" aria-hidden="true">›</span>
+          </button>
+          <Transition name="menu-submenu">
+            <div v-show="expenseOpen" id="expenses-menu" class="menu-submenu">
+              <RouterLink
+                v-for="item in expenseLinks"
+                :key="item.to"
+                :to="item.to"
+                class="menu-submenu-item"
+                exact-active-class="active"
+              >
+                <span class="menu-submenu-icon" aria-hidden="true">{{ item.icon }}</span>
+                <span>{{ item.label }}</span>
+              </RouterLink>
+            </div>
+          </Transition>
+        </div>
       </nav>
 
       <div class="sidebar-footer">
-        <LoginPopup :user="user" />
+        <UserMenu :user="user" />
       </div>
     </aside>
 

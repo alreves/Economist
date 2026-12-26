@@ -24,17 +24,41 @@ public static class SeedData
                 new ApplicationUser
                 {
                     UserName = "admin",
-                    DisplayName = "Administrator",
+                    DisplayName = "Администратор",
                     PasswordHash = PasswordHasher.Hash(demoPassword)
                 },
                 new ApplicationUser
                 {
                     UserName = "user",
-                    DisplayName = "Demo User",
+                    DisplayName = "Демо-пользователь",
                     PasswordHash = PasswordHasher.Hash(demoPassword)
                 });
 
             await db.SaveChangesAsync();
+        }
+        else
+        {
+            var users = await db.Users.ToListAsync();
+            var changed = false;
+
+            var admin = users.SingleOrDefault(x => x.UserName == "admin");
+            if (admin?.DisplayName == "Administrator")
+            {
+                admin.DisplayName = "Администратор";
+                changed = true;
+            }
+
+            var demoUser = users.SingleOrDefault(x => x.UserName == "user");
+            if (demoUser?.DisplayName == "Demo User")
+            {
+                demoUser.DisplayName = "Демо-пользователь";
+                changed = true;
+            }
+
+            if (changed)
+            {
+                await db.SaveChangesAsync();
+            }
         }
 
         // Scopes

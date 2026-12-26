@@ -22,8 +22,8 @@ public class IncomeExpensesItemDto
 
 public class SaveIncomeExpensesItemDto
 {
-    [Required]
-    [MaxLength(200)]
+    [Required(ErrorMessage = "Поле «Наименование» обязательно.")]
+    [MaxLength(200, ErrorMessage = "Наименование не должно превышать 200 символов.")]
     public string Name { get; set; } = string.Empty;
 
     public bool IsFolder { get; set; }

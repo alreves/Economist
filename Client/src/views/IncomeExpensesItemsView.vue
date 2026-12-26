@@ -1,20 +1,29 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
+import AppSelect from '../components/AppSelect.vue'
 import { incomeExpensesItemsApi } from '../api/incomeExpensesItems'
+import { buildGroupOptions } from '../utils/hierarchy'
+
+const typeOptions = [
+  { value: 1, label: 'Доход' },
+  { value: 2, label: 'Расход' },
+]
 
 const items = ref([])
+const allItems = ref([])
 const loading = ref(false)
 const error = ref('')
+const formError = ref('')
 const saving = ref(false)
 const showForm = ref(false)
 const editingId = ref(null)
 const currentFolderId = ref(null)
 const breadcrumbs = ref([])
-const form = reactive({ name: '', typeId: 1, parentId: null, isFolder: false })
+const form = reactive({ name: '', typeId: 1, parentId: '', isFolder: false })
 
 const TYPE_LABELS = {
-  1: 'Income',
-  2: 'Expenses',
+  1: 'Доход',
+  2: 'Расход',
 }
 
 function compareItems(a, b) {
@@ -24,24 +33,29 @@ function compareItems(a, b) {
 }
 
 const currentItems = computed(() => [...items.value].sort(compareItems))
+const parentGroupOptions = computed(() =>
+  buildGroupOptions(allItems.value, editingId.value),
+)
 
 const formTitle = computed(() => {
-  if (editingId.value !== null) return 'Edit item'
-  return form.isFolder ? 'Create folder' : 'Create element'
+  if (editingId.value !== null) return 'Редактировать статью'
+  return form.isFolder ? 'Создать папку' : 'Создать статью'
 })
 
 async function load() {
   loading.value = true
   error.value = ''
   try {
-    const [children, path] = await Promise.all([
+    const [children, path, hierarchyItems] = await Promise.all([
       incomeExpensesItemsApi.getChildren(currentFolderId.value),
       currentFolderId.value === null
         ? Promise.resolve([])
         : incomeExpensesItemsApi.getPath(currentFolderId.value),
+      incomeExpensesItemsApi.getAll(),
     ])
     items.value = children
     breadcrumbs.value = path
+    allItems.value = hierarchyItems
   } catch (e) {
     error.value = e.message
   } finally {
@@ -52,9 +66,10 @@ async function load() {
 function openCreate(parentId, isFolder, typeId) {
   editingId.value = null
   form.name = ''
-  form.parentId = parentId
+  form.parentId = parentId ?? ''
   form.isFolder = isFolder
   form.typeId = isFolder ? null : typeId ?? 1
+  formError.value = ''
   showForm.value = true
 }
 
@@ -70,24 +85,26 @@ function openEdit(item) {
   editingId.value = item.id
   form.name = item.name
   form.typeId = item.typeId ?? 1
-  form.parentId = currentFolderId.value
+  form.parentId = item.parentId ?? ''
   form.isFolder = item.isFolder
+  formError.value = ''
   showForm.value = true
 }
 
 function closeForm() {
   showForm.value = false
   editingId.value = null
+  formError.value = ''
 }
 
 async function save() {
   saving.value = true
-  error.value = ''
+  formError.value = ''
   const payload = {
     name: form.name,
     isFolder: form.isFolder,
     typeId: form.isFolder ? null : form.typeId,
-    parentId: form.parentId,
+    parentId: form.parentId === '' ? null : Number(form.parentId),
   }
 
   try {
@@ -99,14 +116,14 @@ async function save() {
     closeForm()
     await load()
   } catch (e) {
-    error.value = e.message
+    formError.value = e.message
   } finally {
     saving.value = false
   }
 }
 
 async function remove(item) {
-  if (!confirm(`Delete "${item.name}" and all nested items?`)) return
+  if (!confirm(`Удалить "${item.name}" и все вложенные элементы?`)) return
   error.value = ''
   try {
     await incomeExpensesItemsApi.remove(item.id)
@@ -143,13 +160,13 @@ onMounted(load)
 <template>
   <div>
     <div class="page-header">
-      <h1>Income / Expenses items</h1>
+      <h1>Статьи доходов и расходов</h1>
       <div class="actions header-actions">
         <button
           class="icon-button page-action primary"
           type="button"
-          title="New element"
-          aria-label="New element"
+          title="Создать статью"
+          aria-label="Создать статью"
           @click="openCreateElement(currentFolderId)"
         >
           ➕
@@ -157,8 +174,8 @@ onMounted(load)
         <button
           class="icon-button page-action"
           type="button"
-          title="New folder"
-          aria-label="New folder"
+          title="Создать папку"
+          aria-label="Создать папку"
           @click="openCreateFolder(currentFolderId)"
         >
           📁
@@ -166,8 +183,8 @@ onMounted(load)
       </div>
     </div>
 
-    <nav class="breadcrumbs" aria-label="Breadcrumb">
-      <button class="crumb-link" type="button" @click="goRoot">Home</button>
+    <nav class="breadcrumbs" aria-label="Навигационная цепочка">
+      <button class="crumb-link" type="button" @click="goRoot">Главная</button>
       <template v-for="crumb in breadcrumbs" :key="crumb.id">
         <span class="crumb-sep">/</span>
         <span class="crumb-icon">📁</span>
@@ -177,39 +194,14 @@ onMounted(load)
 
     <p v-if="error" class="error">{{ error }}</p>
 
-    <div v-if="showForm" class="card" style="margin-bottom: 20px">
-      <h2 style="margin-top: 0; font-size: 1.1rem">
-        {{ formTitle }}
-      </h2>
-      <form @submit.prevent="save">
-        <div class="form-field">
-          <label for="ie-name">Name</label>
-          <input id="ie-name" v-model="form.name" maxlength="200" required />
-        </div>
-        <div v-if="!form.isFolder" class="form-field">
-          <label for="ie-type">Type</label>
-          <select id="ie-type" v-model.number="form.typeId">
-            <option :value="1">Income</option>
-            <option :value="2">Expenses</option>
-          </select>
-        </div>
-        <div class="actions">
-          <button type="submit" class="primary" :disabled="saving">
-            {{ saving ? 'Saving…' : 'Save' }}
-          </button>
-          <button type="button" :disabled="saving" @click="closeForm">Cancel</button>
-        </div>
-      </form>
-    </div>
-
     <div class="card">
-      <p v-if="loading" class="muted">Loading…</p>
+      <p v-if="loading" class="muted">Загрузка…</p>
       <table v-else-if="currentItems.length">
         <thead>
           <tr>
-            <th>Name</th>
-            <th>Type</th>
-            <th style="width: 180px">Actions</th>
+            <th>Наименование</th>
+            <th>Тип</th>
+            <th style="width: 180px">Действия</th>
           </tr>
         </thead>
         <tbody>
@@ -235,8 +227,8 @@ onMounted(load)
                   <button
                     class="icon-button"
                     type="button"
-                    title="Add element"
-                    aria-label="Add element"
+                    title="Добавить статью"
+                    aria-label="Добавить статью"
                     @click="openCreateElement(item.id)"
                   >
                     ➕
@@ -244,8 +236,8 @@ onMounted(load)
                   <button
                     class="icon-button"
                     type="button"
-                    title="Add folder"
-                    aria-label="Add folder"
+                    title="Добавить папку"
+                    aria-label="Добавить папку"
                     @click="openCreateFolder(item.id)"
                   >
                     📁
@@ -254,8 +246,8 @@ onMounted(load)
                 <button
                   class="icon-button"
                   type="button"
-                  title="Edit"
-                  aria-label="Edit"
+                  title="Редактировать"
+                  aria-label="Редактировать"
                   @click="openEdit(item)"
                 >
                   ✏️
@@ -263,8 +255,8 @@ onMounted(load)
                 <button
                   class="icon-button danger"
                   type="button"
-                  title="Delete"
-                  aria-label="Delete"
+                  title="Удалить"
+                  aria-label="Удалить"
                   @click="remove(item)"
                 >
                   🗑️
@@ -274,8 +266,71 @@ onMounted(load)
           </tr>
         </tbody>
       </table>
-      <p v-else class="muted">No items here.</p>
+      <p v-else class="muted">Здесь пока нет статей.</p>
     </div>
+
+    <Teleport to="body">
+      <div
+        v-if="showForm"
+        class="item-modal-backdrop"
+        @click.self="!saving && closeForm()"
+      >
+        <div
+          v-resize-persist="'income-expenses-item-editor'"
+          class="card item-modal resizable-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="item-modal-title"
+        >
+          <div class="modal-header">
+            <h2 id="item-modal-title">{{ formTitle }}</h2>
+            <button
+              class="icon-button"
+              type="button"
+              title="Закрыть"
+              aria-label="Закрыть"
+              :disabled="saving"
+              @click="closeForm"
+            >
+              ✕
+            </button>
+          </div>
+
+          <form @submit.prevent="save">
+            <p v-if="formError" class="error modal-error">{{ formError }}</p>
+            <div class="form-field">
+              <label for="ie-name">Наименование</label>
+              <input id="ie-name" v-model="form.name" maxlength="200" required />
+            </div>
+            <div v-if="!form.isFolder" class="form-field">
+              <label for="ie-type">Тип</label>
+              <AppSelect
+                id="ie-type"
+                v-model="form.typeId"
+                :options="typeOptions"
+                aria-label="Тип статьи"
+              />
+            </div>
+            <div class="form-field">
+              <label for="ie-parent">Группа</label>
+              <AppSelect
+                id="ie-parent"
+                v-model="form.parentId"
+                :options="parentGroupOptions"
+                empty-label="Верхний уровень"
+                aria-label="Группа статьи"
+              />
+            </div>
+            <div class="modal-actions">
+              <button type="submit" class="primary" :disabled="saving">
+                {{ saving ? 'Сохранение…' : 'Сохранить' }}
+              </button>
+              <button type="button" :disabled="saving" @click="closeForm">Отмена</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>
 
@@ -334,67 +389,55 @@ onMounted(load)
   text-decoration: underline;
 }
 
-.icon-button {
-  display: inline-flex;
+.item-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  background: transparent;
-  color: #4b5563;
-  font-size: 1rem;
-  line-height: 1;
+  padding: 20px;
+  overflow-y: auto;
+  background: rgba(15, 23, 42, 0.5);
 }
 
-.icon-button:hover {
-  background: #f3f4f6;
-  border-color: #e5e7eb;
+.item-modal {
+  width: min(620px, 100%);
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
 }
 
-.icon-button.danger {
-  color: #dc2626;
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
 }
 
-.icon-button.danger:hover {
-  background: #fef2f2;
-  border-color: #fecaca;
-}
-
-.page-action {
-  width: 36px;
-  height: 36px;
+.modal-header h2 {
+  margin: 0;
   font-size: 1.1rem;
 }
 
-.icon-button.primary {
-  background: #2563eb;
-  border-color: #2563eb;
-  color: #fff;
+.modal-error {
+  padding: 8px 10px;
+  border: 1px solid #fecaca;
+  border-radius: 6px;
+  background: #fef2f2;
 }
 
-.icon-button.primary:hover {
-  background: #1d4ed8;
-  border-color: #1d4ed8;
+.modal-actions {
+  display: flex;
+  gap: 8px;
 }
 
-.type-badge {
-  display: inline-block;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 0.75rem;
-  font-weight: 600;
+@media (max-width: 620px) {
+  .item-modal-backdrop {
+    align-items: flex-start;
+    padding: 10px;
+  }
 }
 
-.type-1 {
-  background: #dcfce7;
-  color: #15803d;
-}
-
-.type-2 {
-  background: #fee2e2;
-  color: #b91c1c;
-}
 </style>

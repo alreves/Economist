@@ -2,5 +2,27 @@ import { createApp } from 'vue'
 import App from './App.vue'
 import router from './router'
 import './styles/main.css'
+import { initializeAuth, redirectToLogin } from './auth/authStore'
+import { resizePersist } from './directives/resizePersist'
+import { ensureUserSettingsLoaded } from './settings/userSettingsStore'
 
-createApp(App).use(router).mount('#app')
+const appRoot = document.getElementById('app')
+
+initializeAuth()
+  .then(async (authenticated) => {
+    if (!authenticated) {
+      redirectToLogin()
+      return
+    }
+
+    await ensureUserSettingsLoaded().catch(() => {
+      // application remains available even if settings cannot be loaded
+    })
+    createApp(App).use(router).directive('resize-persist', resizePersist).mount(appRoot)
+  })
+  .catch(() => {
+    const message = document.createElement('p')
+    message.className = 'auth-startup-message'
+    message.textContent = 'Не удалось проверить сессию. Повторите попытку позже.'
+    appRoot.replaceChildren(message)
+  })

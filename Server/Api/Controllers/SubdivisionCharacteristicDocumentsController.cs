@@ -1,0 +1,118 @@
+using Economist.Data.Models;
+using Economist.Data.Services;
+using Api.Extensions;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Api.Controllers;
+
+[ApiController]
+[Route("api/subdivision-characteristic-documents")]
+public class SubdivisionCharacteristicDocumentsController : ControllerBase
+{
+    private readonly ISubdivisionCharacteristicDocumentService _service;
+
+    public SubdivisionCharacteristicDocumentsController(
+        ISubdivisionCharacteristicDocumentService service)
+    {
+        _service = service;
+    }
+
+    [HttpGet]
+    public async Task<ActionResult<IReadOnlyList<SubdivisionCharacteristicDocumentDto>>> GetAll(
+        [FromQuery] int? subdivisionId,
+        [FromQuery] int? characteristicId,
+        [FromQuery] DateOnly? fromDate,
+        [FromQuery] DateOnly? toDate,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var documents = await _service.GetAllAsync(
+                subdivisionId,
+                characteristicId,
+                fromDate,
+                toDate,
+                cancellationToken);
+            return Ok(documents);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
+    [HttpGet("{id:int}")]
+    public async Task<ActionResult<SubdivisionCharacteristicDocumentDto>> GetById(
+        int id,
+        CancellationToken cancellationToken)
+    {
+        var document = await _service.GetByIdAsync(id, cancellationToken);
+        return document is null ? NotFound() : Ok(document);
+    }
+
+    [HttpPost]
+    public async Task<ActionResult<SubdivisionCharacteristicDocumentDto>> Create(
+        SaveSubdivisionCharacteristicDocumentDto model,
+        CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+        {
+            return ValidationProblem(ModelState);
+        }
+
+        try
+        {
+            var created = await _service.CreateAsync(
+                model,
+                cancellationToken,
+                User.GetAuditUserName());
+            return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { error = ex.Message });
+        }
+    }
+
+    [HttpPut("{id:int}")]
+    public async Task<ActionResult<SubdivisionCharacteristicDocumentDto>> Update(
+        int id,
+        SaveSubdivisionCharacteristicDocumentDto model,
+        CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+        {
+            return ValidationProblem(ModelState);
+        }
+
+        try
+        {
+            var updated = await _service.UpdateAsync(
+                id,
+                model,
+                cancellationToken,
+                User.GetAuditUserName());
+            return updated is null ? NotFound() : Ok(updated);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { error = ex.Message });
+        }
+    }
+
+    [HttpDelete("{id:int}")]
+    public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
+    {
+        var deleted = await _service.DeleteAsync(id, cancellationToken);
+        return deleted ? NoContent() : NotFound();
+    }
+
+}

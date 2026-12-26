@@ -1,21 +1,58 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import HomeView from './views/HomeView.vue'
 import SubdivisionsView from './views/SubdivisionsView.vue'
+import SubdivisionCharacteristicsView from './views/SubdivisionCharacteristicsView.vue'
 import IncomeExpensesItemsView from './views/IncomeExpensesItemsView.vue'
+import IncomeExpensesView from './views/IncomeExpensesView.vue'
+import IncomeExpensesRegisterView from './views/IncomeExpensesRegisterView.vue'
+import SubdivisionTaskPerformanceView from './views/SubdivisionTaskPerformanceView.vue'
+import ConditionallyFixedExpensesView from './views/ConditionallyFixedExpensesView.vue'
+import { isAuthenticated, redirectToLogin } from './auth/authStore'
 
 const routes = [
-  { path: '/', name: 'home', component: HomeView, meta: { title: 'Dashboard' } },
+  { path: '/', name: 'home', component: HomeView, meta: { title: 'Главная' } },
   {
     path: '/subdivisions',
     name: 'subdivisions',
     component: SubdivisionsView,
-    meta: { title: 'Subdivisions' },
+    meta: { title: 'Подразделения' },
+  },
+  {
+    path: '/subdivision-characteristics',
+    name: 'subdivision-characteristics',
+    component: SubdivisionCharacteristicsView,
+    meta: { title: 'Характеристики подразделений' },
+  },
+  {
+    path: '/income-expenses',
+    alias: '/income-expenses-records',
+    name: 'income-expenses',
+    component: IncomeExpensesView,
+    meta: { title: 'Доходы и расходы' },
+  },
+  {
+    path: '/income-expenses-register',
+    name: 'income-expenses-register',
+    component: IncomeExpensesRegisterView,
+    meta: { title: 'Регистр доходов и расходов' },
   },
   {
     path: '/income-expenses-items',
     name: 'income-expenses-items',
     component: IncomeExpensesItemsView,
-    meta: { title: 'Income / Expenses' },
+    meta: { title: 'Статьи доходов и расходов' },
+  },
+  {
+    path: '/subdivision-task-performance',
+    name: 'subdivision-task-performance',
+    component: SubdivisionTaskPerformanceView,
+    meta: { title: 'Выполнение задач' },
+  },
+  {
+    path: '/conditionally-fixed-expenses',
+    name: 'conditionally-fixed-expenses',
+    component: ConditionallyFixedExpensesView,
+    meta: { title: 'Условно-постоянные расходы' },
   },
   { path: '/:pathMatch(.*)*', redirect: '/' },
 ]
@@ -23,6 +60,13 @@ const routes = [
 const router = createRouter({
   history: createWebHistory(),
   routes,
+})
+
+router.beforeEach((to) => {
+  if (isAuthenticated()) return true
+
+  redirectToLogin(to.fullPath)
+  return false
 })
 
 router.afterEach((to) => {

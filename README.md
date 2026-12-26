@@ -12,7 +12,7 @@ ASP.NET Core Web API with EF Core + PostgreSQL, a separate OpenIddict authentica
 - `Economist.Data.Tests` — unit tests for services (xUnit + EF Core InMemory)
 - `Api.Tests` — controller unit tests (xUnit + Moq) and API integration tests (WebApplicationFactory)
 - `Economist.slnx` — solution file
-- `Client/` — Vue 3 + Vite web UI (left menu, Subdivisions CRUD, in-page login modal)
+- `Client/` — Vue 3 + Vite web UI (subdivisions, income/expense articles and monthly records)
 - `Dockerfile`, `Auth.Dockerfile`, `Client/Dockerfile` / `docker-compose.yml` — containerized run with PostgreSQL
 
 ## Authentication
@@ -23,12 +23,91 @@ The `Auth` server is a standalone OpenIddict authorization server:
   `/connect/userinfo`, `/connect/endsession`.
 - Public client `economist-web` (authorization code flow with PKCE, refresh tokens).
 - Demo users are seeded: `admin` and `user` with password `Passw0rd!` (see `Seed:DemoPassword`).
-- The web UI signs in through an in-page JS modal: it posts credentials to the
-  Auth server's `/api/account/login` endpoint, then completes the
-  authorization-code flow in a hidden frame and receives the code via
+- The web UI itself is served only after authentication. Nginx (and the Vite
+  dev server) validates the login cookie through `/api/account/me` before
+  serving `index.html` or any SPA asset. Anonymous requests are redirected to
+  the Auth server's `/login` page with a safe local `ReturnUrl`.
+- The hosted login page posts credentials to `/api/account/login`. After the
+  redirect back to the SPA, the client obtains an access token through the
+  authorization-code flow in a hidden frame, receiving the code via
   `Client/public/auth-callback.html`.
 - The API validates JWT access tokens against the Auth server (`Auth:Authority`, `Auth:Audience`).
   All endpoints except `/health` require authentication.
+
+## Monthly income and expenses
+
+- Subdivisions and income/expense articles are managed as separate directories.
+- Subdivisions form a tree of groups and elements. Group navigation uses child
+  and path endpoints, only element subdivisions can be selected in documents,
+  and deleting a group removes its unused subtree.
+- An input document (`IncomeExpensesInput`) belongs to one subdivision, one
+  calendar date and one document type (income or expense). Income and expense
+  inputs are stored as separate documents.
+- Input documents store the author and the last editor from the authenticated
+  user. Register entries do not contain these audit fields.
+- An input line stores only an article and amount. The income/expense type is
+  always derived from the selected article and must match the document type;
+  input documents and register entries do not store comments.
+- Saving an input atomically creates or updates the read-only register
+  (`IncomeExpensesRegisterEntry`), with one register entry per input line.
+  Both document types feed the same combined register.
+- Register entries keep the article type (income or expense) as it was when the
+  operation was registered, so later catalog changes do not rewrite history.
+- `GET /api/income-expenses-inputs?year=2026&month=12` returns editable input
+  documents; `GET /api/income-expenses-register?year=2026&month=12` returns the
+  generated register within strict calendar-month boundaries.
+- The UI edits input documents in a modal on the main income/expenses page. The
+  read-only register, monthly totals and month/subdivision filters live on a
+  separate page linked from the expenses menu group.
+- Referenced subdivisions and articles cannot be deleted, and the type of a
+  referenced article cannot be changed.
+
+## Subdivision characteristics
+
+- `SubdivisionCharacteristic` is the directory of numeric characteristics. Each
+  item has a name and an optional unit of measure, for example `Площадь` and `м²`.
+- A characteristic value is never edited directly in the directory or register.
+  A `SubdivisionCharacteristicDocument` contains one or more subdivision /
+  characteristic pairs, their numeric values, and an effective date.
+- Saving a document creates or updates the corresponding
+  `SubdivisionCharacteristicRegisterEntry` records in the same database
+  transaction. A pair can have only one value for the same effective date.
+- Documents store the user who created them and the user who last edited them.
+  These audit fields belong to the document only and are not copied to the register.
+- `GET /api/subdivision-characteristic-register?asOfDate=2026-12-25` returns the
+  latest value effective on that date for every subdivision / characteristic
+  pair. Without `asOfDate`, the endpoint returns the complete history.
+- The UI at `/subdivision-characteristics` combines the characteristic
+  directory, editable documents, and the register with an as-of-date view.
+
+## Internal task performance
+
+- `SubdivisionTaskPerformanceDocument` records a monthly fact: one executor
+  subdivision performed tasks for one or more recipient subdivisions.
+- The document currently stores only the month, executor, and recipients. It
+  does not store task descriptions or amounts.
+- A subdivision cannot be both executor and recipient, and only one document
+  per executor and month is allowed. This keeps later cost calculations
+  unambiguous.
+- The UI at `/subdivision-task-performance` lists documents by month and edits
+  them in a compact modal form.
+- Executor and recipient pickers show the five subdivisions used most recently
+  and allow searching the complete directory by name.
+
+## Conditionally fixed expenses
+
+- A `ConditionallyFixedExpenseDocument` stores an operation date, one expense
+  article, an allocation basis characteristic, a total amount, and one or more
+  recipient subdivisions.
+- On save, the service takes each subdivision's latest characteristic value
+  effective on the document date and distributes the total proportionally.
+  Amounts are rounded to kopecks with the remainder assigned deterministically
+  so their sum always equals the document total.
+- Each allocation is written to the combined income/expense register as an
+  expense. Register entries point to either an input line or a fixed expense
+  allocation and retain the characteristic value snapshot used for the split.
+- Editing or deleting the document synchronously recalculates or removes its
+  generated register entries.
 
 ## Docker
 
@@ -56,7 +135,8 @@ cd Server/Api && dotnet run
 cd Client && npm install && npm run dev
 ```
 
-The Vite dev server proxies `/connect` and `/api/account` to the Auth server and `/api` to the API.
+The Vite dev server also checks `/api/account/me` before serving the UI, proxies
+`/connect` and `/api/account` to the Auth server, and proxies `/api` to the API.
 
 ## Tests
 

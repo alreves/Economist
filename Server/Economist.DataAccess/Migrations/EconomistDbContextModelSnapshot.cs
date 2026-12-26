@@ -22,6 +22,169 @@ namespace Economist.DataAccess.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Economist.DataAccess.Entities.ConditionallyFixedExpenseAllocation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("CharacteristicValue")
+                        .HasPrecision(28, 8)
+                        .HasColumnType("numeric(28,8)");
+
+                    b.Property<int>("DocumentId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SubdivisionId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DocumentId");
+
+                    b.HasIndex("SubdivisionId");
+
+                    b.HasIndex("DocumentId", "SubdivisionId")
+                        .IsUnique();
+
+                    b.ToTable("ConditionallyFixedExpenseAllocations", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ConditionallyFixedExpenseAllocations_Amount", "\"Amount\" > 0");
+
+                            t.HasCheckConstraint("CK_ConditionallyFixedExpenseAllocations_CharacteristicValue", "\"CharacteristicValue\" > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Economist.DataAccess.Entities.ConditionallyFixedExpenseDocument", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ArticleId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("CharacteristicId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateOnly>("OperationDate")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("TotalAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ArticleId");
+
+                    b.HasIndex("CharacteristicId");
+
+                    b.HasIndex("OperationDate");
+
+                    b.ToTable("ConditionallyFixedExpenseDocuments", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ConditionallyFixedExpenseDocuments_TotalAmount", "\"TotalAmount\" > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Economist.DataAccess.Entities.IncomeExpensesInput", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateOnly>("OperationDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("SubdivisionId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TypeId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OperationDate");
+
+                    b.HasIndex("SubdivisionId", "OperationDate");
+
+                    b.HasIndex("TypeId", "OperationDate");
+
+                    b.ToTable("IncomeExpensesInputs", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_IncomeExpensesInputs_TypeId", "\"TypeId\" IN (1, 2)");
+                        });
+                });
+
+            modelBuilder.Entity("Economist.DataAccess.Entities.IncomeExpensesInputLine", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<int>("ArticleId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("InputId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ArticleId");
+
+                    b.HasIndex("InputId");
+
+                    b.ToTable("IncomeExpensesInputLines", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_IncomeExpensesInputLines_Amount", "\"Amount\" > 0");
+                        });
+                });
+
             modelBuilder.Entity("Economist.DataAccess.Entities.IncomeExpensesItem", b =>
                 {
                     b.Property<int>("Id")
@@ -58,6 +221,64 @@ namespace Economist.DataAccess.Migrations
                     b.ToTable("IncomeExpensesItems", (string)null);
                 });
 
+            modelBuilder.Entity("Economist.DataAccess.Entities.IncomeExpensesRegisterEntry", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<int>("ArticleId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("ConditionallyFixedExpenseAllocationId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("InputLineId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("OperationDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("SubdivisionId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TypeId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConditionallyFixedExpenseAllocationId")
+                        .IsUnique();
+
+                    b.HasIndex("InputLineId")
+                        .IsUnique();
+
+                    b.HasIndex("OperationDate");
+
+                    b.HasIndex("ArticleId", "OperationDate");
+
+                    b.HasIndex("SubdivisionId", "OperationDate");
+
+                    b.ToTable("IncomeExpensesRegisterEntries", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_IncomeExpensesRegisterEntries_Amount", "\"Amount\" > 0");
+
+                            t.HasCheckConstraint("CK_IncomeExpensesRegisterEntries_Source", "(\"InputLineId\" IS NOT NULL) <> (\"ConditionallyFixedExpenseAllocationId\" IS NOT NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Economist.DataAccess.Entities.Subdivision", b =>
                 {
                     b.Property<int>("Id")
@@ -73,10 +294,16 @@ namespace Economist.DataAccess.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
 
+                    b.Property<bool>("IsFolder")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
+
+                    b.Property<int?>("ParentId")
+                        .HasColumnType("integer");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -86,7 +313,315 @@ namespace Economist.DataAccess.Migrations
                     b.HasIndex("Name")
                         .IsUnique();
 
+                    b.HasIndex("ParentId");
+
                     b.ToTable("Subdivisions");
+                });
+
+            modelBuilder.Entity("Economist.DataAccess.Entities.SubdivisionCharacteristic", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Unit")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("SubdivisionCharacteristics", (string)null);
+                });
+
+            modelBuilder.Entity("Economist.DataAccess.Entities.SubdivisionCharacteristicDocument", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateOnly>("EffectiveDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EffectiveDate");
+
+                    b.ToTable("SubdivisionCharacteristicDocuments", (string)null);
+                });
+
+            modelBuilder.Entity("Economist.DataAccess.Entities.SubdivisionCharacteristicDocumentLine", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CharacteristicId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("DocumentId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SubdivisionId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Value")
+                        .HasPrecision(28, 8)
+                        .HasColumnType("numeric(28,8)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CharacteristicId");
+
+                    b.HasIndex("DocumentId");
+
+                    b.HasIndex("SubdivisionId");
+
+                    b.HasIndex("DocumentId", "SubdivisionId", "CharacteristicId")
+                        .IsUnique();
+
+                    b.ToTable("SubdivisionCharacteristicDocumentLines", (string)null);
+                });
+
+            modelBuilder.Entity("Economist.DataAccess.Entities.SubdivisionCharacteristicRegisterEntry", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CharacteristicId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("DocumentLineId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("EffectiveDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("SubdivisionId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Unit")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("Value")
+                        .HasPrecision(28, 8)
+                        .HasColumnType("numeric(28,8)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CharacteristicId");
+
+                    b.HasIndex("DocumentLineId")
+                        .IsUnique();
+
+                    b.HasIndex("EffectiveDate");
+
+                    b.HasIndex("SubdivisionId", "CharacteristicId", "EffectiveDate")
+                        .IsUnique();
+
+                    b.ToTable("SubdivisionCharacteristicRegisterEntries", (string)null);
+                });
+
+            modelBuilder.Entity("Economist.DataAccess.Entities.SubdivisionTaskPerformanceDocument", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("ExecutorSubdivisionId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("PeriodMonth")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExecutorSubdivisionId");
+
+                    b.HasIndex("PeriodMonth");
+
+                    b.HasIndex("ExecutorSubdivisionId", "PeriodMonth")
+                        .IsUnique();
+
+                    b.ToTable("SubdivisionTaskPerformanceDocuments", (string)null);
+                });
+
+            modelBuilder.Entity("Economist.DataAccess.Entities.SubdivisionTaskPerformanceRecipient", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("DocumentId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SubdivisionId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DocumentId");
+
+                    b.HasIndex("SubdivisionId");
+
+                    b.HasIndex("DocumentId", "SubdivisionId")
+                        .IsUnique();
+
+                    b.ToTable("SubdivisionTaskPerformanceRecipients", (string)null);
+                });
+
+            modelBuilder.Entity("Economist.DataAccess.Entities.UserSetting", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Key")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.HasKey("UserId", "Key");
+
+                    b.ToTable("UserSettings", (string)null);
+                });
+
+            modelBuilder.Entity("Economist.DataAccess.Entities.ConditionallyFixedExpenseAllocation", b =>
+                {
+                    b.HasOne("Economist.DataAccess.Entities.ConditionallyFixedExpenseDocument", "Document")
+                        .WithMany("Allocations")
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Economist.DataAccess.Entities.Subdivision", "Subdivision")
+                        .WithMany()
+                        .HasForeignKey("SubdivisionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Document");
+
+                    b.Navigation("Subdivision");
+                });
+
+            modelBuilder.Entity("Economist.DataAccess.Entities.ConditionallyFixedExpenseDocument", b =>
+                {
+                    b.HasOne("Economist.DataAccess.Entities.IncomeExpensesItem", "Article")
+                        .WithMany()
+                        .HasForeignKey("ArticleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Economist.DataAccess.Entities.SubdivisionCharacteristic", "Characteristic")
+                        .WithMany()
+                        .HasForeignKey("CharacteristicId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Article");
+
+                    b.Navigation("Characteristic");
+                });
+
+            modelBuilder.Entity("Economist.DataAccess.Entities.IncomeExpensesInput", b =>
+                {
+                    b.HasOne("Economist.DataAccess.Entities.Subdivision", "Subdivision")
+                        .WithMany()
+                        .HasForeignKey("SubdivisionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Subdivision");
+                });
+
+            modelBuilder.Entity("Economist.DataAccess.Entities.IncomeExpensesInputLine", b =>
+                {
+                    b.HasOne("Economist.DataAccess.Entities.IncomeExpensesItem", "Article")
+                        .WithMany()
+                        .HasForeignKey("ArticleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Economist.DataAccess.Entities.IncomeExpensesInput", "Input")
+                        .WithMany("Lines")
+                        .HasForeignKey("InputId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Article");
+
+                    b.Navigation("Input");
                 });
 
             modelBuilder.Entity("Economist.DataAccess.Entities.IncomeExpensesItem", b =>
@@ -99,9 +634,178 @@ namespace Economist.DataAccess.Migrations
                     b.Navigation("Parent");
                 });
 
+            modelBuilder.Entity("Economist.DataAccess.Entities.IncomeExpensesRegisterEntry", b =>
+                {
+                    b.HasOne("Economist.DataAccess.Entities.IncomeExpensesItem", "Article")
+                        .WithMany()
+                        .HasForeignKey("ArticleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Economist.DataAccess.Entities.ConditionallyFixedExpenseAllocation", "ConditionallyFixedExpenseAllocation")
+                        .WithOne("RegisterEntry")
+                        .HasForeignKey("Economist.DataAccess.Entities.IncomeExpensesRegisterEntry", "ConditionallyFixedExpenseAllocationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Economist.DataAccess.Entities.IncomeExpensesInputLine", "InputLine")
+                        .WithOne("RegisterEntry")
+                        .HasForeignKey("Economist.DataAccess.Entities.IncomeExpensesRegisterEntry", "InputLineId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Economist.DataAccess.Entities.Subdivision", "Subdivision")
+                        .WithMany()
+                        .HasForeignKey("SubdivisionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Article");
+
+                    b.Navigation("ConditionallyFixedExpenseAllocation");
+
+                    b.Navigation("InputLine");
+
+                    b.Navigation("Subdivision");
+                });
+
+            modelBuilder.Entity("Economist.DataAccess.Entities.Subdivision", b =>
+                {
+                    b.HasOne("Economist.DataAccess.Entities.Subdivision", "Parent")
+                        .WithMany("Children")
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("Parent");
+                });
+
+            modelBuilder.Entity("Economist.DataAccess.Entities.SubdivisionCharacteristicDocumentLine", b =>
+                {
+                    b.HasOne("Economist.DataAccess.Entities.SubdivisionCharacteristic", "Characteristic")
+                        .WithMany()
+                        .HasForeignKey("CharacteristicId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Economist.DataAccess.Entities.SubdivisionCharacteristicDocument", "Document")
+                        .WithMany("Lines")
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("FK_SubdivisionCharacteristicDocumentLines_SubdivisionCharacte~1");
+
+                    b.HasOne("Economist.DataAccess.Entities.Subdivision", "Subdivision")
+                        .WithMany()
+                        .HasForeignKey("SubdivisionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Characteristic");
+
+                    b.Navigation("Document");
+
+                    b.Navigation("Subdivision");
+                });
+
+            modelBuilder.Entity("Economist.DataAccess.Entities.SubdivisionCharacteristicRegisterEntry", b =>
+                {
+                    b.HasOne("Economist.DataAccess.Entities.SubdivisionCharacteristic", "Characteristic")
+                        .WithMany()
+                        .HasForeignKey("CharacteristicId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Economist.DataAccess.Entities.SubdivisionCharacteristicDocumentLine", "DocumentLine")
+                        .WithOne("RegisterEntry")
+                        .HasForeignKey("Economist.DataAccess.Entities.SubdivisionCharacteristicRegisterEntry", "DocumentLineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_SubdivisionCharacteristicRegisterEntries_SubdivisionCharac~1");
+
+                    b.HasOne("Economist.DataAccess.Entities.Subdivision", "Subdivision")
+                        .WithMany()
+                        .HasForeignKey("SubdivisionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Characteristic");
+
+                    b.Navigation("DocumentLine");
+
+                    b.Navigation("Subdivision");
+                });
+
+            modelBuilder.Entity("Economist.DataAccess.Entities.SubdivisionTaskPerformanceDocument", b =>
+                {
+                    b.HasOne("Economist.DataAccess.Entities.Subdivision", "ExecutorSubdivision")
+                        .WithMany()
+                        .HasForeignKey("ExecutorSubdivisionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ExecutorSubdivision");
+                });
+
+            modelBuilder.Entity("Economist.DataAccess.Entities.SubdivisionTaskPerformanceRecipient", b =>
+                {
+                    b.HasOne("Economist.DataAccess.Entities.SubdivisionTaskPerformanceDocument", "Document")
+                        .WithMany("Recipients")
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Economist.DataAccess.Entities.Subdivision", "Subdivision")
+                        .WithMany()
+                        .HasForeignKey("SubdivisionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Document");
+
+                    b.Navigation("Subdivision");
+                });
+
+            modelBuilder.Entity("Economist.DataAccess.Entities.ConditionallyFixedExpenseAllocation", b =>
+                {
+                    b.Navigation("RegisterEntry");
+                });
+
+            modelBuilder.Entity("Economist.DataAccess.Entities.ConditionallyFixedExpenseDocument", b =>
+                {
+                    b.Navigation("Allocations");
+                });
+
+            modelBuilder.Entity("Economist.DataAccess.Entities.IncomeExpensesInput", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("Economist.DataAccess.Entities.IncomeExpensesInputLine", b =>
+                {
+                    b.Navigation("RegisterEntry");
+                });
+
             modelBuilder.Entity("Economist.DataAccess.Entities.IncomeExpensesItem", b =>
                 {
                     b.Navigation("Children");
+                });
+
+            modelBuilder.Entity("Economist.DataAccess.Entities.Subdivision", b =>
+                {
+                    b.Navigation("Children");
+                });
+
+            modelBuilder.Entity("Economist.DataAccess.Entities.SubdivisionCharacteristicDocument", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("Economist.DataAccess.Entities.SubdivisionCharacteristicDocumentLine", b =>
+                {
+                    b.Navigation("RegisterEntry");
+                });
+
+            modelBuilder.Entity("Economist.DataAccess.Entities.SubdivisionTaskPerformanceDocument", b =>
+                {
+                    b.Navigation("Recipients");
                 });
 #pragma warning restore 612, 618
         }

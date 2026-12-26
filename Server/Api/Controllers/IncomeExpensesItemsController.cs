@@ -85,13 +85,24 @@ public class IncomeExpensesItemsController : ControllerBase
         {
             return BadRequest(new { error = ex.Message });
         }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { error = ex.Message });
+        }
     }
 
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
     {
-        var deleted = await _itemService.DeleteAsync(id, cancellationToken);
+        try
+        {
+            var deleted = await _itemService.DeleteAsync(id, cancellationToken);
 
-        return deleted ? NoContent() : NotFound();
+            return deleted ? NoContent() : NotFound();
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { error = ex.Message });
+        }
     }
 }

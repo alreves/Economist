@@ -1,4 +1,4 @@
-import { authStore, logout } from '../auth/authStore'
+import { authStore, invalidateSession } from '../auth/authStore'
 
 const BASE_URL = '/api/subdivision'
 
@@ -15,16 +15,18 @@ async function request(url, options = {}) {
   })
 
   if (response.status === 401) {
-    logout()
-    throw new Error('Unauthorized — please sign in again.')
+    invalidateSession()
+    throw new Error('Требуется авторизация. Войдите снова.')
   }
 
   if (!response.ok) {
-    let message = `Request failed with status ${response.status}`
+    let message = `Ошибка запроса (код ${response.status})`
     try {
       const body = await response.json()
       if (body && body.errors) {
         message = Object.values(body.errors).flat().join(' ')
+      } else if (body && body.error) {
+        message = body.error
       } else if (body && body.title) {
         message = body.title
       }
@@ -44,6 +46,19 @@ async function request(url, options = {}) {
 export const subdivisionsApi = {
   getAll() {
     return request(BASE_URL)
+  },
+
+  getChildren(parentId) {
+    const params = new URLSearchParams()
+    if (parentId !== null && parentId !== undefined) {
+      params.set('parentId', parentId)
+    }
+    const query = params.toString()
+    return request(`${BASE_URL}/children${query ? `?${query}` : ''}`)
+  },
+
+  getPath(id) {
+    return request(`${BASE_URL}/${id}/path`)
   },
 
   getById(id) {

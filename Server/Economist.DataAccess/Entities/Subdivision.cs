@@ -8,6 +8,14 @@ public class Subdivision
 
     public string? Description { get; set; }
 
+    public bool IsFolder { get; set; }
+
+    public int? ParentId { get; set; }
+
+    public Subdivision? Parent { get; set; }
+
+    public ICollection<Subdivision> Children { get; set; } = new List<Subdivision>();
+
     public DateTime CreatedAt { get; set; }
 
     public DateTime? UpdatedAt { get; set; }
