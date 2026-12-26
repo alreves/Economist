@@ -3,17 +3,22 @@ import App from './App.vue'
 import router from './router'
 import './styles/main.css'
 import { initializeAuth, redirectToLogin } from './auth/authStore'
+import { resizePersist } from './directives/resizePersist'
+import { ensureUserSettingsLoaded } from './settings/userSettingsStore'
 
 const appRoot = document.getElementById('app')
 
 initializeAuth()
-  .then((authenticated) => {
+  .then(async (authenticated) => {
     if (!authenticated) {
       redirectToLogin()
       return
     }
 
-    createApp(App).use(router).mount(appRoot)
+    await ensureUserSettingsLoaded().catch(() => {
+      // application remains available even if settings cannot be loaded
+    })
+    createApp(App).use(router).directive('resize-persist', resizePersist).mount(appRoot)
   })
   .catch(() => {
     const message = document.createElement('p')

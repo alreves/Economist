@@ -310,7 +310,13 @@ onMounted(initialize)
         class="document-modal-backdrop"
         @click.self="!saving && closeForm()"
       >
-        <div class="card document-modal" role="dialog" aria-modal="true" aria-labelledby="task-document-title">
+        <div
+          v-resize-persist="'subdivision-task-performance-document-editor'"
+          class="card document-modal resizable-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="task-document-title"
+        >
           <div class="modal-header">
             <h2 id="task-document-title" class="modal-title">
               {{ editingId === null ? 'Новый документ' : `Документ №${editingId}` }}

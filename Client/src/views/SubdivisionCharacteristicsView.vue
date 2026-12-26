@@ -553,7 +553,8 @@ onMounted(initialize)
         @click.self="!savingCharacteristic && closeCharacteristicForm()"
       >
         <div
-          class="card characteristic-modal"
+          v-resize-persist="'subdivision-characteristic-editor'"
+          class="card characteristic-modal resizable-modal"
           role="dialog"
           aria-modal="true"
           aria-labelledby="characteristic-modal-title"
@@ -622,7 +623,13 @@ onMounted(initialize)
         class="document-modal-backdrop"
         @click.self="!savingDocument && closeDocumentForm()"
       >
-        <div class="card document-modal" role="dialog" aria-modal="true" aria-labelledby="document-title">
+        <div
+          v-resize-persist="'subdivision-characteristic-document-editor'"
+          class="card document-modal resizable-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="document-title"
+        >
           <div class="modal-header">
             <h2 id="document-title" class="modal-title">
               {{ editingDocumentId === null ? 'Новый документ' : `Документ №${editingDocumentId}` }}

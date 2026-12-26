@@ -268,7 +268,13 @@ onMounted(load)
         class="item-modal-backdrop"
         @click.self="!saving && closeForm()"
       >
-        <div class="card item-modal" role="dialog" aria-modal="true" aria-labelledby="item-modal-title">
+        <div
+          v-resize-persist="'income-expenses-item-editor'"
+          class="card item-modal resizable-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="item-modal-title"
+        >
           <div class="modal-header">
             <h2 id="item-modal-title">{{ formTitle }}</h2>
             <button

@@ -536,6 +536,15 @@ textarea {
   transform: translateY(-3px);
 }
 
+.resizable-modal {
+  min-width: min(500px, calc(100vw - 40px));
+  min-height: 300px;
+  max-width: calc(100vw - 40px);
+  max-height: calc(100vh - 40px);
+  overflow: auto;
+  resize: both;
+}
+
 .actions {
   display: flex;
   gap: 8px;

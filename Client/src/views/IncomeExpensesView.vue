@@ -350,7 +350,8 @@ watch(
         @click.self="!saving && closeForm()"
       >
         <div
-          class="record-modal card"
+          v-resize-persist="'income-expenses-document-editor'"
+          class="record-modal card resizable-modal"
           role="dialog"
           aria-modal="true"
           aria-labelledby="input-modal-title"

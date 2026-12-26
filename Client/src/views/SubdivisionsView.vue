@@ -260,7 +260,8 @@ onMounted(load)
         @click.self="!saving && closeForm()"
       >
         <div
-          class="card subdivision-modal"
+          v-resize-persist="'subdivision-editor'"
+          class="card subdivision-modal resizable-modal"
           role="dialog"
           aria-modal="true"
           aria-labelledby="subdivision-modal-title"

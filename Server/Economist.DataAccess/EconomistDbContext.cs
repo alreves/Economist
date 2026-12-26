@@ -32,6 +32,8 @@ public class EconomistDbContext : DbContext
 
     public DbSet<SubdivisionTaskPerformanceRecipient> SubdivisionTaskPerformanceRecipients => Set<SubdivisionTaskPerformanceRecipient>();
 
+    public DbSet<UserSetting> UserSettings => Set<UserSetting>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -228,6 +230,15 @@ public class EconomistDbContext : DbContext
             entity.HasIndex(x => x.DocumentId);
             entity.HasIndex(x => x.SubdivisionId);
             entity.HasIndex(x => new { x.DocumentId, x.SubdivisionId }).IsUnique();
+        });
+
+        modelBuilder.Entity<UserSetting>(entity =>
+        {
+            entity.ToTable("UserSettings");
+            entity.HasKey(x => new { x.UserId, x.Key });
+            entity.Property(x => x.UserId).IsRequired().HasMaxLength(200);
+            entity.Property(x => x.Key).IsRequired().HasMaxLength(200);
+            entity.Property(x => x.Value).IsRequired().HasColumnType("jsonb");
         });
     }
 }

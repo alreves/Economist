@@ -435,6 +435,31 @@ namespace Economist.DataAccess.Migrations
                     b.ToTable("SubdivisionTaskPerformanceRecipients", (string)null);
                 });
 
+            modelBuilder.Entity("Economist.DataAccess.Entities.UserSetting", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Key")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.HasKey("UserId", "Key");
+
+                    b.ToTable("UserSettings", (string)null);
+                });
+
             modelBuilder.Entity("Economist.DataAccess.Entities.IncomeExpensesInput", b =>
                 {
                     b.HasOne("Economist.DataAccess.Entities.Subdivision", "Subdivision")
