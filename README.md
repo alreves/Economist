@@ -91,6 +91,8 @@ The `Auth` server is a standalone OpenIddict authorization server:
   unambiguous.
 - The UI at `/subdivision-task-performance` lists documents by month and edits
   them in a compact modal form.
+- Executor and recipient pickers show the five subdivisions used most recently
+  and allow searching the complete directory by name.
 
 ## Docker
 

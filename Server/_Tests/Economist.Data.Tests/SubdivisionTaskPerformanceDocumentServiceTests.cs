@@ -143,6 +143,41 @@ public class SubdivisionTaskPerformanceDocumentServiceTests : IDisposable
         Assert.Empty(await _dbContext.SubdivisionTaskPerformanceRecipients.ToListAsync());
     }
 
+    [Fact]
+    public async Task GetRecentSubdivisionsAsync_ReturnsDistinctSubdivisionsByLatestDocumentActivity()
+    {
+        var laboratory = AddSubdivision("Лаборатория");
+        var therapy = AddSubdivision("Терапия");
+        var surgery = AddSubdivision("Хирургия");
+        await _dbContext.SaveChangesAsync();
+        var first = await _service.CreateAsync(new SaveSubdivisionTaskPerformanceDocumentDto
+        {
+            ExecutorSubdivisionId = laboratory.Id,
+            PeriodMonth = new DateOnly(2026, 11, 1),
+            RecipientSubdivisionIds = [therapy.Id]
+        });
+        var second = await _service.CreateAsync(new SaveSubdivisionTaskPerformanceDocumentDto
+        {
+            ExecutorSubdivisionId = surgery.Id,
+            PeriodMonth = new DateOnly(2026, 12, 1),
+            RecipientSubdivisionIds = [laboratory.Id]
+        });
+        var firstEntity = await _dbContext.SubdivisionTaskPerformanceDocuments
+            .SingleAsync(x => x.Id == first.Id);
+        var secondEntity = await _dbContext.SubdivisionTaskPerformanceDocuments
+            .SingleAsync(x => x.Id == second.Id);
+        firstEntity.CreatedAt = new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc);
+        secondEntity.CreatedAt = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
+        await _dbContext.SaveChangesAsync();
+
+        var recent = await _service.GetRecentSubdivisionsAsync(2);
+
+        Assert.Equal(2, recent.Count);
+        Assert.Contains(recent, x => x.Id == surgery.Id);
+        Assert.Contains(recent, x => x.Id == laboratory.Id);
+        Assert.DoesNotContain(recent, x => x.Id == therapy.Id);
+    }
+
     private Subdivision AddSubdivision(string name)
     {
         var subdivision = new Subdivision { Name = name, CreatedAt = DateTime.UtcNow };

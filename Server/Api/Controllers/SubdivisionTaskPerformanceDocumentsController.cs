@@ -43,6 +43,24 @@ public class SubdivisionTaskPerformanceDocumentsController : ControllerBase
         return document is null ? NotFound() : Ok(document);
     }
 
+    [HttpGet("recent-subdivisions")]
+    public async Task<ActionResult<IReadOnlyList<SubdivisionDto>>> GetRecentSubdivisions(
+        [FromQuery] int limit = 5,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var subdivisions = await _service.GetRecentSubdivisionsAsync(
+                limit,
+                cancellationToken);
+            return Ok(subdivisions);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
     [HttpPost]
     public async Task<ActionResult<SubdivisionTaskPerformanceDocumentDto>> Create(
         SaveSubdivisionTaskPerformanceDocumentDto model,

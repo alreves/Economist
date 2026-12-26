@@ -1,5 +1,6 @@
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
+import AppSelect from '../components/AppSelect.vue'
 import { subdivisionsApi } from '../api/subdivisions'
 import {
   subdivisionCharacteristicDocumentsApi,
@@ -57,6 +58,15 @@ const registerAsOfDate = ref(localDateString())
 const registerShowHistory = ref(false)
 const registerSubdivisionId = ref('')
 const registerCharacteristicId = ref('')
+const subdivisionSelectOptions = computed(() =>
+  subdivisions.value.map((item) => ({ value: item.id, label: item.name })),
+)
+const characteristicSelectOptions = computed(() =>
+  characteristics.value.map((item) => ({
+    value: item.id,
+    label: `${item.name}${item.unit ? ` (${item.unit})` : ''}`,
+  })),
+)
 
 async function initialize() {
   loading.value = true
@@ -228,8 +238,19 @@ function removeDocumentLine(index) {
 }
 
 async function saveDocument() {
-  if (!documentForm.lines.length) {
-    error.value = 'Добавьте хотя бы одну строку.'
+  if (
+    !documentForm.effectiveDate
+    || !documentForm.lines.length
+    || documentForm.lines.some(
+      (line) =>
+        !line.subdivisionId
+        || !line.characteristicId
+        || line.value === ''
+        || line.value === null
+        || !Number.isFinite(Number(line.value)),
+    )
+  ) {
+    error.value = 'Заполните дату и все строки документа.'
     return
   }
 
@@ -468,29 +489,25 @@ onMounted(initialize)
         </div>
         <div class="form-field">
           <label for="characteristic-register-subdivision">Подразделение</label>
-          <select
+          <AppSelect
             id="characteristic-register-subdivision"
             v-model="registerSubdivisionId"
+            :options="subdivisionSelectOptions"
+            empty-label="Все подразделения"
+            aria-label="Фильтр по подразделению"
             @change="loadRegister"
-          >
-            <option value="">Все подразделения</option>
-            <option v-for="item in subdivisions" :key="item.id" :value="item.id">
-              {{ item.name }}
-            </option>
-          </select>
+          />
         </div>
         <div class="form-field">
           <label for="characteristic-register-characteristic">Характеристика</label>
-          <select
+          <AppSelect
             id="characteristic-register-characteristic"
             v-model="registerCharacteristicId"
+            :options="characteristicSelectOptions"
+            empty-label="Все характеристики"
+            aria-label="Фильтр по характеристике"
             @change="loadRegister"
-          >
-            <option value="">Все характеристики</option>
-            <option v-for="item in characteristics" :key="item.id" :value="item.id">
-              {{ item.name }}
-            </option>
-          </select>
+          />
         </div>
       </div>
 
@@ -663,20 +680,20 @@ onMounted(initialize)
                 <tbody>
                   <tr v-for="(line, index) in documentForm.lines" :key="line.id ?? `new-${index}`">
                     <td>
-                      <select v-model.number="line.subdivisionId" required>
-                        <option disabled value="">Выберите подразделение</option>
-                        <option v-for="item in subdivisions" :key="item.id" :value="item.id">
-                          {{ item.name }}
-                        </option>
-                      </select>
+                      <AppSelect
+                        v-model="line.subdivisionId"
+                        :options="subdivisionSelectOptions"
+                        placeholder="Выберите подразделение"
+                        aria-label="Подразделение"
+                      />
                     </td>
                     <td>
-                      <select v-model.number="line.characteristicId" required>
-                        <option disabled value="">Выберите характеристику</option>
-                        <option v-for="item in characteristics" :key="item.id" :value="item.id">
-                          {{ item.name }}{{ item.unit ? ` (${item.unit})` : '' }}
-                        </option>
-                      </select>
+                      <AppSelect
+                        v-model="line.characteristicId"
+                        :options="characteristicSelectOptions"
+                        placeholder="Выберите характеристику"
+                        aria-label="Характеристика"
+                      />
                     </td>
                     <td>
                       <input

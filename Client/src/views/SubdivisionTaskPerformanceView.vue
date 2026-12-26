@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
+import SearchableSubdivisionSelect from '../components/SearchableSubdivisionSelect.vue'
 import { subdivisionsApi } from '../api/subdivisions'
 import { subdivisionTaskPerformanceApi } from '../api/subdivisionTaskPerformance'
 
@@ -7,6 +8,7 @@ const periodFormatter = new Intl.DateTimeFormat('ru-RU', {
   month: 'long',
   year: 'numeric',
 })
+let nextRecipientKey = 1
 
 function localDateString(date = new Date()) {
   const year = date.getFullYear()
@@ -26,6 +28,7 @@ function monthParts() {
 
 const documents = ref([])
 const subdivisions = ref([])
+const recentSubdivisionIds = ref([])
 const loading = ref(false)
 const error = ref('')
 const saving = ref(false)
@@ -36,7 +39,7 @@ const editingId = ref(null)
 const form = reactive({
   periodMonth: '',
   executorId: '',
-  recipientIds: [],
+  recipients: [],
 })
 
 const canCreate = computed(() => subdivisions.value.length >= 2)
@@ -47,17 +50,24 @@ async function initialize() {
 
   try {
     const { year, month } = monthParts()
-    const [subdivisionItems, documentItems] = await Promise.all([
+    const [subdivisionItems, recentSubdivisions, documentItems] = await Promise.all([
       subdivisionsApi.getAll(),
+      subdivisionTaskPerformanceApi.getRecentSubdivisions(5),
       subdivisionTaskPerformanceApi.getByMonth(year, month),
     ])
     subdivisions.value = subdivisionItems.filter((item) => !item.isFolder)
+    recentSubdivisionIds.value = recentSubdivisions.map((item) => item.id)
     documents.value = documentItems
   } catch (e) {
     error.value = e.message
   } finally {
     loading.value = false
   }
+}
+
+async function loadRecentSubdivisions() {
+  const recentSubdivisions = await subdivisionTaskPerformanceApi.getRecentSubdivisions(5)
+  recentSubdivisionIds.value = recentSubdivisions.map((item) => item.id)
 }
 
 async function loadDocuments() {
@@ -83,11 +93,30 @@ function recipientNames(document) {
   return document.recipients.map((item) => item.subdivisionName).join(', ')
 }
 
+function preferredSubdivisionId(excludeId = null) {
+  for (const subdivisionId of recentSubdivisionIds.value) {
+    if (subdivisionId === Number(excludeId)) continue
+    if (subdivisions.value.some((item) => item.id === subdivisionId)) {
+      return subdivisionId
+    }
+  }
+
+  return subdivisions.value.find((item) => item.id !== Number(excludeId))?.id ?? ''
+}
+
+function createRecipientRow(subdivisionId = null) {
+  const executorId = Number(form.executorId)
+  return {
+    key: nextRecipientKey++,
+    subdivisionId: subdivisionId ?? preferredSubdivisionId(executorId),
+  }
+}
+
 function openCreate() {
   editingId.value = null
   form.periodMonth = selectedMonth.value
-  form.executorId = subdivisions.value[0]?.id ?? ''
-  form.recipientIds = []
+  form.executorId = preferredSubdivisionId()
+  form.recipients = [createRecipientRow()]
   formError.value = ''
   showForm.value = true
 }
@@ -96,7 +125,9 @@ function openEdit(document) {
   editingId.value = document.id
   form.periodMonth = document.periodMonth.slice(0, 7)
   form.executorId = document.executorSubdivisionId
-  form.recipientIds = document.recipients.map((item) => item.subdivisionId)
+  form.recipients = document.recipients.map((item) =>
+    createRecipientRow(item.subdivisionId),
+  )
   formError.value = ''
   showForm.value = true
 }
@@ -104,17 +135,44 @@ function openEdit(document) {
 function closeForm() {
   showForm.value = false
   editingId.value = null
+  form.recipients = []
   formError.value = ''
 }
 
 function onExecutorChange() {
   const executorId = Number(form.executorId)
-  form.recipientIds = form.recipientIds.filter((id) => Number(id) !== executorId)
+  const fallback = preferredSubdivisionId(executorId)
+  for (const row of form.recipients) {
+    if (Number(row.subdivisionId) === executorId) {
+      row.subdivisionId = fallback
+    }
+  }
+}
+
+function addRecipient() {
+  form.recipients.push(createRecipientRow())
+}
+
+function removeRecipient(index) {
+  if (form.recipients.length > 1) {
+    form.recipients.splice(index, 1)
+  }
 }
 
 async function save() {
-  if (!form.periodMonth || !form.executorId || !form.recipientIds.length) {
+  if (!form.periodMonth || !form.executorId || !form.recipients.length) {
     formError.value = 'Укажите месяц, исполнителя и хотя бы одного получателя.'
+    return
+  }
+
+  const recipientIds = form.recipients.map((row) => Number(row.subdivisionId))
+  if (recipientIds.some((id) => !Number.isInteger(id) || id <= 0)) {
+    formError.value = 'Выберите подразделение в каждой строке.'
+    return
+  }
+
+  if (new Set(recipientIds).size !== recipientIds.length) {
+    formError.value = 'Подразделения-получатели не должны повторяться.'
     return
   }
 
@@ -123,7 +181,7 @@ async function save() {
   const payload = {
     periodMonth: `${form.periodMonth}-01`,
     executorSubdivisionId: Number(form.executorId),
-    recipientSubdivisionIds: form.recipientIds.map(Number),
+    recipientSubdivisionIds: recipientIds,
   }
 
   try {
@@ -133,7 +191,7 @@ async function save() {
         : await subdivisionTaskPerformanceApi.update(editingId.value, payload)
     selectedMonth.value = saved.periodMonth.slice(0, 7)
     closeForm()
-    await loadDocuments()
+    await Promise.all([loadDocuments(), loadRecentSubdivisions()])
   } catch (e) {
     formError.value = e.message
   } finally {
@@ -148,7 +206,7 @@ async function remove(document) {
   error.value = ''
   try {
     await subdivisionTaskPerformanceApi.remove(document.id)
-    await loadDocuments()
+    await Promise.all([loadDocuments(), loadRecentSubdivisions()])
   } catch (e) {
     error.value = e.message
   }
@@ -284,42 +342,72 @@ onMounted(initialize)
               </div>
               <div class="form-field">
                 <label for="task-document-executor">Подразделение-исполнитель</label>
-                <select
+                <SearchableSubdivisionSelect
                   id="task-document-executor"
                   v-model.number="form.executorId"
-                  required
+                  :subdivisions="subdivisions"
+                  :recent-ids="recentSubdivisionIds"
+                  placeholder="Найдите подразделение по названию"
+                  aria-label="Подразделение-исполнитель"
                   @change="onExecutorChange"
-                >
-                  <option v-for="item in subdivisions" :key="item.id" :value="item.id">
-                    {{ item.name }}
-                  </option>
-                </select>
+                />
               </div>
             </div>
 
             <div class="recipients-header">
               <div>
                 <h3>Подразделения-получатели</h3>
-                <p class="muted recipients-note">Отметьте одно или несколько подразделений.</p>
+                <p class="muted recipients-note">
+                  Добавьте по строке для каждого подразделения.
+                </p>
               </div>
-              <span class="selection-count">Выбрано: {{ form.recipientIds.length }}</span>
+              <button
+                class="icon-button"
+                type="button"
+                title="Добавить строку"
+                aria-label="Добавить строку"
+                :disabled="form.recipients.length >= 100"
+                @click="addRecipient"
+              >
+                ➕
+              </button>
             </div>
 
-            <div class="recipients-list" role="group" aria-label="Подразделения-получатели">
-              <label
-                v-for="item in subdivisions"
-                :key="item.id"
-                class="recipient-option"
-                :class="{ disabled: item.id === Number(form.executorId) }"
-              >
-                <input
-                  v-model="form.recipientIds"
-                  type="checkbox"
-                  :value="item.id"
-                  :disabled="item.id === Number(form.executorId)"
-                />
-                <span>{{ item.name }}</span>
-              </label>
+            <div class="recipient-lines-wrap">
+              <table class="recipient-lines-table">
+                <thead>
+                  <tr>
+                    <th>Подразделение</th>
+                    <th class="line-action-column" />
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="(row, index) in form.recipients" :key="row.key">
+                    <td>
+                      <SearchableSubdivisionSelect
+                        v-model="row.subdivisionId"
+                        :subdivisions="subdivisions"
+                        :recent-ids="recentSubdivisionIds"
+                        :disabled-ids="[Number(form.executorId)]"
+                        placeholder="Найдите подразделение по названию"
+                        :aria-label="`Подразделение в строке ${index + 1}`"
+                      />
+                    </td>
+                    <td class="line-action-cell">
+                      <button
+                        class="icon-button danger"
+                        type="button"
+                        title="Удалить строку"
+                        aria-label="Удалить строку"
+                        :disabled="form.recipients.length === 1"
+                        @click="removeRecipient(index)"
+                      >
+                        🗑️
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
 
             <div class="form-footer">
@@ -447,56 +535,34 @@ onMounted(initialize)
   font-size: 0.82rem;
 }
 
-.selection-count {
-  flex-shrink: 0;
-  color: var(--muted);
-  font-size: 0.82rem;
-}
-
-.recipients-list {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-  max-height: 260px;
-  padding: 12px;
-  overflow-y: auto;
+.recipient-lines-wrap {
   border: 1px solid var(--border);
   border-radius: 8px;
+}
+
+.recipient-lines-table {
+  table-layout: fixed;
+}
+
+.recipient-lines-table th,
+.recipient-lines-table td {
+  padding: 6px 8px;
+}
+
+.recipient-lines-table th {
   background: #f8fafc;
 }
 
-.recipient-option {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 34px;
-  padding: 6px 8px;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  background: #ffffff;
-  cursor: pointer;
+.recipient-lines-table tbody tr:last-child td {
+  border-bottom: 0;
 }
 
-.recipient-option:hover {
-  border-color: #bfdbfe;
-  background: #eff6ff;
+.line-action-column {
+  width: 46px;
 }
 
-.recipient-option.disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-.recipient-option.disabled:hover {
-  border-color: transparent;
-  background: #ffffff;
-}
-
-.recipient-option input {
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-  margin: 0;
+.line-action-cell {
+  text-align: right;
 }
 
 .form-footer {
@@ -509,8 +575,7 @@ onMounted(initialize)
 }
 
 @media (max-width: 700px) {
-  .document-fields,
-  .recipients-list {
+  .document-fields {
     grid-template-columns: 1fr;
   }
 

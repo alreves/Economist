@@ -13,6 +13,10 @@ public interface ISubdivisionTaskPerformanceDocumentService
         int id,
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<SubdivisionDto>> GetRecentSubdivisionsAsync(
+        int limit = 5,
+        CancellationToken cancellationToken = default);
+
     Task<SubdivisionTaskPerformanceDocumentDto> CreateAsync(
         SaveSubdivisionTaskPerformanceDocumentDto model,
         CancellationToken cancellationToken = default,

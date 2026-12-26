@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import AppSelect from '../components/AppSelect.vue'
 import IncomeExpensesRegisterPanel from '../components/IncomeExpensesRegisterPanel.vue'
 import { incomeExpensesInputsApi } from '../api/incomeExpensesInputs'
 import { incomeExpensesItemsApi } from '../api/incomeExpensesItems'
@@ -77,6 +78,12 @@ const activeDocumentSection = computed(() =>
 const isRegisterTab = computed(() => activeDocumentType.value === 3)
 const registerEntryCount = computed(() =>
   inputs.value.reduce((total, input) => total + input.lines.length, 0),
+)
+const subdivisionSelectOptions = computed(() =>
+  subdivisions.value.map((item) => ({ value: item.id, label: item.name })),
+)
+const articleSelectOptions = computed(() =>
+  articlesForType(form.typeId).map((item) => ({ value: item.id, label: item.name })),
 )
 const formTitle = computed(() =>
   editingId.value === null
@@ -325,16 +332,14 @@ watch(
       </div>
       <div class="form-field">
         <label for="record-subdivision-filter">Подразделение</label>
-        <select
+        <AppSelect
           id="record-subdivision-filter"
           v-model="selectedSubdivisionId"
+          :options="subdivisionSelectOptions"
+          empty-label="Все подразделения"
+          aria-label="Фильтр по подразделению"
           @change="loadData"
-        >
-          <option value="">Все подразделения</option>
-          <option v-for="subdivision in subdivisions" :key="subdivision.id" :value="subdivision.id">
-            {{ subdivision.name }}
-          </option>
-        </select>
+        />
       </div>
     </div>
 
@@ -379,12 +384,13 @@ watch(
           </div>
           <div class="form-field">
             <label for="input-subdivision">Подразделение</label>
-            <select id="input-subdivision" v-model.number="form.subdivisionId" required>
-              <option disabled value="">Выберите подразделение</option>
-              <option v-for="subdivision in subdivisions" :key="subdivision.id" :value="subdivision.id">
-                {{ subdivision.name }}
-              </option>
-            </select>
+            <AppSelect
+              id="input-subdivision"
+              v-model="form.subdivisionId"
+              :options="subdivisionSelectOptions"
+              placeholder="Выберите подразделение"
+              aria-label="Подразделение"
+            />
           </div>
         </div>
 
@@ -414,20 +420,12 @@ watch(
             <tbody>
               <tr v-for="(line, index) in form.lines" :key="line.key">
                 <td>
-                  <select
-                    v-model.number="line.articleId"
+                  <AppSelect
+                    v-model="line.articleId"
+                    :options="articleSelectOptions"
+                    placeholder="Выберите статью"
                     :aria-label="`Статья в строке ${index + 1}`"
-                    required
-                  >
-                    <option disabled value="">Выберите статью</option>
-                    <option
-                      v-for="article in articlesForType(form.typeId)"
-                      :key="article.id"
-                      :value="article.id"
-                    >
-                      {{ article.name }}
-                    </option>
-                  </select>
+                  />
                 </td>
                 <td>
                   <input

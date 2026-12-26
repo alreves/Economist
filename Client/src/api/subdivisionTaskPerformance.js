@@ -53,6 +53,11 @@ export const subdivisionTaskPerformanceApi = {
     return request(`${BASE_URL}/${id}`)
   },
 
+  getRecentSubdivisions(limit = 5) {
+    const params = new URLSearchParams({ limit })
+    return request(`${BASE_URL}/recent-subdivisions?${params.toString()}`)
+  },
+
   create(payload) {
     return request(BASE_URL, {
       method: 'POST',

@@ -1,6 +1,12 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
+import AppSelect from '../components/AppSelect.vue'
 import { incomeExpensesItemsApi } from '../api/incomeExpensesItems'
+
+const typeOptions = [
+  { value: 1, label: 'Доход' },
+  { value: 2, label: 'Расход' },
+]
 
 const items = ref([])
 const loading = ref(false)
@@ -285,10 +291,12 @@ onMounted(load)
             </div>
             <div v-if="!form.isFolder" class="form-field">
               <label for="ie-type">Тип</label>
-              <select id="ie-type" v-model.number="form.typeId">
-                <option :value="1">Доход</option>
-                <option :value="2">Расход</option>
-              </select>
+              <AppSelect
+                id="ie-type"
+                v-model="form.typeId"
+                :options="typeOptions"
+                aria-label="Тип статьи"
+              />
             </div>
             <div class="modal-actions">
               <button type="submit" class="primary" :disabled="saving">

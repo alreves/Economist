@@ -44,6 +44,63 @@ public class SubdivisionTaskPerformanceDocumentService
         return document is null ? null : MapToDto(document);
     }
 
+    public async Task<IReadOnlyList<SubdivisionDto>> GetRecentSubdivisionsAsync(
+        int limit = 5,
+        CancellationToken cancellationToken = default)
+    {
+        if (limit is < 1 or > 20)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(limit),
+                "Количество недавних подразделений должно быть от 1 до 20.");
+        }
+
+        var executionActivity = _dbContext.SubdivisionTaskPerformanceDocuments
+            .AsNoTracking()
+            .Select(x => new
+            {
+                SubdivisionId = x.ExecutorSubdivisionId,
+                ActivityAt = x.UpdatedAt ?? x.CreatedAt,
+                DocumentId = x.Id
+            });
+        var recipientActivity = _dbContext.SubdivisionTaskPerformanceDocuments
+            .AsNoTracking()
+            .SelectMany(
+                x => x.Recipients,
+                (document, recipient) => new
+                {
+                    SubdivisionId = recipient.SubdivisionId,
+                    ActivityAt = document.UpdatedAt ?? document.CreatedAt,
+                    DocumentId = document.Id
+                });
+
+        var recentIds = await executionActivity
+            .Concat(recipientActivity)
+            .GroupBy(x => x.SubdivisionId)
+            .Select(group => new
+            {
+                SubdivisionId = group.Key,
+                ActivityAt = group.Max(x => x.ActivityAt),
+                DocumentId = group.Max(x => x.DocumentId)
+            })
+            .OrderByDescending(x => x.ActivityAt)
+            .ThenByDescending(x => x.DocumentId)
+            .Take(limit)
+            .Select(x => x.SubdivisionId)
+            .ToListAsync(cancellationToken);
+
+        var subdivisions = await _dbContext.Subdivisions
+            .AsNoTracking()
+            .Where(x => recentIds.Contains(x.Id) && !x.IsFolder)
+            .ToListAsync(cancellationToken);
+        var subdivisionsById = subdivisions.ToDictionary(x => x.Id);
+
+        return recentIds
+            .Where(subdivisionsById.ContainsKey)
+            .Select(id => MapSubdivisionToDto(subdivisionsById[id]))
+            .ToList();
+    }
+
     public async Task<SubdivisionTaskPerformanceDocumentDto> CreateAsync(
         SaveSubdivisionTaskPerformanceDocumentDto model,
         CancellationToken cancellationToken = default,
@@ -327,5 +384,16 @@ public class SubdivisionTaskPerformanceDocumentService
         CreatedBy = document.CreatedBy,
         UpdatedAt = document.UpdatedAt,
         UpdatedBy = document.UpdatedBy
+    };
+
+    private static SubdivisionDto MapSubdivisionToDto(Subdivision subdivision) => new()
+    {
+        Id = subdivision.Id,
+        Name = subdivision.Name,
+        Description = subdivision.Description,
+        IsFolder = subdivision.IsFolder,
+        ParentId = subdivision.ParentId,
+        CreatedAt = subdivision.CreatedAt,
+        UpdatedAt = subdivision.UpdatedAt
     };
 }

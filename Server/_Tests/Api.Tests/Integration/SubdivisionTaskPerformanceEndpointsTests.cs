@@ -37,6 +37,13 @@ public class SubdivisionTaskPerformanceEndpointsTests : IClassFixture<ApiTestFac
         Assert.Equal("test-user", created.CreatedBy);
         Assert.Null(created.UpdatedBy);
 
+        var recentSubdivisions = await _client.GetFromJsonAsync<List<SubdivisionDto>>(
+            "/api/subdivision-task-performance-documents/recent-subdivisions?limit=5");
+        Assert.NotNull(recentSubdivisions);
+        Assert.Contains(recentSubdivisions!, x => x.Id == executor.Id);
+        Assert.Contains(recentSubdivisions!, x => x.Id == therapy.Id);
+        Assert.Contains(recentSubdivisions!, x => x.Id == surgery.Id);
+
         var duplicateResponse = await _client.PostAsJsonAsync(
             "/api/subdivision-task-performance-documents",
             new SaveSubdivisionTaskPerformanceDocumentDto
