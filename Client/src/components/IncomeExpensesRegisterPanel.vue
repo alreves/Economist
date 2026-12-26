@@ -120,7 +120,7 @@ watch(
       <table v-else-if="entries.length">
         <thead>
           <tr>
-            <th>Ввод</th>
+            <th>Документ</th>
             <th>Дата</th>
             <th>Подразделение</th>
             <th>Статья</th>
@@ -130,7 +130,12 @@ watch(
         </thead>
         <tbody>
           <tr v-for="entry in entries" :key="entry.id">
-            <td class="nowrap">№{{ entry.inputId }}</td>
+            <td class="nowrap">
+              <span v-if="entry.inputId != null" title="Документ ввода">№{{ entry.inputId }}</span>
+              <span v-else title="Условно-постоянные расходы">
+                УПР №{{ entry.conditionallyFixedExpenseDocumentId }}
+              </span>
+            </td>
             <td class="nowrap">{{ formatDate(entry.operationDate) }}</td>
             <td>{{ entry.subdivisionName }}</td>
             <td>{{ entry.articleName }}</td>

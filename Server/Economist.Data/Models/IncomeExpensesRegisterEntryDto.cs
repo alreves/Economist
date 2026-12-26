@@ -6,9 +6,11 @@ public class IncomeExpensesRegisterEntryDto
 {
     public int Id { get; set; }
 
-    public int InputId { get; set; }
+    public int? InputId { get; set; }
 
-    public int InputLineId { get; set; }
+    public int? InputLineId { get; set; }
+
+    public int? ConditionallyFixedExpenseDocumentId { get; set; }
 
     public int SubdivisionId { get; set; }
 

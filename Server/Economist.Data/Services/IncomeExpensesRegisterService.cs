@@ -55,7 +55,9 @@ public class IncomeExpensesRegisterService : IIncomeExpensesRegisterService
         return _dbContext.IncomeExpensesRegisterEntries
             .AsNoTracking()
             .Include(x => x.InputLine)
-            .ThenInclude(x => x.Input)
+            .ThenInclude(x => x!.Input)
+            .Include(x => x.ConditionallyFixedExpenseAllocation)
+            .ThenInclude(x => x!.Document)
             .Include(x => x.Subdivision)
             .Include(x => x.Article);
     }
@@ -76,8 +78,10 @@ public class IncomeExpensesRegisterService : IIncomeExpensesRegisterService
     private static IncomeExpensesRegisterEntryDto MapToDto(IncomeExpensesRegisterEntry entry) => new()
     {
         Id = entry.Id,
-        InputId = entry.InputLine.InputId,
+        InputId = entry.InputLine?.InputId,
         InputLineId = entry.InputLineId,
+        ConditionallyFixedExpenseDocumentId =
+            entry.ConditionallyFixedExpenseAllocation?.DocumentId,
         SubdivisionId = entry.SubdivisionId,
         SubdivisionName = entry.Subdivision.Name,
         ArticleId = entry.ArticleId,

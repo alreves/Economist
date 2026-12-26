@@ -22,6 +22,94 @@ namespace Economist.DataAccess.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Economist.DataAccess.Entities.ConditionallyFixedExpenseAllocation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("CharacteristicValue")
+                        .HasPrecision(28, 8)
+                        .HasColumnType("numeric(28,8)");
+
+                    b.Property<int>("DocumentId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SubdivisionId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DocumentId");
+
+                    b.HasIndex("SubdivisionId");
+
+                    b.HasIndex("DocumentId", "SubdivisionId")
+                        .IsUnique();
+
+                    b.ToTable("ConditionallyFixedExpenseAllocations", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ConditionallyFixedExpenseAllocations_Amount", "\"Amount\" > 0");
+
+                            t.HasCheckConstraint("CK_ConditionallyFixedExpenseAllocations_CharacteristicValue", "\"CharacteristicValue\" > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Economist.DataAccess.Entities.ConditionallyFixedExpenseDocument", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ArticleId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("CharacteristicId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateOnly>("OperationDate")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("TotalAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ArticleId");
+
+                    b.HasIndex("CharacteristicId");
+
+                    b.HasIndex("OperationDate");
+
+                    b.ToTable("ConditionallyFixedExpenseDocuments", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ConditionallyFixedExpenseDocuments_TotalAmount", "\"TotalAmount\" > 0");
+                        });
+                });
+
             modelBuilder.Entity("Economist.DataAccess.Entities.IncomeExpensesInput", b =>
                 {
                     b.Property<int>("Id")
@@ -148,10 +236,13 @@ namespace Economist.DataAccess.Migrations
                     b.Property<int>("ArticleId")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("ConditionallyFixedExpenseAllocationId")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<int>("InputLineId")
+                    b.Property<int?>("InputLineId")
                         .HasColumnType("integer");
 
                     b.Property<DateOnly>("OperationDate")
@@ -168,6 +259,9 @@ namespace Economist.DataAccess.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ConditionallyFixedExpenseAllocationId")
+                        .IsUnique();
+
                     b.HasIndex("InputLineId")
                         .IsUnique();
 
@@ -180,6 +274,8 @@ namespace Economist.DataAccess.Migrations
                     b.ToTable("IncomeExpensesRegisterEntries", null, t =>
                         {
                             t.HasCheckConstraint("CK_IncomeExpensesRegisterEntries_Amount", "\"Amount\" > 0");
+
+                            t.HasCheckConstraint("CK_IncomeExpensesRegisterEntries_Source", "(\"InputLineId\" IS NOT NULL) <> (\"ConditionallyFixedExpenseAllocationId\" IS NOT NULL)");
                         });
                 });
 
@@ -460,6 +556,44 @@ namespace Economist.DataAccess.Migrations
                     b.ToTable("UserSettings", (string)null);
                 });
 
+            modelBuilder.Entity("Economist.DataAccess.Entities.ConditionallyFixedExpenseAllocation", b =>
+                {
+                    b.HasOne("Economist.DataAccess.Entities.ConditionallyFixedExpenseDocument", "Document")
+                        .WithMany("Allocations")
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Economist.DataAccess.Entities.Subdivision", "Subdivision")
+                        .WithMany()
+                        .HasForeignKey("SubdivisionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Document");
+
+                    b.Navigation("Subdivision");
+                });
+
+            modelBuilder.Entity("Economist.DataAccess.Entities.ConditionallyFixedExpenseDocument", b =>
+                {
+                    b.HasOne("Economist.DataAccess.Entities.IncomeExpensesItem", "Article")
+                        .WithMany()
+                        .HasForeignKey("ArticleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Economist.DataAccess.Entities.SubdivisionCharacteristic", "Characteristic")
+                        .WithMany()
+                        .HasForeignKey("CharacteristicId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Article");
+
+                    b.Navigation("Characteristic");
+                });
+
             modelBuilder.Entity("Economist.DataAccess.Entities.IncomeExpensesInput", b =>
                 {
                     b.HasOne("Economist.DataAccess.Entities.Subdivision", "Subdivision")
@@ -508,11 +642,15 @@ namespace Economist.DataAccess.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Economist.DataAccess.Entities.ConditionallyFixedExpenseAllocation", "ConditionallyFixedExpenseAllocation")
+                        .WithOne("RegisterEntry")
+                        .HasForeignKey("Economist.DataAccess.Entities.IncomeExpensesRegisterEntry", "ConditionallyFixedExpenseAllocationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Economist.DataAccess.Entities.IncomeExpensesInputLine", "InputLine")
                         .WithOne("RegisterEntry")
                         .HasForeignKey("Economist.DataAccess.Entities.IncomeExpensesRegisterEntry", "InputLineId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Economist.DataAccess.Entities.Subdivision", "Subdivision")
                         .WithMany()
@@ -521,6 +659,8 @@ namespace Economist.DataAccess.Migrations
                         .IsRequired();
 
                     b.Navigation("Article");
+
+                    b.Navigation("ConditionallyFixedExpenseAllocation");
 
                     b.Navigation("InputLine");
 
@@ -621,6 +761,16 @@ namespace Economist.DataAccess.Migrations
                     b.Navigation("Document");
 
                     b.Navigation("Subdivision");
+                });
+
+            modelBuilder.Entity("Economist.DataAccess.Entities.ConditionallyFixedExpenseAllocation", b =>
+                {
+                    b.Navigation("RegisterEntry");
+                });
+
+            modelBuilder.Entity("Economist.DataAccess.Entities.ConditionallyFixedExpenseDocument", b =>
+                {
+                    b.Navigation("Allocations");
                 });
 
             modelBuilder.Entity("Economist.DataAccess.Entities.IncomeExpensesInput", b =>

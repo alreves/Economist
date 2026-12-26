@@ -4,9 +4,13 @@ public class IncomeExpensesRegisterEntry
 {
     public int Id { get; set; }
 
-    public int InputLineId { get; set; }
+    public int? InputLineId { get; set; }
 
-    public IncomeExpensesInputLine InputLine { get; set; } = null!;
+    public IncomeExpensesInputLine? InputLine { get; set; }
+
+    public int? ConditionallyFixedExpenseAllocationId { get; set; }
+
+    public ConditionallyFixedExpenseAllocation? ConditionallyFixedExpenseAllocation { get; set; }
 
     public int SubdivisionId { get; set; }
 

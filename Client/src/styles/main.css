@@ -144,7 +144,7 @@ body {
 
 .menu-submenu-enter-to,
 .menu-submenu-leave-from {
-  max-height: 110px;
+  max-height: 320px;
   opacity: 1;
   transform: translateY(0);
 }

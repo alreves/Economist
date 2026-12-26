@@ -1,8 +1,11 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
+import AppSelect from '../components/AppSelect.vue'
 import { subdivisionsApi } from '../api/subdivisions'
+import { buildGroupOptions } from '../utils/hierarchy'
 
 const items = ref([])
+const allItems = ref([])
 const loading = ref(false)
 const error = ref('')
 const formError = ref('')
@@ -15,7 +18,7 @@ const form = reactive({
   name: '',
   description: '',
   isFolder: false,
-  parentId: null,
+  parentId: '',
 })
 
 function compareItems(a, b) {
@@ -24,6 +27,9 @@ function compareItems(a, b) {
 }
 
 const currentItems = computed(() => [...items.value].sort(compareItems))
+const parentGroupOptions = computed(() =>
+  buildGroupOptions(allItems.value, editingId.value),
+)
 const formTitle = computed(() => {
   if (editingId.value !== null) {
     return form.isFolder ? 'Редактировать группу' : 'Редактировать подразделение'
@@ -36,14 +42,16 @@ async function load() {
   error.value = ''
 
   try {
-    const [children, path] = await Promise.all([
+    const [children, path, hierarchyItems] = await Promise.all([
       subdivisionsApi.getChildren(currentFolderId.value),
       currentFolderId.value === null
         ? Promise.resolve([])
         : subdivisionsApi.getPath(currentFolderId.value),
+      subdivisionsApi.getAll(),
     ])
     items.value = children
     breadcrumbs.value = path
+    allItems.value = hierarchyItems
   } catch (e) {
     error.value = e.message
   } finally {
@@ -56,7 +64,7 @@ function openCreate(parentId, isFolder) {
   form.name = ''
   form.description = ''
   form.isFolder = isFolder
-  form.parentId = parentId
+  form.parentId = parentId ?? ''
   formError.value = ''
   showForm.value = true
 }
@@ -74,7 +82,7 @@ function openEdit(item) {
   form.name = item.name
   form.description = item.description ?? ''
   form.isFolder = item.isFolder
-  form.parentId = currentFolderId.value
+  form.parentId = item.parentId ?? ''
   formError.value = ''
   showForm.value = true
 }
@@ -92,7 +100,7 @@ async function save() {
     name: form.name,
     description: form.description || null,
     isFolder: form.isFolder,
-    parentId: form.parentId,
+    parentId: form.parentId === '' ? null : Number(form.parentId),
   }
 
   try {
@@ -291,6 +299,16 @@ onMounted(load)
                 maxlength="200"
                 placeholder="Например, хирургический корпус"
                 required
+              />
+            </div>
+            <div class="form-field">
+              <label for="subdivision-parent">Группа</label>
+              <AppSelect
+                id="subdivision-parent"
+                v-model="form.parentId"
+                :options="parentGroupOptions"
+                empty-label="Верхний уровень"
+                aria-label="Группа подразделения"
               />
             </div>
             <div class="form-field">

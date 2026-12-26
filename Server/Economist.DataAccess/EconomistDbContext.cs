@@ -34,6 +34,10 @@ public class EconomistDbContext : DbContext
 
     public DbSet<UserSetting> UserSettings => Set<UserSetting>();
 
+    public DbSet<ConditionallyFixedExpenseDocument> ConditionallyFixedExpenseDocuments => Set<ConditionallyFixedExpenseDocument>();
+
+    public DbSet<ConditionallyFixedExpenseAllocation> ConditionallyFixedExpenseAllocations => Set<ConditionallyFixedExpenseAllocation>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -110,7 +114,13 @@ public class EconomistDbContext : DbContext
         {
             entity.ToTable(
                 "IncomeExpensesRegisterEntries",
-                table => table.HasCheckConstraint("CK_IncomeExpensesRegisterEntries_Amount", "\"Amount\" > 0"));
+                table =>
+                {
+                    table.HasCheckConstraint("CK_IncomeExpensesRegisterEntries_Amount", "\"Amount\" > 0");
+                    table.HasCheckConstraint(
+                        "CK_IncomeExpensesRegisterEntries_Source",
+                        "(\"InputLineId\" IS NOT NULL) <> (\"ConditionallyFixedExpenseAllocationId\" IS NOT NULL)");
+                });
             entity.HasKey(x => x.Id);
             entity.Property(x => x.Amount).HasPrecision(18, 2);
             entity.Property(x => x.OperationDate).HasColumnType("date");
@@ -118,6 +128,10 @@ public class EconomistDbContext : DbContext
             entity.HasOne(x => x.InputLine)
                 .WithOne(x => x.RegisterEntry)
                 .HasForeignKey<IncomeExpensesRegisterEntry>(x => x.InputLineId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.ConditionallyFixedExpenseAllocation)
+                .WithOne(x => x.RegisterEntry)
+                .HasForeignKey<IncomeExpensesRegisterEntry>(x => x.ConditionallyFixedExpenseAllocationId)
                 .OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(x => x.Subdivision)
                 .WithMany()
@@ -128,6 +142,7 @@ public class EconomistDbContext : DbContext
                 .HasForeignKey(x => x.ArticleId)
                 .OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(x => x.InputLineId).IsUnique();
+            entity.HasIndex(x => x.ConditionallyFixedExpenseAllocationId).IsUnique();
             entity.HasIndex(x => x.OperationDate);
             entity.HasIndex(x => new { x.ArticleId, x.OperationDate });
             entity.HasIndex(x => new { x.SubdivisionId, x.OperationDate });
@@ -239,6 +254,60 @@ public class EconomistDbContext : DbContext
             entity.Property(x => x.UserId).IsRequired().HasMaxLength(200);
             entity.Property(x => x.Key).IsRequired().HasMaxLength(200);
             entity.Property(x => x.Value).IsRequired().HasColumnType("jsonb");
+        });
+
+        modelBuilder.Entity<ConditionallyFixedExpenseDocument>(entity =>
+        {
+            entity.ToTable(
+                "ConditionallyFixedExpenseDocuments",
+                table => table.HasCheckConstraint(
+                    "CK_ConditionallyFixedExpenseDocuments_TotalAmount",
+                    "\"TotalAmount\" > 0"));
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.OperationDate).HasColumnType("date");
+            entity.Property(x => x.TotalAmount).HasPrecision(18, 2);
+            entity.Property(x => x.CreatedBy).HasMaxLength(200);
+            entity.Property(x => x.UpdatedBy).HasMaxLength(200);
+            entity.HasOne(x => x.Article)
+                .WithMany()
+                .HasForeignKey(x => x.ArticleId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.Characteristic)
+                .WithMany()
+                .HasForeignKey(x => x.CharacteristicId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(x => x.OperationDate);
+            entity.HasIndex(x => x.ArticleId);
+            entity.HasIndex(x => x.CharacteristicId);
+        });
+
+        modelBuilder.Entity<ConditionallyFixedExpenseAllocation>(entity =>
+        {
+            entity.ToTable(
+                "ConditionallyFixedExpenseAllocations",
+                table =>
+                {
+                    table.HasCheckConstraint(
+                        "CK_ConditionallyFixedExpenseAllocations_CharacteristicValue",
+                        "\"CharacteristicValue\" > 0");
+                    table.HasCheckConstraint(
+                        "CK_ConditionallyFixedExpenseAllocations_Amount",
+                        "\"Amount\" > 0");
+                });
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.CharacteristicValue).HasPrecision(28, 8);
+            entity.Property(x => x.Amount).HasPrecision(18, 2);
+            entity.HasOne(x => x.Document)
+                .WithMany(x => x.Allocations)
+                .HasForeignKey(x => x.DocumentId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.Subdivision)
+                .WithMany()
+                .HasForeignKey(x => x.SubdivisionId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(x => x.DocumentId);
+            entity.HasIndex(x => x.SubdivisionId);
+            entity.HasIndex(x => new { x.DocumentId, x.SubdivisionId }).IsUnique();
         });
     }
 }

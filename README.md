@@ -57,8 +57,8 @@ The `Auth` server is a standalone OpenIddict authorization server:
   documents; `GET /api/income-expenses-register?year=2026&month=12` returns the
   generated register within strict calendar-month boundaries.
 - The UI edits input documents in a modal on the main income/expenses page. The
-  read-only register, monthly totals and shared month/subdivision filters live
-  in a third tab on that page.
+  read-only register, monthly totals and month/subdivision filters live on a
+  separate page linked from the expenses menu group.
 - Referenced subdivisions and articles cannot be deleted, and the type of a
   referenced article cannot be changed.
 
@@ -93,6 +93,21 @@ The `Auth` server is a standalone OpenIddict authorization server:
   them in a compact modal form.
 - Executor and recipient pickers show the five subdivisions used most recently
   and allow searching the complete directory by name.
+
+## Conditionally fixed expenses
+
+- A `ConditionallyFixedExpenseDocument` stores an operation date, one expense
+  article, an allocation basis characteristic, a total amount, and one or more
+  recipient subdivisions.
+- On save, the service takes each subdivision's latest characteristic value
+  effective on the document date and distributes the total proportionally.
+  Amounts are rounded to kopecks with the remainder assigned deterministically
+  so their sum always equals the document total.
+- Each allocation is written to the combined income/expense register as an
+  expense. Register entries point to either an input line or a fixed expense
+  allocation and retain the characteristic value snapshot used for the split.
+- Editing or deleting the document synchronously recalculates or removes its
+  generated register entries.
 
 ## Docker
 

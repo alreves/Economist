@@ -1,0 +1,630 @@
+<script setup>
+import { computed, onMounted, reactive, ref } from 'vue'
+import AppSelect from '../components/AppSelect.vue'
+import { conditionallyFixedExpensesApi } from '../api/conditionallyFixedExpenses'
+import { incomeExpensesItemsApi } from '../api/incomeExpensesItems'
+import { subdivisionCharacteristicsApi } from '../api/subdivisionCharacteristics'
+import { subdivisionsApi } from '../api/subdivisions'
+
+const amountFormatter = new Intl.NumberFormat('ru-RU', {
+  style: 'currency',
+  currency: 'RUB',
+  minimumFractionDigits: 2,
+})
+let nextLineKey = 1
+
+function localDateString(date = new Date()) {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+function currentMonth() {
+  return localDateString().slice(0, 7)
+}
+
+const documents = ref([])
+const expenseArticles = ref([])
+const characteristics = ref([])
+const subdivisions = ref([])
+const loading = ref(false)
+const error = ref('')
+const formError = ref('')
+const saving = ref(false)
+const selectedMonth = ref(currentMonth())
+const showForm = ref(false)
+const editingId = ref(null)
+const form = reactive({
+  operationDate: '',
+  articleId: '',
+  characteristicId: '',
+  totalAmount: '',
+  lines: [],
+})
+
+const canCreate = computed(() =>
+  expenseArticles.value.length > 0
+  && characteristics.value.length > 0
+  && subdivisions.value.length > 0,
+)
+const articleOptions = computed(() =>
+  expenseArticles.value.map((item) => ({ value: item.id, label: item.name })),
+)
+const characteristicOptions = computed(() =>
+  characteristics.value.map((item) => ({
+    value: item.id,
+    label: `${item.name}${item.unit ? ` (${item.unit})` : ''}`,
+  })),
+)
+const subdivisionOptions = computed(() =>
+  subdivisions.value.map((item) => ({ value: item.id, label: item.name })),
+)
+
+function monthParts() {
+  const [year, month] = selectedMonth.value.split('-').map(Number)
+  return { year, month }
+}
+
+async function initialize() {
+  loading.value = true
+  error.value = ''
+
+  try {
+    const { year, month } = monthParts()
+    const [documentItems, articles, characteristicItems, subdivisionItems] = await Promise.all([
+      conditionallyFixedExpensesApi.getByMonth(year, month),
+      incomeExpensesItemsApi.getAll(),
+      subdivisionCharacteristicsApi.getAll(),
+      subdivisionsApi.getAll(),
+    ])
+    documents.value = documentItems
+    expenseArticles.value = articles.filter((item) => !item.isFolder && item.typeId === 2)
+    characteristics.value = characteristicItems
+    subdivisions.value = subdivisionItems.filter((item) => !item.isFolder)
+  } catch (e) {
+    error.value = e.message
+  } finally {
+    loading.value = false
+  }
+}
+
+async function loadDocuments() {
+  loading.value = true
+  error.value = ''
+
+  try {
+    const { year, month } = monthParts()
+    documents.value = await conditionallyFixedExpensesApi.getByMonth(year, month)
+  } catch (e) {
+    error.value = e.message
+  } finally {
+    loading.value = false
+  }
+}
+
+function formatDate(value) {
+  const [year, month, day] = value.split('-').map(Number)
+  return new Date(year, month - 1, day).toLocaleDateString('ru-RU')
+}
+
+function formatAmount(value) {
+  return amountFormatter.format(Number(value))
+}
+
+function characteristicLabel(item) {
+  return `${item.name}${item.unit ? ` (${item.unit})` : ''}`
+}
+
+function documentSubdivisionNames(document) {
+  return document.allocations.map((item) => item.subdivisionName).join(', ')
+}
+
+function createLine(subdivisionId = null) {
+  return {
+    key: nextLineKey++,
+    subdivisionId: subdivisionId ?? subdivisions.value[0]?.id ?? '',
+  }
+}
+
+function openCreate() {
+  const today = localDateString()
+  editingId.value = null
+  form.operationDate = today.startsWith(selectedMonth.value)
+    ? today
+    : `${selectedMonth.value}-01`
+  form.articleId = expenseArticles.value[0]?.id ?? ''
+  form.characteristicId = characteristics.value[0]?.id ?? ''
+  form.totalAmount = ''
+  form.lines = [createLine()]
+  formError.value = ''
+  showForm.value = true
+}
+
+function openEdit(document) {
+  editingId.value = document.id
+  form.operationDate = document.operationDate
+  form.articleId = document.articleId
+  form.characteristicId = document.characteristicId
+  form.totalAmount = Number(document.totalAmount)
+  form.lines = document.allocations.map((item) => createLine(item.subdivisionId))
+  formError.value = ''
+  showForm.value = true
+}
+
+function closeForm() {
+  showForm.value = false
+  editingId.value = null
+  form.lines = []
+  formError.value = ''
+}
+
+function addLine() {
+  form.lines.push(createLine())
+}
+
+function removeLine(index) {
+  if (form.lines.length > 1) {
+    form.lines.splice(index, 1)
+  }
+}
+
+async function save() {
+  const subdivisionIds = form.lines.map((line) => Number(line.subdivisionId))
+  const amount = Number(form.totalAmount)
+  if (
+    !form.operationDate
+    || !form.articleId
+    || !form.characteristicId
+    || !Number.isFinite(amount)
+    || amount <= 0
+    || subdivisionIds.some((id) => !Number.isInteger(id) || id <= 0)
+  ) {
+    formError.value = 'Заполните дату, статью, характеристику, сумму и все строки.'
+    return
+  }
+
+  if (new Set(subdivisionIds).size !== subdivisionIds.length) {
+    formError.value = 'Подразделения не должны повторяться.'
+    return
+  }
+
+  saving.value = true
+  formError.value = ''
+  const payload = {
+    operationDate: form.operationDate,
+    articleId: Number(form.articleId),
+    characteristicId: Number(form.characteristicId),
+    totalAmount: amount,
+    subdivisionIds,
+  }
+
+  try {
+    const saved =
+      editingId.value === null
+        ? await conditionallyFixedExpensesApi.create(payload)
+        : await conditionallyFixedExpensesApi.update(editingId.value, payload)
+    selectedMonth.value = saved.operationDate.slice(0, 7)
+    closeForm()
+    await loadDocuments()
+  } catch (e) {
+    formError.value = e.message
+  } finally {
+    saving.value = false
+  }
+}
+
+async function remove(document) {
+  const label = `${formatDate(document.operationDate)}, ${document.articleName}`
+  if (!confirm(`Удалить условно-постоянный расход: ${label}? Записи регистра также будут удалены.`)) return
+
+  error.value = ''
+  try {
+    await conditionallyFixedExpensesApi.remove(document.id)
+    await loadDocuments()
+  } catch (e) {
+    error.value = e.message
+  }
+}
+
+onMounted(initialize)
+</script>
+
+<template>
+  <div>
+    <div class="page-header">
+      <h1>Условно-постоянные расходы</h1>
+      <button
+        class="icon-button page-action primary"
+        type="button"
+        title="Создать документ условно-постоянных расходов"
+        aria-label="Создать документ условно-постоянных расходов"
+        :disabled="!canCreate"
+        @click="openCreate"
+      >
+        ➕
+      </button>
+    </div>
+
+    <p class="muted page-note">
+      Сумма распределяется пропорционально последнему значению выбранной характеристики на дату документа и записывается в регистр расходов.
+    </p>
+    <p v-if="error" class="error">{{ error }}</p>
+    <p v-if="!canCreate" class="muted">
+      Для создания документа нужны статья расходов, характеристика и хотя бы одно подразделение.
+    </p>
+
+    <div class="period-controls card">
+      <div class="form-field">
+        <label for="fixed-expense-month">Месяц</label>
+        <input
+          id="fixed-expense-month"
+          v-model="selectedMonth"
+          type="month"
+          required
+          @change="loadDocuments"
+        />
+      </div>
+    </div>
+
+    <div class="card table-card">
+      <p v-if="loading" class="muted">Загрузка…</p>
+      <table v-else-if="documents.length">
+        <thead>
+          <tr>
+            <th>Документ</th>
+            <th>Дата</th>
+            <th>Статья</th>
+            <th>База распределения</th>
+            <th>Сумма</th>
+            <th>Подразделений</th>
+            <th>Автор</th>
+            <th>Последний редактор</th>
+            <th class="action-column">Действия</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="document in documents" :key="document.id">
+            <td class="nowrap">№{{ document.id }}</td>
+            <td class="nowrap">{{ formatDate(document.operationDate) }}</td>
+            <td>{{ document.articleName }}</td>
+            <td>{{ characteristicLabel({ name: document.characteristicName, unit: document.characteristicUnit }) }}</td>
+            <td class="amount-cell">{{ formatAmount(document.totalAmount) }}</td>
+            <td class="count-cell" :title="documentSubdivisionNames(document)">
+              {{ document.allocations.length }}
+            </td>
+            <td>{{ document.createdBy || '—' }}</td>
+            <td>{{ document.updatedBy || '—' }}</td>
+            <td>
+              <div class="actions">
+                <button
+                  class="icon-button"
+                  type="button"
+                  title="Редактировать документ"
+                  aria-label="Редактировать документ"
+                  @click="openEdit(document)"
+                >
+                  ✏️
+                </button>
+                <button
+                  class="icon-button danger"
+                  type="button"
+                  title="Удалить документ"
+                  aria-label="Удалить документ"
+                  @click="remove(document)"
+                >
+                  🗑️
+                </button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <p v-else class="muted">За выбранный месяц документов нет.</p>
+    </div>
+
+    <Teleport to="body">
+      <div
+        v-if="showForm"
+        class="document-modal-backdrop"
+        @click.self="!saving && closeForm()"
+      >
+        <div
+          v-resize-persist="'conditionally-fixed-expense-document-editor'"
+          class="card document-modal resizable-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="fixed-expense-document-title"
+        >
+          <div class="modal-header">
+            <h2 id="fixed-expense-document-title" class="modal-title">
+              {{ editingId === null ? 'Новый документ' : `Документ №${editingId}` }}
+            </h2>
+            <button
+              class="icon-button modal-close"
+              type="button"
+              title="Закрыть"
+              aria-label="Закрыть"
+              :disabled="saving"
+              @click="closeForm"
+            >
+              ✕
+            </button>
+          </div>
+
+          <form @submit.prevent="save">
+            <p v-if="formError" class="error modal-error">{{ formError }}</p>
+
+            <div class="document-fields">
+              <div class="form-field">
+                <label for="fixed-expense-date">Дата операции</label>
+                <input id="fixed-expense-date" v-model="form.operationDate" type="date" required />
+              </div>
+              <div class="form-field">
+                <label for="fixed-expense-article">Статья расходов</label>
+                <AppSelect
+                  id="fixed-expense-article"
+                  v-model="form.articleId"
+                  :options="articleOptions"
+                  placeholder="Выберите статью"
+                  aria-label="Статья расходов"
+                />
+              </div>
+              <div class="form-field">
+                <label for="fixed-expense-characteristic">Характеристика для распределения</label>
+                <AppSelect
+                  id="fixed-expense-characteristic"
+                  v-model="form.characteristicId"
+                  :options="characteristicOptions"
+                  placeholder="Выберите характеристику"
+                  aria-label="Характеристика для распределения"
+                />
+              </div>
+              <div class="form-field">
+                <label for="fixed-expense-total">Общая сумма, ₽</label>
+                <input
+                  id="fixed-expense-total"
+                  v-model="form.totalAmount"
+                  type="number"
+                  min="0.01"
+                  max="999999999999.99"
+                  step="0.01"
+                  required
+                />
+              </div>
+            </div>
+
+            <div class="lines-header">
+              <div>
+                <h3>Подразделения</h3>
+                <p class="muted lines-note">Доля рассчитывается автоматически при сохранении.</p>
+              </div>
+              <button
+                class="icon-button"
+                type="button"
+                title="Добавить подразделение"
+                aria-label="Добавить подразделение"
+                :disabled="form.lines.length >= 100"
+                @click="addLine"
+              >
+                ➕
+              </button>
+            </div>
+
+            <div class="lines-wrap">
+              <table class="lines-table">
+                <thead>
+                  <tr>
+                    <th>Подразделение</th>
+                    <th class="line-action-column" />
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="(line, index) in form.lines" :key="line.key">
+                    <td>
+                      <AppSelect
+                        v-model="line.subdivisionId"
+                        :options="subdivisionOptions"
+                        placeholder="Выберите подразделение"
+                        :aria-label="`Подразделение в строке ${index + 1}`"
+                      />
+                    </td>
+                    <td class="line-action-cell">
+                      <button
+                        class="icon-button danger"
+                        type="button"
+                        title="Удалить строку"
+                        aria-label="Удалить строку"
+                        :disabled="form.lines.length === 1"
+                        @click="removeLine(index)"
+                      >
+                        🗑️
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="form-footer">
+              <span class="muted">Остаток при округлении распределяется так, чтобы сумма долей точно совпадала с общей суммой.</span>
+              <div class="actions">
+                <button type="submit" class="primary" :disabled="saving">
+                  {{ saving ? 'Сохранение…' : 'Сохранить' }}
+                </button>
+                <button type="button" :disabled="saving" @click="closeForm">Отмена</button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+    </Teleport>
+  </div>
+</template>
+
+<style scoped>
+.page-note {
+  margin: -8px 0 20px;
+  max-width: 880px;
+}
+
+.period-controls {
+  display: grid;
+  grid-template-columns: minmax(220px, 360px);
+  margin-bottom: 20px;
+}
+
+.period-controls .form-field {
+  margin-bottom: 0;
+}
+
+.table-card {
+  overflow-x: auto;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.amount-cell {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.count-cell {
+  width: 120px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.action-column {
+  width: 110px;
+}
+
+.document-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  overflow-y: auto;
+  background: rgba(15, 23, 42, 0.5);
+}
+
+.document-modal {
+  width: min(780px, 100%);
+  max-height: calc(100vh - 40px);
+  overflow: auto;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
+}
+
+.modal-header,
+.lines-header,
+.form-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.modal-header {
+  margin-bottom: 16px;
+}
+
+.modal-title {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.modal-close {
+  font-size: 1.15rem;
+}
+
+.modal-error {
+  padding: 8px 10px;
+  border: 1px solid #fecaca;
+  border-radius: 6px;
+  background: #fef2f2;
+}
+
+.document-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 16px;
+}
+
+.lines-header {
+  align-items: flex-end;
+  margin: 2px 0 10px;
+}
+
+.lines-header h3 {
+  margin: 0 0 2px;
+  font-size: 0.95rem;
+}
+
+.lines-note {
+  margin: 0;
+  font-size: 0.82rem;
+}
+
+.lines-wrap {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.lines-table {
+  table-layout: fixed;
+}
+
+.lines-table th,
+.lines-table td {
+  padding: 6px 8px;
+}
+
+.lines-table th {
+  background: #f8fafc;
+}
+
+.lines-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.line-action-column {
+  width: 46px;
+}
+
+.line-action-cell {
+  text-align: right;
+}
+
+.form-footer {
+  margin-top: 16px;
+}
+
+.form-footer > .muted {
+  max-width: 390px;
+  font-size: 0.82rem;
+}
+
+@media (max-width: 700px) {
+  .document-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .form-footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 620px) {
+  .document-modal-backdrop {
+    align-items: flex-start;
+    padding: 10px;
+  }
+}
+</style>

@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import AppSelect from '../components/AppSelect.vue'
 import { incomeExpensesItemsApi } from '../api/incomeExpensesItems'
+import { buildGroupOptions } from '../utils/hierarchy'
 
 const typeOptions = [
   { value: 1, label: 'Доход' },
@@ -9,6 +10,7 @@ const typeOptions = [
 ]
 
 const items = ref([])
+const allItems = ref([])
 const loading = ref(false)
 const error = ref('')
 const formError = ref('')
@@ -17,7 +19,7 @@ const showForm = ref(false)
 const editingId = ref(null)
 const currentFolderId = ref(null)
 const breadcrumbs = ref([])
-const form = reactive({ name: '', typeId: 1, parentId: null, isFolder: false })
+const form = reactive({ name: '', typeId: 1, parentId: '', isFolder: false })
 
 const TYPE_LABELS = {
   1: 'Доход',
@@ -31,6 +33,9 @@ function compareItems(a, b) {
 }
 
 const currentItems = computed(() => [...items.value].sort(compareItems))
+const parentGroupOptions = computed(() =>
+  buildGroupOptions(allItems.value, editingId.value),
+)
 
 const formTitle = computed(() => {
   if (editingId.value !== null) return 'Редактировать статью'
@@ -41,14 +46,16 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const [children, path] = await Promise.all([
+    const [children, path, hierarchyItems] = await Promise.all([
       incomeExpensesItemsApi.getChildren(currentFolderId.value),
       currentFolderId.value === null
         ? Promise.resolve([])
         : incomeExpensesItemsApi.getPath(currentFolderId.value),
+      incomeExpensesItemsApi.getAll(),
     ])
     items.value = children
     breadcrumbs.value = path
+    allItems.value = hierarchyItems
   } catch (e) {
     error.value = e.message
   } finally {
@@ -59,7 +66,7 @@ async function load() {
 function openCreate(parentId, isFolder, typeId) {
   editingId.value = null
   form.name = ''
-  form.parentId = parentId
+  form.parentId = parentId ?? ''
   form.isFolder = isFolder
   form.typeId = isFolder ? null : typeId ?? 1
   formError.value = ''
@@ -78,7 +85,7 @@ function openEdit(item) {
   editingId.value = item.id
   form.name = item.name
   form.typeId = item.typeId ?? 1
-  form.parentId = currentFolderId.value
+  form.parentId = item.parentId ?? ''
   form.isFolder = item.isFolder
   formError.value = ''
   showForm.value = true
@@ -97,7 +104,7 @@ async function save() {
     name: form.name,
     isFolder: form.isFolder,
     typeId: form.isFolder ? null : form.typeId,
-    parentId: form.parentId,
+    parentId: form.parentId === '' ? null : Number(form.parentId),
   }
 
   try {
@@ -302,6 +309,16 @@ onMounted(load)
                 v-model="form.typeId"
                 :options="typeOptions"
                 aria-label="Тип статьи"
+              />
+            </div>
+            <div class="form-field">
+              <label for="ie-parent">Группа</label>
+              <AppSelect
+                id="ie-parent"
+                v-model="form.parentId"
+                :options="parentGroupOptions"
+                empty-label="Верхний уровень"
+                aria-label="Группа статьи"
               />
             </div>
             <div class="modal-actions">

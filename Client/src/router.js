@@ -4,7 +4,9 @@ import SubdivisionsView from './views/SubdivisionsView.vue'
 import SubdivisionCharacteristicsView from './views/SubdivisionCharacteristicsView.vue'
 import IncomeExpensesItemsView from './views/IncomeExpensesItemsView.vue'
 import IncomeExpensesView from './views/IncomeExpensesView.vue'
+import IncomeExpensesRegisterView from './views/IncomeExpensesRegisterView.vue'
 import SubdivisionTaskPerformanceView from './views/SubdivisionTaskPerformanceView.vue'
+import ConditionallyFixedExpensesView from './views/ConditionallyFixedExpensesView.vue'
 import { isAuthenticated, redirectToLogin } from './auth/authStore'
 
 const routes = [
@@ -30,10 +32,9 @@ const routes = [
   },
   {
     path: '/income-expenses-register',
-    redirect: (to) => ({
-      path: '/income-expenses',
-      query: { ...to.query, tab: 'register' },
-    }),
+    name: 'income-expenses-register',
+    component: IncomeExpensesRegisterView,
+    meta: { title: 'Регистр доходов и расходов' },
   },
   {
     path: '/income-expenses-items',
@@ -46,6 +47,12 @@ const routes = [
     name: 'subdivision-task-performance',
     component: SubdivisionTaskPerformanceView,
     meta: { title: 'Выполнение задач' },
+  },
+  {
+    path: '/conditionally-fixed-expenses',
+    name: 'conditionally-fixed-expenses',
+    component: ConditionallyFixedExpensesView,
+    meta: { title: 'Условно-постоянные расходы' },
   },
   { path: '/:pathMatch(.*)*', redirect: '/' },
 ]
