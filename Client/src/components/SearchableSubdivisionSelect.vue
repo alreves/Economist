@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useFixedDropdownPanel } from '../composables/useFixedDropdownPanel'
 
 const props = defineProps({
   id: {
@@ -36,10 +37,12 @@ const emit = defineEmits(['update:modelValue', 'change'])
 
 const root = ref(null)
 const input = ref(null)
+const panel = ref(null)
 const open = ref(false)
 const query = ref('')
 const activeIndex = ref(-1)
 const listboxId = `subdivision-options-${Math.random().toString(36).slice(2)}`
+const { panelStyle, schedulePosition } = useFixedDropdownPanel({ root, panel, open })
 
 const selected = computed(() =>
   props.subdivisions.find((item) => item.id === Number(props.modelValue)),
@@ -78,6 +81,7 @@ function openRecent() {
   open.value = true
   activeIndex.value = options.value.length ? 0 : -1
   nextTick(() => input.value?.select())
+  schedulePosition()
 }
 
 function close() {
@@ -96,6 +100,7 @@ function onInput(event) {
   query.value = event.target.value
   open.value = true
   activeIndex.value = options.value.length ? 0 : -1
+  schedulePosition()
 }
 
 function select(item) {
@@ -142,14 +147,18 @@ function toggle() {
   }
 }
 
+function isOwnedTarget(target) {
+  return root.value?.contains(target) || panel.value?.contains(target)
+}
+
 function closeOnOutsideClick(event) {
-  if (root.value && !root.value.contains(event.target)) {
+  if (!isOwnedTarget(event.target)) {
     close()
   }
 }
 
 function closeOnFocusOut(event) {
-  if (root.value && !root.value.contains(event.relatedTarget)) {
+  if (!isOwnedTarget(event.relatedTarget)) {
     close()
   }
 }
@@ -157,6 +166,7 @@ function closeOnFocusOut(event) {
 watch(options, (items) => {
   if (open.value) {
     activeIndex.value = items.length ? 0 : -1
+    schedulePosition()
   }
 })
 
@@ -193,9 +203,18 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', closeOnOutside
       aria-label="Открыть список подразделений"
       @click="toggle"
     ></button>
+  </div>
 
+  <Teleport to="body">
     <Transition name="app-select-options">
-      <div v-if="open" :id="listboxId" class="app-select-panel" role="listbox">
+      <div
+        v-if="open"
+        :id="listboxId"
+        ref="panel"
+        class="app-select-panel"
+        :style="panelStyle"
+        role="listbox"
+      >
         <button
           v-for="(item, index) in options"
           :id="`${listboxId}-${item.id}`"
@@ -215,5 +234,5 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', closeOnOutside
         <p v-if="!options.length" class="app-select-empty">Ничего не найдено.</p>
       </div>
     </Transition>
-  </div>
+  </Teleport>
 </template>

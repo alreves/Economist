@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useFixedDropdownPanel } from '../composables/useFixedDropdownPanel'
 
 const props = defineProps({
   id: {
@@ -36,9 +37,11 @@ const emit = defineEmits(['update:modelValue', 'change'])
 
 const root = ref(null)
 const input = ref(null)
+const panel = ref(null)
 const open = ref(false)
 const activeIndex = ref(-1)
 const listboxId = `select-options-${Math.random().toString(36).slice(2)}`
+const { panelStyle, schedulePosition } = useFixedDropdownPanel({ root, panel, open })
 
 const allOptions = computed(() => {
   const items = props.options.map((item) => ({
@@ -63,6 +66,7 @@ function openList() {
     (item) => !item.disabled && String(item.value) === String(props.modelValue),
   )
   activeIndex.value = selectedIndex >= 0 ? selectedIndex : firstEnabledIndex()
+  schedulePosition()
 }
 
 function close() {
@@ -125,14 +129,18 @@ function toggle() {
   }
 }
 
+function isOwnedTarget(target) {
+  return root.value?.contains(target) || panel.value?.contains(target)
+}
+
 function closeOnOutsideClick(event) {
-  if (root.value && !root.value.contains(event.target)) {
+  if (!isOwnedTarget(event.target)) {
     close()
   }
 }
 
 function closeOnFocusOut(event) {
-  if (root.value && !root.value.contains(event.relatedTarget)) {
+  if (!isOwnedTarget(event.relatedTarget)) {
     close()
   }
 }
@@ -177,9 +185,18 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', closeOnOutside
       aria-label="Открыть список"
       @click="toggle"
     ></button>
+  </div>
 
+  <Teleport to="body">
     <Transition name="app-select-options">
-      <div v-if="open" :id="listboxId" class="app-select-panel" role="listbox">
+      <div
+        v-if="open"
+        :id="listboxId"
+        ref="panel"
+        class="app-select-panel"
+        :style="panelStyle"
+        role="listbox"
+      >
         <button
           v-for="(item, index) in allOptions"
           :id="`${listboxId}-${index}`"
@@ -204,5 +221,5 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', closeOnOutside
         </button>
       </div>
     </Transition>
-  </div>
+  </Teleport>
 </template>

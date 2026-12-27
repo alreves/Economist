@@ -464,14 +464,14 @@ textarea {
 }
 
 .app-select-panel {
-  position: absolute;
-  z-index: 60;
-  top: calc(100% + 4px);
-  right: 0;
+  position: fixed;
+  z-index: 1100;
+  top: 0;
   left: 0;
-  max-height: 250px;
+  max-height: 280px;
   padding: 6px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   border: 1px solid #cbd5e1;
   border-radius: 8px;
   background: #ffffff;
