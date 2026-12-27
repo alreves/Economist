@@ -638,6 +638,9 @@ onMounted(initialize)
             <h2 id="document-title" class="modal-title">
               {{ editingDocumentId === null ? 'Новый документ' : `Документ ${editingDocumentNumber}` }}
             </h2>
+            <span v-if="editingDocumentId !== null" class="modal-document-id" title="Технический ID документа">
+              ID <code>{{ editingDocumentId }}</code>
+            </span>
             <button
               class="icon-button modal-close"
               type="button"
