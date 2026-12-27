@@ -175,6 +175,13 @@ The Vite dev server also checks `/api/account/me` before serving the UI, proxies
 - Main documents keep subdivision and characteristic identifiers plus name snapshots, but no database foreign keys cross the service boundary.
 - During this first extraction phase, legacy organization tables and endpoints remain in the main database and codebase for rollback and compatibility. Active client and document workflows use the new microservice.
 
+## UI workspaces (BFF)
+
+- Each page loads its screen model with one request under `/api/workspaces/...`.
+- The main API is the only service called by these loaders. It obtains organization data through `IOrganizationDirectoryClient`, combines it with local articles, documents and registers, and returns a ready-to-render response.
+- Income/expenses, the income/expenses register, articles hierarchy, subdivisions hierarchy, characteristics, internal task performance and conditionally fixed expenses have dedicated workspace endpoints.
+- Save, update and delete operations remain explicit commands; JavaScript no longer assembles reference data from multiple services before opening a screen.
+
 ## Tests
 
 ```bash

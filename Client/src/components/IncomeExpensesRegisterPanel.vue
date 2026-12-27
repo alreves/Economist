@@ -1,6 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
-import { incomeExpensesRegisterApi } from '../api/incomeExpensesRegister'
+import { computed } from 'vue'
 
 const TYPE_LABELS = {
   1: 'Доход',
@@ -14,20 +13,19 @@ const amountFormatter = new Intl.NumberFormat('ru-RU', {
 })
 
 const props = defineProps({
-  month: {
-    type: String,
-    required: true,
+  entries: {
+    type: Array,
+    default: () => [],
   },
-  subdivisionId: {
-    type: [String, Number],
+  loading: {
+    type: Boolean,
+    default: false,
+  },
+  error: {
+    type: String,
     default: '',
   },
 })
-
-const entries = ref([])
-const loading = ref(false)
-const error = ref('')
-let requestSequence = 0
 
 const incomeTotal = computed(() => sumByType(1))
 const expenseTotal = computed(() => sumByType(2))
@@ -39,7 +37,7 @@ function roundAmount(value) {
 
 function sumByType(typeId) {
   return roundAmount(
-    entries.value
+    props.entries
       .filter((entry) => entry.typeId === typeId)
       .reduce((total, entry) => total + Number(entry.amount), 0),
   )
@@ -68,37 +66,6 @@ function sourceTypeClass(entry) {
   return entry.typeId === 1 ? 'source-income-input' : 'source-expense-input'
 }
 
-async function loadData() {
-  const sequence = ++requestSequence
-  const [year, month] = props.month.split('-').map(Number)
-  loading.value = true
-  error.value = ''
-
-  try {
-    const result = await incomeExpensesRegisterApi.getByMonth(
-      year,
-      month,
-      props.subdivisionId,
-    )
-    if (sequence === requestSequence) {
-      entries.value = result
-    }
-  } catch (e) {
-    if (sequence === requestSequence) {
-      error.value = e.message
-    }
-  } finally {
-    if (sequence === requestSequence) {
-      loading.value = false
-    }
-  }
-}
-
-watch(
-  () => [props.month, props.subdivisionId],
-  loadData,
-  { immediate: true },
-)
 </script>
 
 <template>

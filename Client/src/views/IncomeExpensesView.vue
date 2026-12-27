@@ -2,8 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import AppSelect from '../components/AppSelect.vue'
 import { incomeExpensesInputsApi } from '../api/incomeExpensesInputs'
-import { incomeExpensesItemsApi } from '../api/incomeExpensesItems'
-import { subdivisionsApi } from '../api/subdivisions'
+import { uiWorkspacesApi } from '../api/uiWorkspaces'
 
 const amountFormatter = new Intl.NumberFormat('ru-RU', {
   style: 'currency',
@@ -139,14 +138,10 @@ async function initialize() {
 
   try {
     const { year, month } = monthParts()
-    const [subdivisionItems, articleItems, monthInputs] = await Promise.all([
-      subdivisionsApi.getAll(),
-      incomeExpensesItemsApi.getAll(),
-      incomeExpensesInputsApi.getByMonth(year, month),
-    ])
-    subdivisions.value = subdivisionItems.filter((item) => !item.isFolder)
-    articles.value = articleItems
-    inputs.value = monthInputs
+    const workspace = await uiWorkspacesApi.getIncomeExpenses(year, month)
+    subdivisions.value = workspace.subdivisions
+    articles.value = [...workspace.incomeArticles, ...workspace.expenseArticles]
+    inputs.value = workspace.inputs
   } catch (e) {
     error.value = e.message
   } finally {
@@ -160,11 +155,12 @@ async function loadData() {
 
   try {
     const { year, month } = monthParts()
-    inputs.value = await incomeExpensesInputsApi.getByMonth(
+    const workspace = await uiWorkspacesApi.getIncomeExpenses(
       year,
       month,
       selectedSubdivisionId.value,
     )
+    inputs.value = workspace.inputs
   } catch (e) {
     error.value = e.message
   } finally {

@@ -21,7 +21,7 @@ public class HttpOrganizationDirectoryClient : IOrganizationDirectoryClient
             cancellationToken);
         return subdivision is null || subdivision.IsFolder
             ? null
-            : new OrganizationSubdivision(subdivision.Id, subdivision.Name, false);
+            : Map(subdivision);
     }
 
     public async Task<IReadOnlyDictionary<int, OrganizationSubdivision>> GetSubdivisionsAsync(
@@ -36,7 +36,48 @@ public class HttpOrganizationDirectoryClient : IOrganizationDirectoryClient
             .Where(x => ids.Contains(x.Id) && !x.IsFolder)
             .ToDictionary(
                 x => x.Id,
-                x => new OrganizationSubdivision(x.Id, x.Name, false));
+                x => Map(x));
+    }
+
+    public async Task<IReadOnlyList<OrganizationSubdivision>> GetAllSubdivisionsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var subdivisions = await _httpClient.GetFromJsonAsync<List<SubdivisionContract>>(
+            "api/subdivision",
+            cancellationToken);
+        return (subdivisions ?? [])
+            .OrderBy(x => x.Name)
+            .Select(Map)
+            .ToList();
+    }
+
+    public async Task<OrganizationSubdivisionWorkspace> GetSubdivisionWorkspaceAsync(
+        int? parentId,
+        CancellationToken cancellationToken = default)
+    {
+        var query = parentId is null ? string.Empty : $"?parentId={parentId.Value}";
+        var childrenTask = _httpClient.GetFromJsonAsync<List<SubdivisionContract>>(
+            $"api/subdivision/children{query}",
+            cancellationToken);
+        var pathTask = parentId is null
+            ? Task.FromResult(new List<SubdivisionContract>())
+            : _httpClient.GetFromJsonAsync<List<SubdivisionContract>>(
+                $"api/subdivision/{parentId.Value}/path",
+                cancellationToken)!;
+        var allTask = _httpClient.GetFromJsonAsync<List<SubdivisionContract>>(
+            "api/subdivision",
+            cancellationToken);
+        await Task.WhenAll(new Task[] { childrenTask, pathTask, allTask });
+
+        static IReadOnlyList<OrganizationSubdivision> Map(List<SubdivisionContract>? items) =>
+            (items ?? [])
+                .Select(ToOrganizationSubdivision)
+                .ToList();
+
+        return new OrganizationSubdivisionWorkspace(
+            Map(await childrenTask),
+            Map(await pathTask),
+            Map(await allTask));
     }
 
     public async Task<OrganizationCharacteristic?> GetCharacteristicAsync(
@@ -52,6 +93,74 @@ public class HttpOrganizationDirectoryClient : IOrganizationDirectoryClient
                 characteristic.Id,
                 characteristic.Name,
                 characteristic.Unit);
+    }
+
+    public async Task<IReadOnlyList<OrganizationCharacteristic>> GetCharacteristicsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var items = await _httpClient.GetFromJsonAsync<List<CharacteristicContract>>(
+            "api/subdivision-characteristics",
+            cancellationToken);
+        return (items ?? [])
+            .Select(x => new OrganizationCharacteristic(x.Id, x.Name, x.Unit))
+            .ToList();
+    }
+
+    public async Task<IReadOnlyList<OrganizationCharacteristicDocument>> GetCharacteristicDocumentsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var documents = await _httpClient.GetFromJsonAsync<List<CharacteristicDocumentContract>>(
+            "api/subdivision-characteristic-documents",
+            cancellationToken);
+        return (documents ?? [])
+            .Select(document => new OrganizationCharacteristicDocument(
+                ulong.Parse(document.Id),
+                document.DocumentNumber,
+                document.DocumentNumberYear,
+                document.EffectiveDate,
+                document.Lines.Select(line => new OrganizationCharacteristicDocumentLine(
+                    line.Id,
+                    line.SubdivisionId,
+                    line.SubdivisionName,
+                    line.CharacteristicId,
+                    line.CharacteristicName,
+                    line.Unit,
+                    line.Value)).ToList(),
+                document.CreatedAt,
+                document.CreatedBy,
+                document.UpdatedAt,
+                document.UpdatedBy))
+            .ToList();
+    }
+
+    public async Task<IReadOnlyList<OrganizationCharacteristicRegisterEntry>> GetCharacteristicRegisterAsync(
+        DateOnly? asOfDate,
+        int? subdivisionId = null,
+        int? characteristicId = null,
+        CancellationToken cancellationToken = default)
+    {
+        var query = new List<string>();
+        if (asOfDate is DateOnly date) query.Add($"asOfDate={date:yyyy-MM-dd}");
+        if (subdivisionId is int subdivision) query.Add($"subdivisionId={subdivision}");
+        if (characteristicId is int characteristic) query.Add($"characteristicId={characteristic}");
+        var queryString = query.Count == 0 ? string.Empty : $"?{string.Join('&', query)}";
+        var entries = await _httpClient.GetFromJsonAsync<List<CharacteristicRegisterContract>>(
+            $"api/subdivision-characteristic-register{queryString}",
+            cancellationToken);
+
+        return (entries ?? [])
+            .Select(x => new OrganizationCharacteristicRegisterEntry(
+                (ulong)x.Id,
+                ulong.Parse(x.DocumentId),
+                x.DocumentNumber,
+                x.SubdivisionId,
+                x.SubdivisionName,
+                x.CharacteristicId,
+                x.CharacteristicName,
+                x.Unit,
+                x.EffectiveDate,
+                x.Value))
+            .ToList();
     }
 
     public async Task<IReadOnlyDictionary<int, decimal>> GetCharacteristicValuesAsync(
@@ -77,7 +186,24 @@ public class HttpOrganizationDirectoryClient : IOrganizationDirectoryClient
         public string Name { get; set; } = string.Empty;
 
         public bool IsFolder { get; set; }
+        public string? Description { get; set; }
+        public int? ParentId { get; set; }
+        public DateTime CreatedAt { get; set; }
+        public DateTime? UpdatedAt { get; set; }
     }
+
+    private static OrganizationSubdivision Map(SubdivisionContract subdivision) =>
+        ToOrganizationSubdivision(subdivision);
+
+    private static OrganizationSubdivision ToOrganizationSubdivision(
+        SubdivisionContract subdivision) => new(
+        subdivision.Id,
+        subdivision.Name,
+        subdivision.IsFolder,
+        subdivision.Description,
+        subdivision.ParentId,
+        subdivision.CreatedAt,
+        subdivision.UpdatedAt);
 
     private sealed class CharacteristicContract
     {
@@ -92,6 +218,44 @@ public class HttpOrganizationDirectoryClient : IOrganizationDirectoryClient
     {
         public int SubdivisionId { get; set; }
 
+        public decimal Value { get; set; }
+    }
+
+    private sealed class CharacteristicDocumentContract
+    {
+        public string Id { get; set; } = "0";
+        public string DocumentNumber { get; set; } = string.Empty;
+        public int DocumentNumberYear { get; set; }
+        public DateOnly EffectiveDate { get; set; }
+        public List<CharacteristicDocumentLineContract> Lines { get; set; } = [];
+        public DateTime CreatedAt { get; set; }
+        public string? CreatedBy { get; set; }
+        public DateTime? UpdatedAt { get; set; }
+        public string? UpdatedBy { get; set; }
+    }
+
+    private sealed class CharacteristicDocumentLineContract
+    {
+        public int Id { get; set; }
+        public int SubdivisionId { get; set; }
+        public string SubdivisionName { get; set; } = string.Empty;
+        public int CharacteristicId { get; set; }
+        public string CharacteristicName { get; set; } = string.Empty;
+        public string? Unit { get; set; }
+        public decimal Value { get; set; }
+    }
+
+    private sealed class CharacteristicRegisterContract
+    {
+        public int Id { get; set; }
+        public string DocumentId { get; set; } = "0";
+        public string DocumentNumber { get; set; } = string.Empty;
+        public int SubdivisionId { get; set; }
+        public string SubdivisionName { get; set; } = string.Empty;
+        public int CharacteristicId { get; set; }
+        public string CharacteristicName { get; set; } = string.Empty;
+        public string? Unit { get; set; }
+        public DateOnly EffectiveDate { get; set; }
         public decimal Value { get; set; }
     }
 }

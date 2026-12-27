@@ -1,8 +1,8 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import SearchableSubdivisionSelect from '../components/SearchableSubdivisionSelect.vue'
-import { subdivisionsApi } from '../api/subdivisions'
 import { subdivisionTaskPerformanceApi } from '../api/subdivisionTaskPerformance'
+import { uiWorkspacesApi } from '../api/uiWorkspaces'
 
 const periodFormatter = new Intl.DateTimeFormat('ru-RU', {
   month: 'long',
@@ -51,14 +51,7 @@ async function initialize() {
 
   try {
     const { year, month } = monthParts()
-    const [subdivisionItems, recentSubdivisions, documentItems] = await Promise.all([
-      subdivisionsApi.getAll(),
-      subdivisionTaskPerformanceApi.getRecentSubdivisions(5),
-      subdivisionTaskPerformanceApi.getByMonth(year, month),
-    ])
-    subdivisions.value = subdivisionItems.filter((item) => !item.isFolder)
-    recentSubdivisionIds.value = recentSubdivisions.map((item) => item.id)
-    documents.value = documentItems
+    await loadWorkspace(year, month)
   } catch (e) {
     error.value = e.message
   } finally {
@@ -66,18 +59,19 @@ async function initialize() {
   }
 }
 
-async function loadRecentSubdivisions() {
-  const recentSubdivisions = await subdivisionTaskPerformanceApi.getRecentSubdivisions(5)
-  recentSubdivisionIds.value = recentSubdivisions.map((item) => item.id)
+async function loadWorkspace(year = null, month = null) {
+  const period = year === null ? monthParts() : { year, month }
+  const workspace = await uiWorkspacesApi.getSubdivisionTaskPerformance(period.year, period.month)
+  subdivisions.value = workspace.subdivisions
+  recentSubdivisionIds.value = workspace.recentSubdivisions.map((item) => item.id)
+  documents.value = workspace.documents
 }
 
-async function loadDocuments() {
+async function reloadWorkspace() {
   loading.value = true
   error.value = ''
-
   try {
-    const { year, month } = monthParts()
-    documents.value = await subdivisionTaskPerformanceApi.getByMonth(year, month)
+    await loadWorkspace()
   } catch (e) {
     error.value = e.message
   } finally {
@@ -195,7 +189,7 @@ async function save() {
         : await subdivisionTaskPerformanceApi.update(editingId.value, payload)
     selectedMonth.value = saved.periodMonth.slice(0, 7)
     closeForm()
-    await Promise.all([loadDocuments(), loadRecentSubdivisions()])
+    await reloadWorkspace()
   } catch (e) {
     formError.value = e.message
   } finally {
@@ -210,7 +204,7 @@ async function remove(document) {
   error.value = ''
   try {
     await subdivisionTaskPerformanceApi.remove(document.id)
-    await Promise.all([loadDocuments(), loadRecentSubdivisions()])
+    await reloadWorkspace()
   } catch (e) {
     error.value = e.message
   }
@@ -251,7 +245,7 @@ onMounted(initialize)
           v-model="selectedMonth"
           type="month"
           required
-          @change="loadDocuments"
+          @change="reloadWorkspace"
         />
       </div>
     </div>

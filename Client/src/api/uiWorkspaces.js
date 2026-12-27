@@ -1,0 +1,74 @@
+import { authStore, invalidateSession } from '../auth/authStore'
+
+const BASE_URL = '/api/workspaces'
+
+async function get(path, params = {}) {
+  const query = new URLSearchParams()
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== null && value !== undefined && value !== '') {
+      query.set(key, value)
+    }
+  }
+  const suffix = query.toString() ? `?${query.toString()}` : ''
+  const token = authStore.accessToken
+  const response = await fetch(`${BASE_URL}/${path}${suffix}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  })
+
+  if (response.status === 401) {
+    invalidateSession()
+    throw new Error('Требуется авторизация. Войдите снова.')
+  }
+
+  if (!response.ok) {
+    let message = `Ошибка запроса (код ${response.status})`
+    try {
+      const body = await response.json()
+      if (body && body.errors) {
+        message = Object.values(body.errors).flat().join(' ')
+      } else if (body && body.error) {
+        message = body.error
+      }
+    } catch {
+      // keep the status message
+    }
+    throw new Error(message)
+  }
+
+  return response.json()
+}
+
+export const uiWorkspacesApi = {
+  getSubdivisionHierarchy(parentId = null) {
+    return get('subdivision-hierarchy', { parentId })
+  },
+
+  getIncomeExpensesItems(parentId = null) {
+    return get('income-expenses-items', { parentId })
+  },
+
+  getIncomeExpenses(year, month, subdivisionId = null) {
+    return get('income-expenses', { year, month, subdivisionId })
+  },
+
+  getIncomeExpensesRegister(year, month, subdivisionId = null) {
+    return get('income-expenses-register', { year, month, subdivisionId })
+  },
+
+  getSubdivisionCharacteristics(asOfDate, subdivisionId = null, characteristicId = null, history = false) {
+    return get('subdivision-characteristics', {
+      asOfDate,
+      subdivisionId,
+      characteristicId,
+      history: history ? 'true' : null,
+    })
+  },
+
+  getSubdivisionTaskPerformance(year, month) {
+    return get('subdivision-task-performance', { year, month })
+  },
+
+  getConditionallyFixedExpenses(year, month) {
+    return get('conditionally-fixed-expenses', { year, month })
+  },
+}

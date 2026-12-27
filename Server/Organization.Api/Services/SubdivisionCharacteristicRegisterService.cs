@@ -74,6 +74,7 @@ public class SubdivisionCharacteristicRegisterService
         return _dbContext.SubdivisionCharacteristicRegisterEntries
             .AsNoTracking()
             .Include(x => x.DocumentLine)
+            .ThenInclude(x => x!.Document)
             .Include(x => x.Subdivision)
             .Include(x => x.Characteristic);
     }
@@ -83,6 +84,7 @@ public class SubdivisionCharacteristicRegisterService
     {
         Id = entry.Id,
         DocumentId = entry.DocumentLine.DocumentId,
+        DocumentNumber = entry.DocumentLine.Document.DocumentNumber,
         DocumentLineId = entry.DocumentLineId,
         SubdivisionId = entry.SubdivisionId,
         SubdivisionName = entry.Subdivision.Name,

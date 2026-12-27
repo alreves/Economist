@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import AppSelect from '../components/AppSelect.vue'
 import { subdivisionsApi } from '../api/subdivisions'
+import { uiWorkspacesApi } from '../api/uiWorkspaces'
 import { buildGroupOptions } from '../utils/hierarchy'
 
 const items = ref([])
@@ -42,16 +43,10 @@ async function load() {
   error.value = ''
 
   try {
-    const [children, path, hierarchyItems] = await Promise.all([
-      subdivisionsApi.getChildren(currentFolderId.value),
-      currentFolderId.value === null
-        ? Promise.resolve([])
-        : subdivisionsApi.getPath(currentFolderId.value),
-      subdivisionsApi.getAll(),
-    ])
-    items.value = children
-    breadcrumbs.value = path
-    allItems.value = hierarchyItems
+    const workspace = await uiWorkspacesApi.getSubdivisionHierarchy(currentFolderId.value)
+    items.value = workspace.children
+    breadcrumbs.value = workspace.path
+    allItems.value = workspace.all
   } catch (e) {
     error.value = e.message
   } finally {

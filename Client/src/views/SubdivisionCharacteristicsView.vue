@@ -1,12 +1,11 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import AppSelect from '../components/AppSelect.vue'
-import { subdivisionsApi } from '../api/subdivisions'
 import {
   subdivisionCharacteristicDocumentsApi,
-  subdivisionCharacteristicRegisterApi,
   subdivisionCharacteristicsApi,
 } from '../api/subdivisionCharacteristics'
+import { uiWorkspacesApi } from '../api/uiWorkspaces'
 
 const valueFormatter = new Intl.NumberFormat('ru-RU', {
   maximumFractionDigits: 8,
@@ -73,15 +72,7 @@ async function initialize() {
   loading.value = true
   error.value = ''
   try {
-    const [characteristicItems, subdivisionItems, documentItems] = await Promise.all([
-      subdivisionCharacteristicsApi.getAll(),
-      subdivisionsApi.getAll(),
-      subdivisionCharacteristicDocumentsApi.getAll(),
-    ])
-    characteristics.value = characteristicItems
-    subdivisions.value = subdivisionItems.filter((item) => !item.isFolder)
-    documents.value = documentItems
-    await loadRegister()
+    await loadWorkspace()
   } catch (e) {
     error.value = e.message
   } finally {
@@ -89,22 +80,24 @@ async function initialize() {
   }
 }
 
-async function loadCharacteristics() {
-  characteristics.value = await subdivisionCharacteristicsApi.getAll()
-}
-
-async function loadDocuments() {
-  documents.value = await subdivisionCharacteristicDocumentsApi.getAll()
+async function loadWorkspace() {
+  const workspace = await uiWorkspacesApi.getSubdivisionCharacteristics(
+    registerAsOfDate.value,
+    registerSubdivisionId.value,
+    registerCharacteristicId.value,
+    registerShowHistory.value,
+  )
+  subdivisions.value = workspace.subdivisions
+  characteristics.value = workspace.characteristics
+  documents.value = workspace.documents
+  registerEntries.value = workspace.registerEntries
 }
 
 async function loadRegister() {
   registerLoading.value = true
+  error.value = ''
   try {
-    registerEntries.value = await subdivisionCharacteristicRegisterApi.get(
-      registerShowHistory.value ? null : registerAsOfDate.value,
-      registerSubdivisionId.value,
-      registerCharacteristicId.value,
-    )
+    await loadWorkspace()
   } catch (e) {
     error.value = e.message
   } finally {
@@ -149,7 +142,7 @@ async function saveCharacteristic() {
       await subdivisionCharacteristicsApi.update(editingCharacteristicId.value, payload)
     }
     closeCharacteristicForm()
-    await Promise.all([loadCharacteristics(), loadDocuments(), loadRegister()])
+    await loadWorkspace()
   } catch (e) {
     characteristicFormError.value = e.message
   } finally {
@@ -162,7 +155,7 @@ async function removeCharacteristic(item) {
   error.value = ''
   try {
     await subdivisionCharacteristicsApi.remove(item.id)
-    await loadCharacteristics()
+    await loadWorkspace()
   } catch (e) {
     error.value = e.message
   }
@@ -277,7 +270,7 @@ async function saveDocument() {
       await subdivisionCharacteristicDocumentsApi.update(editingDocumentId.value, payload)
     }
     closeDocumentForm()
-    await Promise.all([loadDocuments(), loadRegister()])
+    await loadWorkspace()
   } catch (e) {
     error.value = e.message
   } finally {
@@ -290,7 +283,7 @@ async function removeDocument(document) {
   error.value = ''
   try {
     await subdivisionCharacteristicDocumentsApi.remove(document.id)
-    await Promise.all([loadDocuments(), loadRegister()])
+    await loadWorkspace()
   } catch (e) {
     error.value = e.message
   }
@@ -540,7 +533,7 @@ onMounted(initialize)
               <td class="number-cell">
                 {{ formatValue(entry.value) }}{{ entry.unit ? ` ${entry.unit}` : '' }}
               </td>
-              <td class="nowrap">№{{ entry.documentId }}</td>
+              <td class="nowrap">{{ entry.documentNumber }}</td>
             </tr>
           </tbody>
         </table>

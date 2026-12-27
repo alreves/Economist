@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import AppSelect from '../components/AppSelect.vue'
 import { incomeExpensesItemsApi } from '../api/incomeExpensesItems'
+import { uiWorkspacesApi } from '../api/uiWorkspaces'
 import { buildGroupOptions } from '../utils/hierarchy'
 
 const typeOptions = [
@@ -46,16 +47,10 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const [children, path, hierarchyItems] = await Promise.all([
-      incomeExpensesItemsApi.getChildren(currentFolderId.value),
-      currentFolderId.value === null
-        ? Promise.resolve([])
-        : incomeExpensesItemsApi.getPath(currentFolderId.value),
-      incomeExpensesItemsApi.getAll(),
-    ])
-    items.value = children
-    breadcrumbs.value = path
-    allItems.value = hierarchyItems
+    const workspace = await uiWorkspacesApi.getIncomeExpensesItems(currentFolderId.value)
+    items.value = workspace.children
+    breadcrumbs.value = workspace.path
+    allItems.value = workspace.all
   } catch (e) {
     error.value = e.message
   } finally {

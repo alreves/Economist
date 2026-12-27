@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import AppSelect from '../components/AppSelect.vue'
 import IncomeExpensesRegisterPanel from '../components/IncomeExpensesRegisterPanel.vue'
-import { subdivisionsApi } from '../api/subdivisions'
+import { uiWorkspacesApi } from '../api/uiWorkspaces'
 
 function localDateString(date) {
   const year = date.getFullYear()
@@ -16,6 +16,8 @@ function currentMonth() {
 }
 
 const subdivisions = ref([])
+const entries = ref([])
+const loading = ref(false)
 const error = ref('')
 const selectedMonth = ref(currentMonth())
 const selectedSubdivisionId = ref('')
@@ -23,16 +25,26 @@ const subdivisionOptions = computed(() =>
   subdivisions.value.map((item) => ({ value: item.id, label: item.name })),
 )
 
-async function initialize() {
+async function loadWorkspace() {
+  loading.value = true
+  error.value = ''
   try {
-    const items = await subdivisionsApi.getAll()
-    subdivisions.value = items.filter((item) => !item.isFolder)
+    const [year, month] = selectedMonth.value.split('-').map(Number)
+    const workspace = await uiWorkspacesApi.getIncomeExpensesRegister(
+      year,
+      month,
+      selectedSubdivisionId.value,
+    )
+    subdivisions.value = workspace.subdivisions
+    entries.value = workspace.entries
   } catch (e) {
     error.value = e.message
+  } finally {
+    loading.value = false
   }
 }
 
-onMounted(initialize)
+onMounted(loadWorkspace)
 </script>
 
 <template>
@@ -41,12 +53,16 @@ onMounted(initialize)
       <h1>Регистр доходов и расходов</h1>
     </div>
 
-    <p v-if="error" class="error">{{ error }}</p>
-
     <div class="period-controls card">
       <div class="form-field">
         <label for="register-month">Календарный месяц</label>
-        <input id="register-month" v-model="selectedMonth" type="month" required />
+        <input
+          id="register-month"
+          v-model="selectedMonth"
+          type="month"
+          required
+          @change="loadWorkspace"
+        />
       </div>
       <div class="form-field">
         <label for="register-subdivision">Подразделение</label>
@@ -56,13 +72,15 @@ onMounted(initialize)
           :options="subdivisionOptions"
           empty-label="Все подразделения"
           aria-label="Фильтр по подразделению"
+          @change="loadWorkspace"
         />
       </div>
     </div>
 
     <IncomeExpensesRegisterPanel
-      :month="selectedMonth"
-      :subdivision-id="selectedSubdivisionId"
+      :entries="entries"
+      :loading="loading"
+      :error="error"
     />
   </div>
 </template>

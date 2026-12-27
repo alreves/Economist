@@ -9,6 +9,8 @@ public class SubdivisionCharacteristicRegisterEntryDto
     [JsonConverter(typeof(UInt64StringJsonConverter))]
     public ulong DocumentId { get; set; }
 
+    public string DocumentNumber { get; set; } = string.Empty;
+
     public int DocumentLineId { get; set; }
 
     public int SubdivisionId { get; set; }

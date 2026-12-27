@@ -2,9 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import AppSelect from '../components/AppSelect.vue'
 import { conditionallyFixedExpensesApi } from '../api/conditionallyFixedExpenses'
-import { incomeExpensesItemsApi } from '../api/incomeExpensesItems'
-import { subdivisionCharacteristicsApi } from '../api/subdivisionCharacteristics'
-import { subdivisionsApi } from '../api/subdivisions'
+import { uiWorkspacesApi } from '../api/uiWorkspaces'
 
 const amountFormatter = new Intl.NumberFormat('ru-RU', {
   style: 'currency',
@@ -73,16 +71,7 @@ async function initialize() {
 
   try {
     const { year, month } = monthParts()
-    const [documentItems, articles, characteristicItems, subdivisionItems] = await Promise.all([
-      conditionallyFixedExpensesApi.getByMonth(year, month),
-      incomeExpensesItemsApi.getAll(),
-      subdivisionCharacteristicsApi.getAll(),
-      subdivisionsApi.getAll(),
-    ])
-    documents.value = documentItems
-    expenseArticles.value = articles.filter((item) => !item.isFolder && item.typeId === 2)
-    characteristics.value = characteristicItems
-    subdivisions.value = subdivisionItems.filter((item) => !item.isFolder)
+    await loadWorkspace(year, month)
   } catch (e) {
     error.value = e.message
   } finally {
@@ -90,13 +79,20 @@ async function initialize() {
   }
 }
 
-async function loadDocuments() {
+async function loadWorkspace(year = null, month = null) {
+  const period = year === null ? monthParts() : { year, month }
+  const workspace = await uiWorkspacesApi.getConditionallyFixedExpenses(period.year, period.month)
+  subdivisions.value = workspace.subdivisions
+  characteristics.value = workspace.characteristics
+  expenseArticles.value = workspace.expenseArticles
+  documents.value = workspace.documents
+}
+
+async function reloadWorkspace() {
   loading.value = true
   error.value = ''
-
   try {
-    const { year, month } = monthParts()
-    documents.value = await conditionallyFixedExpensesApi.getByMonth(year, month)
+    await loadWorkspace()
   } catch (e) {
     error.value = e.message
   } finally {
@@ -210,7 +206,7 @@ async function save() {
         : await conditionallyFixedExpensesApi.update(editingId.value, payload)
     selectedMonth.value = saved.operationDate.slice(0, 7)
     closeForm()
-    await loadDocuments()
+    await reloadWorkspace()
   } catch (e) {
     formError.value = e.message
   } finally {
@@ -225,7 +221,7 @@ async function remove(document) {
   error.value = ''
   try {
     await conditionallyFixedExpensesApi.remove(document.id)
-    await loadDocuments()
+    await reloadWorkspace()
   } catch (e) {
     error.value = e.message
   }
@@ -266,7 +262,7 @@ onMounted(initialize)
           v-model="selectedMonth"
           type="month"
           required
-          @change="loadDocuments"
+          @change="reloadWorkspace"
         />
       </div>
     </div>
