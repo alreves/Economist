@@ -1,5 +1,6 @@
 using Economist.Data.Models;
 using Economist.Data.Organization;
+using Economist.Data.Register;
 using Economist.DataAccess;
 using Economist.DataAccess.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -115,16 +116,10 @@ public class IncomeExpensesInputService : IIncomeExpensesInputService
                 Article = article,
                 Amount = lineModel.Amount
             };
-            line.RegisterEntry = CreateRegisterEntry(
-                subdivision.Id,
-                subdivision.Name,
-                article,
-                input.OperationDate,
-                line.Amount,
-                now);
             input.Lines.Add(line);
         }
 
+        AddRegisterOutboxMessage(input, false, now);
         _dbContext.IncomeExpensesInputs.Add(input);
         await _dbContext.SaveChangesAsync(cancellationToken);
 
@@ -168,17 +163,20 @@ public class IncomeExpensesInputService : IIncomeExpensesInputService
         }
 
         var now = DateTime.UtcNow;
+        foreach (var line in input.Lines)
+        {
+            if (line.RegisterEntry is not null)
+            {
+                _dbContext.IncomeExpensesRegisterEntries.Remove(line.RegisterEntry);
+            }
+        }
+
         var linesToRemove = input.Lines
             .Where(x => !requestedIds.Contains(x.Id))
             .ToList();
 
         foreach (var line in linesToRemove)
         {
-            if (line.RegisterEntry is not null)
-            {
-                _dbContext.IncomeExpensesRegisterEntries.Remove(line.RegisterEntry);
-            }
-
             input.Lines.Remove(line);
             _dbContext.IncomeExpensesInputLines.Remove(line);
         }
@@ -215,30 +213,9 @@ public class IncomeExpensesInputService : IIncomeExpensesInputService
                 _dbContext.IncomeExpensesInputLines.Add(line);
             }
 
-            if (line.RegisterEntry is null)
-            {
-                line.RegisterEntry = CreateRegisterEntry(
-                    subdivision.Id,
-                    subdivision.Name,
-                    article,
-                    input.OperationDate,
-                    line.Amount,
-                    now);
-                _dbContext.IncomeExpensesRegisterEntries.Add(line.RegisterEntry);
-            }
-            else
-            {
-                line.RegisterEntry.SubdivisionId = subdivision.Id;
-                line.RegisterEntry.SubdivisionName = subdivision.Name;
-                line.RegisterEntry.ArticleId = article.Id;
-                line.RegisterEntry.Article = article;
-                line.RegisterEntry.TypeId = article.TypeId!.Value;
-                line.RegisterEntry.OperationDate = input.OperationDate;
-                line.RegisterEntry.Amount = line.Amount;
-                line.RegisterEntry.UpdatedAt = now;
-            }
         }
 
+        AddRegisterOutboxMessage(input, false, now);
         await _dbContext.SaveChangesAsync(cancellationToken);
 
         return MapToDto(input);
@@ -254,6 +231,7 @@ public class IncomeExpensesInputService : IIncomeExpensesInputService
             return false;
         }
 
+        AddRegisterOutboxMessage(input, true, DateTime.UtcNow);
         foreach (var line in input.Lines)
         {
             if (line.RegisterEntry is not null)
@@ -334,26 +312,13 @@ public class IncomeExpensesInputService : IIncomeExpensesInputService
         return articles;
     }
 
-    private static IncomeExpensesRegisterEntry CreateRegisterEntry(
-        int subdivisionId,
-        string subdivisionName,
-        IncomeExpensesItem article,
-        DateOnly operationDate,
-        decimal amount,
+    private void AddRegisterOutboxMessage(
+        IncomeExpensesInput input,
+        bool deleted,
         DateTime now)
     {
-        return new IncomeExpensesRegisterEntry
-        {
-            DocumentType = DocumentType.IncomeExpensesInput,
-            SubdivisionId = subdivisionId,
-            SubdivisionName = subdivisionName,
-            ArticleId = article.Id,
-            Article = article,
-            TypeId = article.TypeId!.Value,
-            OperationDate = operationDate,
-            Amount = amount,
-            CreatedAt = now
-        };
+        _dbContext.OutboxMessages.Add(
+            RegisterDocumentOutboxFactory.CreateForMutation(input, deleted, now));
     }
 
     private static string? NormalizeActor(string? actor)

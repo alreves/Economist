@@ -249,6 +249,12 @@ public class SubdivisionService : ISubdivisionService
         return await _dbContext.IncomeExpensesRegisterEntries.AnyAsync(
                 x => subdivisionIds.Contains(x.SubdivisionId),
                 cancellationToken)
+            || await _dbContext.IncomeExpensesInputs.AnyAsync(
+                x => subdivisionIds.Contains(x.SubdivisionId),
+                cancellationToken)
+            || await _dbContext.ConditionallyFixedExpenseAllocations.AnyAsync(
+                x => subdivisionIds.Contains(x.SubdivisionId),
+                cancellationToken)
             || await _dbContext.SubdivisionCharacteristicRegisterEntries.AnyAsync(
                 x => subdivisionIds.Contains(x.SubdivisionId),
                 cancellationToken)

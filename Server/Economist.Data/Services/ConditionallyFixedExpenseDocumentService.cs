@@ -1,5 +1,6 @@
 using Economist.Data.Models;
 using Economist.Data.Organization;
+using Economist.Data.Register;
 using Economist.DataAccess;
 using Economist.DataAccess.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -107,6 +108,7 @@ public class ConditionallyFixedExpenseDocumentService
                 now);
         }
 
+        AddRegisterOutboxMessage(document, false, now);
         _dbContext.ConditionallyFixedExpenseDocuments.Add(document);
         await _dbContext.SaveChangesAsync(cancellationToken);
 
@@ -171,6 +173,7 @@ public class ConditionallyFixedExpenseDocumentService
                 now);
         }
 
+        AddRegisterOutboxMessage(document, false, now);
         await _dbContext.SaveChangesAsync(cancellationToken);
 
         return MapToDto(document);
@@ -198,6 +201,7 @@ public class ConditionallyFixedExpenseDocumentService
             _dbContext.ConditionallyFixedExpenseAllocations.Remove(allocation);
         }
 
+        AddRegisterOutboxMessage(document, true, DateTime.UtcNow);
         _dbContext.ConditionallyFixedExpenseDocuments.Remove(document);
         await _dbContext.SaveChangesAsync(cancellationToken);
 
@@ -357,21 +361,16 @@ public class ConditionallyFixedExpenseDocumentService
             CharacteristicValue = share.CharacteristicValue,
             Amount = share.Cents / 100m
         };
-        allocation.RegisterEntry = new IncomeExpensesRegisterEntry
-        {
-            DocumentType = DocumentType.ConditionallyFixedExpense,
-            ConditionallyFixedExpenseAllocation = allocation,
-            SubdivisionId = subdivision.Id,
-            SubdivisionName = subdivision.Name,
-            ArticleId = article.Id,
-            Article = article,
-            TypeId = IncomeExpensesTypes.Expenses,
-            OperationDate = document.OperationDate,
-            Amount = allocation.Amount,
-            CreatedAt = now
-        };
         document.Allocations.Add(allocation);
-        _dbContext.IncomeExpensesRegisterEntries.Add(allocation.RegisterEntry);
+    }
+
+    private void AddRegisterOutboxMessage(
+        ConditionallyFixedExpenseDocument document,
+        bool deleted,
+        DateTime now)
+    {
+        _dbContext.OutboxMessages.Add(
+            RegisterDocumentOutboxFactory.CreateForMutation(document, deleted, now));
     }
 
     private static void ValidateModel(SaveConditionallyFixedExpenseDocumentDto model)

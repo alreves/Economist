@@ -2,7 +2,9 @@ using Economist.Data.Models;
 using Economist.Data.Services;
 using Economist.DataAccess;
 using Economist.DataAccess.Entities;
+using Economist.Messaging;
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
 
 namespace Economist.Data.Tests;
 
@@ -10,7 +12,6 @@ public class ConditionallyFixedExpenseDocumentServiceTests : IDisposable
 {
     private readonly EconomistDbContext _dbContext;
     private readonly ConditionallyFixedExpenseDocumentService _service;
-    private readonly IncomeExpensesRegisterService _registerService;
     private readonly SubdivisionCharacteristicDocumentService _characteristicDocumentService;
 
     public ConditionallyFixedExpenseDocumentServiceTests()
@@ -21,7 +22,6 @@ public class ConditionallyFixedExpenseDocumentServiceTests : IDisposable
 
         _dbContext = new EconomistDbContext(options);
         _service = new ConditionallyFixedExpenseDocumentService(_dbContext);
-        _registerService = new IncomeExpensesRegisterService(_dbContext);
         _characteristicDocumentService = new SubdivisionCharacteristicDocumentService(_dbContext);
     }
 
@@ -57,15 +57,14 @@ public class ConditionallyFixedExpenseDocumentServiceTests : IDisposable
         Assert.Equal(200m, created.Allocations.Single(x => x.SubdivisionId == subdivisions[2].Id).Amount);
         Assert.Equal("Анна Смирнова", created.CreatedBy);
 
-        var register = await _registerService.GetByMonthAsync(2026, 1);
-        Assert.Equal(3, register.Count);
-        Assert.Equal(1000m, register.Sum(x => x.Amount));
-        Assert.All(register, entry =>
-        {
-            Assert.Equal(IncomeExpensesTypes.Expenses, entry.TypeId);
-            Assert.Equal(created.Id, entry.ConditionallyFixedExpenseDocumentId);
-            Assert.Null(entry.InputId);
-        });
+        var outbox = Assert.Single(await _dbContext.OutboxMessages.AsNoTracking().ToListAsync());
+        var integrationEvent = JsonSerializer.Deserialize<RegisterDocumentChangedEvent>(
+            outbox.Payload,
+            new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+        Assert.Equal(created.Id, integrationEvent.DocumentId);
+        Assert.Equal(3, integrationEvent.Lines.Count);
+        Assert.Equal(1000m, integrationEvent.Lines.Sum(x => x.Amount));
+        Assert.All(integrationEvent.Lines, x => Assert.Equal(2, x.TypeId));
     }
 
     [Fact]
@@ -178,14 +177,22 @@ public class ConditionallyFixedExpenseDocumentServiceTests : IDisposable
         Assert.Equal("Борис Иванов", updated!.UpdatedBy);
         Assert.Equal(600m, updated.Allocations.Single(x => x.SubdivisionId == subdivisions[0].Id).Amount);
         Assert.Equal(200m, updated.Allocations.Single(x => x.SubdivisionId == subdivisions[1].Id).Amount);
-        Assert.Equal(2, await _dbContext.IncomeExpensesRegisterEntries.CountAsync());
+        Assert.Equal(2, await _dbContext.OutboxMessages.CountAsync());
 
         var deleted = await _service.DeleteAsync(created.Id);
 
         Assert.True(deleted);
         Assert.Empty(await _dbContext.ConditionallyFixedExpenseDocuments.ToListAsync());
         Assert.Empty(await _dbContext.ConditionallyFixedExpenseAllocations.ToListAsync());
-        Assert.Empty(await _dbContext.IncomeExpensesRegisterEntries.ToListAsync());
+        var outbox = await _dbContext.OutboxMessages
+            .AsNoTracking()
+            .OrderBy(x => x.OccurredAt)
+            .ToListAsync();
+        Assert.Equal(3, outbox.Count);
+        var deletion = JsonSerializer.Deserialize<RegisterDocumentChangedEvent>(
+            outbox[^1].Payload,
+            new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+        Assert.True(deletion.Deleted);
     }
 
     private async Task<(List<Subdivision> Subdivisions, SubdivisionCharacteristic Characteristic, IncomeExpensesItem Article)>

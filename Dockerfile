@@ -11,6 +11,7 @@ COPY Server/Economist.slnx Server/
 COPY Server/Api/Api.csproj Server/Api/
 COPY Server/Economist.Data/Economist.Data.csproj Server/Economist.Data/
 COPY Server/Economist.DataAccess/Economist.DataAccess.csproj Server/Economist.DataAccess/
+COPY Server/Economist.Messaging/Economist.Messaging.csproj Server/Economist.Messaging/
 
 RUN dotnet restore Server/Api/Api.csproj
 

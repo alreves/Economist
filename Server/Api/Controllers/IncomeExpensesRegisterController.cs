@@ -1,4 +1,5 @@
 using Economist.Data.Models;
+using Economist.Data.Register;
 using Economist.Data.Services;
 using Microsoft.AspNetCore.Mvc;
 
@@ -8,11 +9,12 @@ namespace Api.Controllers;
 [Route("api/income-expenses-register")]
 public class IncomeExpensesRegisterController : ControllerBase
 {
-    private readonly IIncomeExpensesRegisterService _registerService;
+    private readonly IIncomeExpensesRegisterClient _registerClient;
 
-    public IncomeExpensesRegisterController(IIncomeExpensesRegisterService registerService)
+    public IncomeExpensesRegisterController(
+        IIncomeExpensesRegisterClient registerClient)
     {
-        _registerService = registerService;
+        _registerClient = registerClient;
     }
 
     [HttpGet]
@@ -24,7 +26,7 @@ public class IncomeExpensesRegisterController : ControllerBase
     {
         try
         {
-            var entries = await _registerService.GetByMonthAsync(
+            var entries = await _registerClient.GetByMonthAsync(
                 year,
                 month,
                 subdivisionId,
@@ -42,7 +44,7 @@ public class IncomeExpensesRegisterController : ControllerBase
         int id,
         CancellationToken cancellationToken)
     {
-        var entry = await _registerService.GetByIdAsync(id, cancellationToken);
+        var entry = await _registerClient.GetByIdAsync(id, cancellationToken);
         return entry is null ? NotFound() : Ok(entry);
     }
 }

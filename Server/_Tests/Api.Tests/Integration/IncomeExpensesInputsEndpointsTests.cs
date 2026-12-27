@@ -134,7 +134,7 @@ public class IncomeExpensesInputsEndpointsTests : IClassFixture<ApiTestFactory>
             $"/api/income-expenses-register?year=2026&month=12&subdivisionId={subdivision.Id}");
         Assert.NotNull(updatedRegister);
         Assert.Equal(2, updatedRegister!.Count);
-        Assert.Contains(updatedRegister, x => x.InputLineId == keptLine.Id && x.TypeId == IncomeExpensesTypes.Income && x.Amount == 16000m);
+        Assert.Contains(updatedRegister, x => x.DocumentId == createdIncome.Id && x.TypeId == IncomeExpensesTypes.Income && x.Amount == 16000m);
 
         var deleteIncomeResponse = await _client.DeleteAsync($"/api/income-expenses-inputs/{createdIncome.Id}");
         Assert.Equal(HttpStatusCode.NoContent, deleteIncomeResponse.StatusCode);
@@ -194,8 +194,11 @@ public class IncomeExpensesInputsEndpointsTests : IClassFixture<ApiTestFactory>
     public async Task GetRegister_WithInvalidMonth_ReturnsBadRequest()
     {
         var response = await _client.GetAsync("/api/income-expenses-register?year=2026&month=13");
+        var workspaceResponse = await _client.GetAsync(
+            "/api/workspaces/income-expenses-register?year=2026&month=13");
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, workspaceResponse.StatusCode);
     }
 
     [Fact]

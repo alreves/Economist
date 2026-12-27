@@ -1,4 +1,5 @@
 using Economist.Data.Organization;
+using Economist.Data.Register;
 using Economist.Data.Services;
 using Economist.DataAccess.Entities;
 using Microsoft.AspNetCore.Mvc;
@@ -12,7 +13,7 @@ public class UiWorkspacesController : ControllerBase
     private readonly IOrganizationDirectoryClient _organizationDirectory;
     private readonly IIncomeExpensesItemService _itemService;
     private readonly IIncomeExpensesInputService _inputService;
-    private readonly IIncomeExpensesRegisterService _registerService;
+    private readonly IIncomeExpensesRegisterClient _registerClient;
     private readonly ISubdivisionTaskPerformanceDocumentService _taskService;
     private readonly IConditionallyFixedExpenseDocumentService _fixedExpenseService;
 
@@ -20,14 +21,14 @@ public class UiWorkspacesController : ControllerBase
         IOrganizationDirectoryClient organizationDirectory,
         IIncomeExpensesItemService itemService,
         IIncomeExpensesInputService inputService,
-        IIncomeExpensesRegisterService registerService,
+        IIncomeExpensesRegisterClient registerClient,
         ISubdivisionTaskPerformanceDocumentService taskService,
         IConditionallyFixedExpenseDocumentService fixedExpenseService)
     {
         _organizationDirectory = organizationDirectory;
         _itemService = itemService;
         _inputService = inputService;
-        _registerService = registerService;
+        _registerClient = registerClient;
         _taskService = taskService;
         _fixedExpenseService = fixedExpenseService;
     }
@@ -96,13 +97,20 @@ public class UiWorkspacesController : ControllerBase
         [FromQuery] int? subdivisionId,
         CancellationToken cancellationToken)
     {
-        var subdivisions = await GetElementSubdivisionsAsync(cancellationToken);
-        var entries = await _registerService.GetByMonthAsync(
-            year,
-            month,
-            subdivisionId,
-            cancellationToken);
-        return Ok(new { subdivisions, entries });
+        try
+        {
+            var subdivisions = await GetElementSubdivisionsAsync(cancellationToken);
+            var entries = await _registerClient.GetByMonthAsync(
+                year,
+                month,
+                subdivisionId,
+                cancellationToken);
+            return Ok(new { subdivisions, entries });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
     }
 
     [HttpGet("subdivision-characteristics")]

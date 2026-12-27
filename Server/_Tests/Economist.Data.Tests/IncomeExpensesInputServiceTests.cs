@@ -2,7 +2,9 @@ using Economist.Data.Models;
 using Economist.Data.Services;
 using Economist.DataAccess;
 using Economist.DataAccess.Entities;
+using Economist.Messaging;
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
 
 namespace Economist.Data.Tests;
 
@@ -27,7 +29,7 @@ public class IncomeExpensesInputServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task CreateAsync_CreatesTypedDocumentLinesAndRegisterEntries()
+    public async Task CreateAsync_CreatesTypedDocumentLinesAndOutboxEvent()
     {
         var subdivision = AddSubdivision("Терапия");
         var incomeArticle = AddArticle("Оплата услуг", IncomeExpensesTypes.Income);
@@ -61,16 +63,18 @@ public class IncomeExpensesInputServiceTests : IDisposable
         Assert.Equal("Анна Смирнова", created.CreatedBy);
         Assert.Null(created.UpdatedBy);
 
-        var registerEntries = await _dbContext.IncomeExpensesRegisterEntries
-            .AsNoTracking()
-            .OrderBy(x => x.Id)
-            .ToListAsync();
-        Assert.Equal(2, registerEntries.Count);
-        Assert.All(registerEntries, x => Assert.Equal(IncomeExpensesTypes.Income, x.TypeId));
+        var outbox = Assert.Single(await _dbContext.OutboxMessages.AsNoTracking().ToListAsync());
+        var integrationEvent = JsonSerializer.Deserialize<RegisterDocumentChangedEvent>(
+            outbox.Payload,
+            new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        Assert.NotNull(integrationEvent);
+        Assert.False(integrationEvent!.Deleted);
+        Assert.Equal(2, integrationEvent.Lines.Count);
+        Assert.All(integrationEvent.Lines, x => Assert.Equal(1, x.TypeId));
     }
 
     [Fact]
-    public async Task CreateAsync_IncomeAndExpenseDocumentsShareOneRegister()
+    public async Task CreateAsync_IncomeAndExpenseDocumentsPublishOneEventStream()
     {
         var subdivision = AddSubdivision("Хирургия");
         var incomeArticle = AddArticle("Операции", IncomeExpensesTypes.Income);
@@ -92,22 +96,20 @@ public class IncomeExpensesInputServiceTests : IDisposable
             .AsNoTracking()
             .OrderBy(x => x.TypeId)
             .ToListAsync();
-        var register = await _dbContext.IncomeExpensesRegisterEntries
+        var outbox = await _dbContext.OutboxMessages
             .AsNoTracking()
-            .OrderBy(x => x.TypeId)
+            .OrderBy(x => x.OccurredAt)
             .ToListAsync();
 
         Assert.Equal(
             [IncomeExpensesTypes.Income, IncomeExpensesTypes.Expenses],
             inputs.Select(x => x.TypeId));
-        Assert.Equal(
-            [
-                IncomeExpensesTypes.Income,
-                IncomeExpensesTypes.Income,
-                IncomeExpensesTypes.Expenses,
-                IncomeExpensesTypes.Expenses
-            ],
-            register.Select(x => x.TypeId));
+        Assert.Equal(2, outbox.Count);
+        var events = outbox.Select(x => JsonSerializer.Deserialize<RegisterDocumentChangedEvent>(
+            x.Payload,
+            new JsonSerializerOptions(JsonSerializerDefaults.Web))!).ToList();
+        Assert.Contains(events, x => x.Lines.All(line => line.TypeId == 1));
+        Assert.Contains(events, x => x.Lines.All(line => line.TypeId == 2));
     }
 
     [Fact]
@@ -126,10 +128,6 @@ public class IncomeExpensesInputServiceTests : IDisposable
             createdBy: "Анна Смирнова");
         var keptLineId = created.Lines[0].Id;
         var removedLineId = created.Lines[1].Id;
-        var keptRegisterId = await _dbContext.IncomeExpensesRegisterEntries
-            .Where(x => x.InputLineId == keptLineId)
-            .Select(x => x.Id)
-            .SingleAsync();
 
         var updated = await _service.UpdateAsync(
             created.Id,
@@ -162,17 +160,70 @@ public class IncomeExpensesInputServiceTests : IDisposable
         Assert.Equal("Анна Смирнова", updated.CreatedBy);
         Assert.Equal("Борис Иванов", updated.UpdatedBy);
 
-        var entries = await _dbContext.IncomeExpensesRegisterEntries
+        var outbox = await _dbContext.OutboxMessages
             .AsNoTracking()
-            .OrderBy(x => x.Id)
+            .OrderBy(x => x.OccurredAt)
             .ToListAsync();
-        Assert.Equal(2, entries.Count);
-        var keptEntry = Assert.Single(entries, x => x.InputLineId == keptLineId);
-        Assert.Equal(keptRegisterId, keptEntry.Id);
-        Assert.Equal(IncomeExpensesTypes.Income, keptEntry.TypeId);
-        Assert.Equal(400m, keptEntry.Amount);
-        Assert.Equal(new DateOnly(2026, 12, 15), keptEntry.OperationDate);
-        Assert.DoesNotContain(entries, x => x.InputLineId == removedLineId);
+        Assert.Equal(2, outbox.Count);
+        var latest = JsonSerializer.Deserialize<RegisterDocumentChangedEvent>(
+            outbox[^1].Payload,
+            new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+        Assert.Equal(new DateOnly(2026, 12, 15), latest.OperationDate);
+        Assert.Equal(1300m, latest.Lines.Sum(x => x.Amount));
+    }
+
+    [Fact]
+    public async Task UpdateAsync_RemovesPreExistingLegacyRegisterRows()
+    {
+        var subdivision = AddSubdivision("Терапия");
+        var article = AddArticle("Оплата", IncomeExpensesTypes.Income);
+        await _dbContext.SaveChangesAsync();
+        var created = await _service.CreateAsync(CreateInput(
+            subdivision.Id,
+            article.Id,
+            IncomeExpensesTypes.Income,
+            new DateOnly(2026, 12, 10)));
+        var input = await _dbContext.IncomeExpensesInputs
+            .Include(x => x.Lines)
+            .ThenInclude(x => x.Article)
+            .SingleAsync(x => x.Id == created.Id);
+        var line = input.Lines.First();
+        _dbContext.IncomeExpensesRegisterEntries.Add(new IncomeExpensesRegisterEntry
+        {
+            DocumentType = DocumentType.IncomeExpensesInput,
+            InputLine = line,
+            SubdivisionId = input.SubdivisionId,
+            SubdivisionName = input.SubdivisionName,
+            ArticleId = line.ArticleId,
+            Article = line.Article,
+            TypeId = IncomeExpensesTypes.Income,
+            OperationDate = input.OperationDate,
+            Amount = line.Amount,
+            CreatedAt = DateTime.UtcNow
+        });
+        await _dbContext.SaveChangesAsync();
+
+        var updated = await _service.UpdateAsync(
+            created.Id,
+            new SaveIncomeExpensesInputDto
+            {
+                SubdivisionId = subdivision.Id,
+                TypeId = IncomeExpensesTypes.Income,
+                OperationDate = new DateOnly(2026, 12, 12),
+                Lines =
+                [
+                    new SaveIncomeExpensesInputLineDto
+                    {
+                        Id = line.Id,
+                        ArticleId = article.Id,
+                        Amount = 300m
+                    }
+                ]
+            });
+
+        Assert.NotNull(updated);
+        Assert.Empty(await _dbContext.IncomeExpensesRegisterEntries.ToListAsync());
+        Assert.Equal(2, await _dbContext.OutboxMessages.CountAsync());
     }
 
     [Fact]
@@ -246,7 +297,14 @@ public class IncomeExpensesInputServiceTests : IDisposable
         Assert.True(deleted);
         Assert.Empty(await _dbContext.IncomeExpensesInputs.ToListAsync());
         Assert.Empty(await _dbContext.IncomeExpensesInputLines.ToListAsync());
-        Assert.Empty(await _dbContext.IncomeExpensesRegisterEntries.ToListAsync());
+        var outbox = await _dbContext.OutboxMessages
+            .AsNoTracking()
+            .OrderBy(x => x.OccurredAt)
+            .ToListAsync();
+        var deletion = JsonSerializer.Deserialize<RegisterDocumentChangedEvent>(
+            outbox[^1].Payload,
+            new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+        Assert.True(deletion.Deleted);
     }
 
     [Fact]

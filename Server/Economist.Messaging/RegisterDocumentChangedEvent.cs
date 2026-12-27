@@ -1,0 +1,25 @@
+namespace Economist.Messaging;
+
+public static class MessagingTopics
+{
+    public const string IncomeExpensesRegister = "economist.income-expenses-register.v1";
+}
+
+public sealed record RegisterDocumentChangedEvent(
+    Guid EventId,
+    string DocumentType,
+    ulong DocumentId,
+    string DocumentNumber,
+    long Version,
+    bool Deleted,
+    DateOnly OperationDate,
+    IReadOnlyList<RegisterDocumentLine> Lines,
+    DateTime OccurredAtUtc);
+
+public sealed record RegisterDocumentLine(
+    int SubdivisionId,
+    string SubdivisionName,
+    int ArticleId,
+    string ArticleName,
+    int TypeId,
+    decimal Amount);

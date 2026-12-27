@@ -8,6 +8,9 @@ ASP.NET Core microservices with EF Core + PostgreSQL, a separate OpenIddict auth
 - `Api` — main application API (income/expenses, internal tasks, fixed expenses, user settings and JWT validation)
 - `Organization.Api` — organization microservice API (subdivisions, characteristics, their documents and register)
 - `Organization.DataAccess` — EF Core model and migrations for the organization database
+- `Register.Api` — income/expenses register microservice and Kafka projection consumer
+- `Register.DataAccess` — EF Core model and migrations for the register database
+- `Economist.Messaging` — shared integration-event contracts and Kafka topic names
 - `Auth` — separate authentication server based on OpenIddict (OIDC / OAuth 2.0, authorization code + PKCE)
 - `Economist.Data` — application data layer (DTOs, services behind interfaces, DI registration)
 - `Economist.DataAccess` — EF Core model (DbContext, entities, migrations)
@@ -15,7 +18,7 @@ ASP.NET Core microservices with EF Core + PostgreSQL, a separate OpenIddict auth
 - `Api.Tests` — controller unit tests (xUnit + Moq) and API integration tests (WebApplicationFactory)
 - `Economist.slnx` — solution file
 - `Client/` — Vue 3 + Vite web UI (subdivisions, income/expense articles and monthly records)
-- `Dockerfile`, `Auth.Dockerfile`, `Organization.Dockerfile`, `Client/Dockerfile` / `docker-compose.yml` — containerized run with two PostgreSQL databases
+- `Dockerfile`, `Auth.Dockerfile`, `Organization.Dockerfile`, `Register.Dockerfile`, `Client/Dockerfile` / `docker-compose.yml` — containerized run with PostgreSQL, Redis and Kafka
 
 ## Authentication
 
@@ -50,17 +53,19 @@ The `Auth` server is a standalone OpenIddict authorization server:
 - An input line stores only an article and amount. The income/expense type is
   always derived from the selected article and must match the document type;
   input documents and register entries do not store comments.
-- Saving an input atomically creates or updates the read-only register
-  (`IncomeExpensesRegisterEntry`), with one register entry per input line.
-  Both document types feed the same combined register.
+- Saving an input atomically stores the document and a transactional outbox
+  message. The Kafka relay publishes the document snapshot, and the register
+  microservice projects it into its own PostgreSQL database.
 - Register entries keep the article type (income or expense) as it was when the
   operation was registered, so later catalog changes do not rewrite history.
-- Every register entry has an explicit source document type and document ID.
+- Every register entry has an explicit source document type, document ID and
+  human-readable document number.
   The UI distinguishes income inputs, expense inputs, and conditionally fixed
   expenses even when their numeric IDs are equal.
 - `GET /api/income-expenses-inputs?year=2026&month=12` returns editable input
   documents; `GET /api/income-expenses-register?year=2026&month=12` returns the
-  generated register within strict calendar-month boundaries.
+  projected register within strict calendar-month boundaries through the main
+  BFF API.
 - The UI edits input documents in a modal on the main income/expenses page. The
   read-only register, monthly totals and month/subdivision filters live on a
   separate page linked from the expenses menu group.
@@ -108,11 +113,42 @@ The `Auth` server is a standalone OpenIddict authorization server:
   effective on the document date and distributes the total proportionally.
   Amounts are rounded to kopecks with the remainder assigned deterministically
   so their sum always equals the document total.
-- Each allocation is written to the combined income/expense register as an
-  expense. Register entries point to either an input line or a fixed expense
-  allocation and retain the characteristic value snapshot used for the split.
-- Editing or deleting the document synchronously recalculates or removes its
-  generated register entries.
+- Each allocation is published as an expense register line in the same
+  document snapshot sent through the transactional outbox.
+- Editing or deleting the document emits a new snapshot or tombstone event;
+  the register consumer replaces or removes all projection lines for that
+  source document atomically.
+
+## Kafka and transactional outbox
+
+- The shared topic is `economist.income-expenses-register.v1`. The message key
+  is the stable source key (`income-expenses-input:{id}` or
+  `conditionally-fixed-expense:{id}`), so all changes for one document preserve
+  their Kafka order.
+- `RegisterDocumentChangedEvent` carries an event ID, source type, unsigned
+  document ID and number, a monotonic version, a deletion flag, operation date
+  and a complete list of register lines. A deleted document is represented by
+  a tombstone event.
+- Document services never write to the register database. They insert the
+  document change and an `OutboxMessages` row in one PostgreSQL transaction.
+- `OutboxRelay` publishes pending rows with `acks=all` and idempotent producer
+  settings, and marks a row processed only after Kafka confirms persistence.
+  A crash or failed database update can cause a duplicate publish; it cannot
+  lose an event.
+- `RegisterProjectionConsumer` uses manual offset commits. It commits the Kafka
+  offset only after the projection transaction succeeds. Duplicate and stale
+  events are ignored using the per-document `LastVersion` stored in
+  `RegisterProjectionStates`.
+- Malformed or invalid events are moved to
+  `economist.income-expenses-register.v1.dlq`; the source offset is committed
+  only after the dead-letter record is persisted.
+- On the first Kafka-enabled startup, the main API queues outbox snapshots for
+  existing income/expense inputs and conditionally fixed expense documents that
+  have no outbox message yet. This provides an idempotent backfill without
+  writing directly to the register database.
+- The main API accesses the register only through
+  `IIncomeExpensesRegisterClient`; production uses the internal HTTP API of
+  `Register.Api`, preserving the BFF rule for the web client.
 
 ## Document identifiers
 
@@ -139,12 +175,16 @@ The `Auth` server is a standalone OpenIddict authorization server:
 docker build -t economist-api:dev -f Dockerfile .
 docker build -t economist-auth:dev -f Auth.Dockerfile .
 docker build -t economist-organization:dev -f Organization.Dockerfile .
+docker build -t economist-register:dev -f Register.Dockerfile .
 docker build -t economist-client:dev -f Client/Dockerfile Client
 docker compose up -d --no-build
 ```
 
 - API: http://localhost:8080 (OpenAPI at http://localhost:8080/openapi/v1.json in Development)
 - Organization API: http://localhost:8082
+- Register API: http://localhost:8083
+- Kafka external bootstrap server: `localhost:9094`
+- Register database: `localhost:5435`
 - Auth: http://localhost:8090
 - UI: http://localhost:8081 (nginx serves the SPA and proxies `/api`, `/connect` and `/api/account`)
 
@@ -157,12 +197,19 @@ cd Server/Auth && dotnet run
 # Organization microservice (http://localhost:5035)
 cd Server/Organization.Api && dotnet run
 
+# Register microservice (http://localhost:5036)
+cd Server/Register.Api && dotnet run
+
 # API (http://localhost:5033)
 cd Server/Api && dotnet run
 
 # Client (http://localhost:5173)
 cd Client && npm install && npm run dev
 ```
+
+Kafka and the transactional outbox are enabled by the Compose environment. For a
+local Kafka-backed register, start Kafka on `localhost:9094` and set
+`Kafka__Enabled=true` for both `Api` and `Register.Api`.
 
 The Vite dev server also checks `/api/account/me` before serving the UI, proxies
 `/connect` and `/api/account` to the Auth server, and proxies `/api` to the API.

@@ -44,6 +44,19 @@ public class ConditionallyFixedExpenseEndpointsTests : IClassFixture<ApiTestFact
         Assert.Equal(600m, created.Allocations.Single(x => x.SubdivisionId == second.Id).Amount);
         Assert.Equal("test-user", created.CreatedBy);
 
+        var articleTypeChange = await _client.PutAsJsonAsync(
+            $"/api/income-expenses-items/{article.Id}",
+            new SaveIncomeExpensesItemDto
+            {
+                Name = article.Name,
+                TypeId = IncomeExpensesTypes.Income
+            });
+        Assert.Equal(HttpStatusCode.Conflict, articleTypeChange.StatusCode);
+
+        var articleDelete = await _client.DeleteAsync(
+            $"/api/income-expenses-items/{article.Id}");
+        Assert.Equal(HttpStatusCode.Conflict, articleDelete.StatusCode);
+
         var register = await _client.GetFromJsonAsync<List<IncomeExpensesRegisterEntryDto>>(
             "/api/income-expenses-register?year=2026&month=3");
         Assert.NotNull(register);

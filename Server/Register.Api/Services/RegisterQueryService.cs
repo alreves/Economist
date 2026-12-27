@@ -1,0 +1,75 @@
+using Microsoft.EntityFrameworkCore;
+using Register.Api.Models;
+using Register.DataAccess;
+using Register.DataAccess.Entities;
+
+namespace Register.Api.Services;
+
+public class RegisterQueryService
+{
+    private readonly RegisterDbContext _dbContext;
+
+    public RegisterQueryService(RegisterDbContext dbContext)
+    {
+        _dbContext = dbContext;
+    }
+
+    public async Task<IReadOnlyList<RegisterEntryDto>> GetByMonthAsync(
+        int year,
+        int month,
+        int? subdivisionId,
+        CancellationToken cancellationToken)
+    {
+        var start = new DateOnly(year, month, 1);
+        var end = start.AddMonths(1);
+        var query = _dbContext.Entries
+            .AsNoTracking()
+            .Where(x => x.OperationDate >= start && x.OperationDate < end);
+        if (subdivisionId is int subdivision)
+        {
+            query = query.Where(x => x.SubdivisionId == subdivision);
+        }
+
+        var entries = await query
+            .OrderByDescending(x => x.OperationDate)
+            .ThenByDescending(x => x.Id)
+            .ToListAsync(cancellationToken);
+
+        return entries.Select(MapToDto).ToList();
+    }
+
+    public async Task<RegisterEntryDto?> GetByIdAsync(
+        int id,
+        CancellationToken cancellationToken)
+    {
+        var entry = await _dbContext.Entries
+            .AsNoTracking()
+            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+        return entry is null ? null : MapToDto(entry);
+    }
+
+    private static RegisterEntryDto MapToDto(RegisterProjectionEntry entry)
+    {
+        var isInput = entry.SourceDocumentType == "IncomeExpensesInput";
+        return new RegisterEntryDto
+        {
+            Id = entry.Id,
+            DocumentType = isInput ? 1 : 2,
+            DocumentId = entry.SourceDocumentId.ToString(),
+            DocumentNumber = entry.SourceDocumentNumber,
+            InputId = isInput ? entry.SourceDocumentId.ToString() : null,
+            ConditionallyFixedExpenseDocumentId = isInput
+                ? null
+                : entry.SourceDocumentId.ToString(),
+            SubdivisionId = entry.SubdivisionId,
+            SubdivisionName = entry.SubdivisionName,
+            ArticleId = entry.ArticleId,
+            ArticleName = entry.ArticleName,
+            TypeId = entry.TypeId,
+            OperationDate = entry.OperationDate,
+            Amount = entry.Amount,
+            CreatedAt = entry.CreatedAt,
+            UpdatedAt = entry.UpdatedAt
+        };
+    }
+}

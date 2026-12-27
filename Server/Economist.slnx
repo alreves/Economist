@@ -3,8 +3,12 @@
   <Project Path="Auth/Auth.csproj" />
   <Project Path="Economist.Data/Economist.Data.csproj" />
   <Project Path="Economist.DataAccess/Economist.DataAccess.csproj" />
+  <Project Path="Economist.Messaging/Economist.Messaging.csproj" />
   <Project Path="Organization.Api/Organization.Api.csproj" />
   <Project Path="Organization.DataAccess/Organization.DataAccess.csproj" />
+  <Project Path="Register.Api/Register.Api.csproj" />
+  <Project Path="Register.DataAccess/Register.DataAccess.csproj" />
   <Project Path="_Tests/Api.Tests/Api.Tests.csproj" />
   <Project Path="_Tests/Economist.Data.Tests/Economist.Data.Tests.csproj" />
+  <Project Path="_Tests/Register.Api.Tests/Register.Api.Tests.csproj" />
 </Solution>

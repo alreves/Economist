@@ -117,9 +117,7 @@ public class IncomeExpensesItemService : IIncomeExpensesItemService
             return null;
         }
 
-        var hasRecords = await _dbContext.IncomeExpensesRegisterEntries.AnyAsync(
-            x => x.ArticleId == id,
-            cancellationToken);
+        var hasRecords = await HasReferencesAsync([id], cancellationToken);
 
         if (hasRecords && (item.IsFolder != model.IsFolder || item.TypeId != model.TypeId))
         {
@@ -151,9 +149,7 @@ public class IncomeExpensesItemService : IIncomeExpensesItemService
         var idsToDelete = new HashSet<int>();
         CollectDescendantIds(id, allItems, idsToDelete);
 
-        if (await _dbContext.IncomeExpensesRegisterEntries.AnyAsync(
-                x => idsToDelete.Contains(x.ArticleId),
-                cancellationToken))
+        if (await HasReferencesAsync(idsToDelete, cancellationToken))
         {
             throw new InvalidOperationException(
                 "Нельзя удалить статью, по которой уже зарегистрированы доходы или расходы.");
@@ -198,6 +194,21 @@ public class IncomeExpensesItemService : IIncomeExpensesItemService
         }
 
         return false;
+    }
+
+    private async Task<bool> HasReferencesAsync(
+        IReadOnlyCollection<int> articleIds,
+        CancellationToken cancellationToken)
+    {
+        return await _dbContext.IncomeExpensesRegisterEntries.AnyAsync(
+                x => articleIds.Contains(x.ArticleId),
+                cancellationToken)
+            || await _dbContext.IncomeExpensesInputLines.AnyAsync(
+                x => articleIds.Contains(x.ArticleId),
+                cancellationToken)
+            || await _dbContext.ConditionallyFixedExpenseDocuments.AnyAsync(
+                x => articleIds.Contains(x.ArticleId),
+                cancellationToken);
     }
 
     private static void CollectDescendantIds(int id, List<IncomeExpensesItem> allItems, HashSet<int> idsToDelete)

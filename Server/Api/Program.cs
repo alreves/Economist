@@ -1,7 +1,10 @@
 using Economist.Data;
 using Economist.Data.Organization;
+using Economist.Data.Register;
 using Economist.DataAccess;
 using Api.Organization;
+using Api.Messaging;
+using Api.Register;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -15,6 +18,8 @@ builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
 builder.Services.AddEconomistData(builder.Configuration);
+builder.Services.AddHostedService<OutboxRelay>();
+builder.Services.AddHostedService<LegacyRegisterOutboxBackfillHostedService>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddTransient<ForwardAuthorizationHandler>();
 var organizationServiceBaseUrl =
@@ -23,6 +28,14 @@ builder.Services
     .AddHttpClient<IOrganizationDirectoryClient, HttpOrganizationDirectoryClient>(client =>
     {
         client.BaseAddress = new Uri(organizationServiceBaseUrl);
+    })
+    .AddHttpMessageHandler<ForwardAuthorizationHandler>();
+var registerServiceBaseUrl =
+    (builder.Configuration["RegisterService:BaseUrl"] ?? "http://localhost:5036").TrimEnd('/') + "/";
+builder.Services
+    .AddHttpClient<IIncomeExpensesRegisterClient, HttpIncomeExpensesRegisterClient>(client =>
+    {
+        client.BaseAddress = new Uri(registerServiceBaseUrl);
     })
     .AddHttpMessageHandler<ForwardAuthorizationHandler>();
 

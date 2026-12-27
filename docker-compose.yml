@@ -49,6 +49,78 @@ services:
       timeout: 3s
       retries: 10
 
+  kafka:
+    image: confluentinc/cp-kafka:7.8.0
+    container_name: economist-kafka
+    restart: unless-stopped
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,EXTERNAL://:9094
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:9094
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+    ports:
+      - "9094:9094"
+    volumes:
+      - economist-kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "kafka-broker-api-versions --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+
+  register-db:
+    image: postgres:17
+    container_name: economist-register-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: registers
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5435:5432"
+    volumes:
+      - economist-register-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d registers"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  register:
+    build:
+      context: .
+      dockerfile: Register.Dockerfile
+    image: economist-register:dev
+    container_name: economist-register
+    restart: unless-stopped
+    depends_on:
+      register-db:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__RegisterDb: "Host=register-db;Port=5432;Database=registers;Username=postgres;Password=postgres"
+      Kafka__Enabled: "true"
+      Kafka__BootstrapServers: "kafka:9092"
+      Kafka__Topic: "economist.income-expenses-register.v1"
+      Kafka__GroupId: "income-expenses-register"
+      Kafka__DeadLetterTopic: "economist.income-expenses-register.v1.dlq"
+      Auth__Authority: "http://auth:8080"
+      Auth__Audience: "economist-api"
+      Auth__Issuer: "http://localhost:8090/"
+    ports:
+      - "8083:8080"
+
   organization:
     build:
       context: .
@@ -84,6 +156,10 @@ services:
         condition: service_healthy
       organization:
         condition: service_started
+      register:
+        condition: service_started
+      kafka:
+        condition: service_healthy
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__EconomistDb: "Host=db;Port=5432;Database=economist;Username=postgres;Password=postgres"
@@ -93,6 +169,10 @@ services:
       DocumentNumbering__TimeZone: "Europe/Moscow"
       OrganizationService__BaseUrl: "http://organization:8080/"
       Redis__ConnectionString: "redis:6379"
+      Kafka__Enabled: "true"
+      Kafka__BootstrapServers: "kafka:9092"
+      Kafka__BackfillLegacyRegister: "true"
+      RegisterService__BaseUrl: "http://register:8080/"
     ports:
       - "8080:8080"
 
@@ -136,4 +216,6 @@ volumes:
   economist-pgdata:
   economist-organization-pgdata:
   economist-redis-data:
+  economist-kafka-data:
+  economist-register-pgdata:
 
