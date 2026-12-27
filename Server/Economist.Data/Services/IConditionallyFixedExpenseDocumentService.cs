@@ -10,7 +10,7 @@ public interface IConditionallyFixedExpenseDocumentService
         CancellationToken cancellationToken = default);
 
     Task<ConditionallyFixedExpenseDocumentDto?> GetByIdAsync(
-        int id,
+        ulong id,
         CancellationToken cancellationToken = default);
 
     Task<ConditionallyFixedExpenseDocumentDto> CreateAsync(
@@ -19,10 +19,10 @@ public interface IConditionallyFixedExpenseDocumentService
         string? createdBy = null);
 
     Task<ConditionallyFixedExpenseDocumentDto?> UpdateAsync(
-        int id,
+        ulong id,
         SaveConditionallyFixedExpenseDocumentDto model,
         CancellationToken cancellationToken = default,
         string? updatedBy = null);
 
-    Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default);
+    Task<bool> DeleteAsync(ulong id, CancellationToken cancellationToken = default);
 }

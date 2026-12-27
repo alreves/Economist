@@ -26,6 +26,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ISubdivisionTaskPerformanceDocumentService, SubdivisionTaskPerformanceDocumentService>();
         services.AddScoped<IUserSettingService, UserSettingService>();
         services.AddScoped<IConditionallyFixedExpenseDocumentService, ConditionallyFixedExpenseDocumentService>();
+        services.AddScoped<IDocumentIdService, DocumentIdService>();
+        services.AddScoped<IDocumentNumberService, DocumentNumberService>();
 
         return services;
     }

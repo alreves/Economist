@@ -1,16 +1,22 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 
 namespace Economist.Data.Models;
 
 public class SubdivisionTaskPerformanceDocumentDto
 {
-    public int Id { get; set; }
+    [JsonConverter(typeof(UInt64StringJsonConverter))]
+    public ulong Id { get; set; }
 
     public int ExecutorSubdivisionId { get; set; }
 
     public string ExecutorSubdivisionName { get; set; } = string.Empty;
 
     public DateOnly PeriodMonth { get; set; }
+
+    public string DocumentNumber { get; set; } = string.Empty;
+
+    public int DocumentNumberYear { get; set; }
 
     public IReadOnlyList<SubdivisionTaskPerformanceRecipientDto> Recipients { get; set; } = [];
 

@@ -2,9 +2,13 @@ namespace Economist.DataAccess.Entities;
 
 public class ConditionallyFixedExpenseDocument
 {
-    public int Id { get; set; }
+    public ulong Id { get; set; }
 
     public DateOnly OperationDate { get; set; }
+
+    public string DocumentNumber { get; set; } = string.Empty;
+
+    public int DocumentNumberYear { get; set; }
 
     public int ArticleId { get; set; }
 

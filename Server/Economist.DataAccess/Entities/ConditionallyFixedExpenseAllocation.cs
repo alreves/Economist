@@ -4,7 +4,7 @@ public class ConditionallyFixedExpenseAllocation
 {
     public int Id { get; set; }
 
-    public int DocumentId { get; set; }
+    public ulong DocumentId { get; set; }
 
     public ConditionallyFixedExpenseDocument Document { get; set; } = null!;
 

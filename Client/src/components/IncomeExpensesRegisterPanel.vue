@@ -58,6 +58,16 @@ function typeLabel(typeId) {
   return TYPE_LABELS[typeId] || typeId
 }
 
+function sourceTypeLabel(entry) {
+  if (entry.documentType === 2) return 'Условно-постоянный расход'
+  return entry.typeId === 1 ? 'Ввод дохода' : 'Ввод расхода'
+}
+
+function sourceTypeClass(entry) {
+  if (entry.documentType === 2) return 'source-fixed-expense'
+  return entry.typeId === 1 ? 'source-income-input' : 'source-expense-input'
+}
+
 async function loadData() {
   const sequence = ++requestSequence
   const [year, month] = props.month.split('-').map(Number)
@@ -120,7 +130,7 @@ watch(
       <table v-else-if="entries.length">
         <thead>
           <tr>
-            <th>Документ</th>
+            <th>Документ-источник</th>
             <th>Дата</th>
             <th>Подразделение</th>
             <th>Статья</th>
@@ -130,11 +140,13 @@ watch(
         </thead>
         <tbody>
           <tr v-for="entry in entries" :key="entry.id">
-            <td class="nowrap">
-              <span v-if="entry.inputId != null" title="Документ ввода">№{{ entry.inputId }}</span>
-              <span v-else title="Условно-постоянные расходы">
-                УПР №{{ entry.conditionallyFixedExpenseDocumentId }}
-              </span>
+            <td>
+              <div class="document-source">
+                <span class="source-type-badge" :class="sourceTypeClass(entry)">
+                  {{ sourceTypeLabel(entry) }}
+                </span>
+                <span class="nowrap">{{ entry.documentNumber }}</span>
+              </div>
             </td>
             <td class="nowrap">{{ formatDate(entry.operationDate) }}</td>
             <td>{{ entry.subdivisionName }}</td>
@@ -188,6 +200,38 @@ watch(
 
 .nowrap {
   white-space: nowrap;
+}
+
+.document-source {
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 180px;
+}
+
+.source-type-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.source-income-input {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.source-expense-input {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.source-fixed-expense {
+  background: #fef3c7;
+  color: #92400e;
 }
 
 .amount-cell {

@@ -35,6 +35,7 @@ const saving = ref(false)
 const selectedMonth = ref(currentMonth())
 const showForm = ref(false)
 const editingId = ref(null)
+const editingNumber = ref('')
 const form = reactive({
   operationDate: '',
   articleId: '',
@@ -130,6 +131,7 @@ function createLine(subdivisionId = null) {
 function openCreate() {
   const today = localDateString()
   editingId.value = null
+  editingNumber.value = ''
   form.operationDate = today.startsWith(selectedMonth.value)
     ? today
     : `${selectedMonth.value}-01`
@@ -143,6 +145,7 @@ function openCreate() {
 
 function openEdit(document) {
   editingId.value = document.id
+  editingNumber.value = document.documentNumber
   form.operationDate = document.operationDate
   form.articleId = document.articleId
   form.characteristicId = document.characteristicId
@@ -155,6 +158,7 @@ function openEdit(document) {
 function closeForm() {
   showForm.value = false
   editingId.value = null
+  editingNumber.value = ''
   form.lines = []
   formError.value = ''
 }
@@ -215,7 +219,7 @@ async function save() {
 }
 
 async function remove(document) {
-  const label = `${formatDate(document.operationDate)}, ${document.articleName}`
+  const label = `${document.documentNumber}, ${formatDate(document.operationDate)}, ${document.articleName}`
   if (!confirm(`Удалить условно-постоянный расход: ${label}? Записи регистра также будут удалены.`)) return
 
   error.value = ''
@@ -285,7 +289,7 @@ onMounted(initialize)
         </thead>
         <tbody>
           <tr v-for="document in documents" :key="document.id">
-            <td class="nowrap">№{{ document.id }}</td>
+            <td class="nowrap">{{ document.documentNumber }}</td>
             <td class="nowrap">{{ formatDate(document.operationDate) }}</td>
             <td>{{ document.articleName }}</td>
             <td>{{ characteristicLabel({ name: document.characteristicName, unit: document.characteristicUnit }) }}</td>
@@ -338,7 +342,7 @@ onMounted(initialize)
         >
           <div class="modal-header">
             <h2 id="fixed-expense-document-title" class="modal-title">
-              {{ editingId === null ? 'Новый документ' : `Документ №${editingId}` }}
+              {{ editingId === null ? 'Новый документ' : `Документ ${editingNumber}` }}
             </h2>
             <button
               class="icon-button modal-close"

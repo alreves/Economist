@@ -33,6 +33,7 @@ services:
       Auth__Authority: "http://auth:8080"
       Auth__Audience: "economist-api"
       Auth__Issuer: "http://localhost:8090/"
+      DocumentNumbering__TimeZone: "Europe/Moscow"
     ports:
       - "8080:8080"
 

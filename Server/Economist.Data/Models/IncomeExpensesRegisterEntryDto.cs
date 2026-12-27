@@ -1,4 +1,5 @@
 using Economist.DataAccess.Entities;
+using System.Text.Json.Serialization;
 
 namespace Economist.Data.Models;
 
@@ -6,11 +7,20 @@ public class IncomeExpensesRegisterEntryDto
 {
     public int Id { get; set; }
 
-    public int? InputId { get; set; }
+    public DocumentType DocumentType { get; set; }
+
+    [JsonConverter(typeof(UInt64StringJsonConverter))]
+    public ulong DocumentId { get; set; }
+
+    public string DocumentNumber { get; set; } = string.Empty;
+
+    [JsonConverter(typeof(NullableUInt64StringJsonConverter))]
+    public ulong? InputId { get; set; }
 
     public int? InputLineId { get; set; }
 
-    public int? ConditionallyFixedExpenseDocumentId { get; set; }
+    [JsonConverter(typeof(NullableUInt64StringJsonConverter))]
+    public ulong? ConditionallyFixedExpenseDocumentId { get; set; }
 
     public int SubdivisionId { get; set; }
 

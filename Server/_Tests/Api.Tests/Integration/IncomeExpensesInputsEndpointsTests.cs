@@ -44,6 +44,8 @@ public class IncomeExpensesInputsEndpointsTests : IClassFixture<ApiTestFactory>
         Assert.Equal(IncomeExpensesTypes.Income, createdIncome!.TypeId);
         Assert.Single(createdIncome.Lines);
         Assert.Equal(15000.50m, createdIncome.Total);
+        Assert.StartsWith("ВД", createdIncome.DocumentNumber);
+        Assert.Equal(8, createdIncome.DocumentNumber.Length);
         Assert.Equal("test-user", createdIncome.CreatedBy);
         Assert.Null(createdIncome.UpdatedBy);
 
@@ -70,6 +72,7 @@ public class IncomeExpensesInputsEndpointsTests : IClassFixture<ApiTestFactory>
         Assert.Equal(IncomeExpensesTypes.Expenses, createdExpense!.TypeId);
         Assert.Single(createdExpense.Lines);
         Assert.Equal(2200.75m, createdExpense.Total);
+        Assert.StartsWith("ВР", createdExpense.DocumentNumber);
         Assert.Equal("test-user", createdExpense.CreatedBy);
         Assert.Null(createdExpense.UpdatedBy);
 
@@ -91,6 +94,12 @@ public class IncomeExpensesInputsEndpointsTests : IClassFixture<ApiTestFactory>
         Assert.Contains(register, x => x.TypeId == IncomeExpensesTypes.Expenses && x.Amount == 2200.75m);
         Assert.Contains(register, x => x.InputId == createdIncome.Id);
         Assert.Contains(register, x => x.InputId == createdExpense.Id);
+        Assert.Contains(register, x => x.DocumentNumber == createdIncome.DocumentNumber);
+        Assert.Contains(register, x => x.DocumentNumber == createdExpense.DocumentNumber);
+        Assert.All(register, x =>
+            Assert.Equal(DocumentType.IncomeExpensesInput, x.DocumentType));
+        Assert.Contains(register, x => x.DocumentId == createdIncome.Id);
+        Assert.Contains(register, x => x.DocumentId == createdExpense.Id);
 
         var novemberResponse = await _client.GetAsync(
             $"/api/income-expenses-register?year=2026&month=11&subdivisionId={subdivision.Id}");

@@ -50,6 +50,7 @@ const characteristicForm = reactive({ name: '', unit: '' })
 
 const showDocumentForm = ref(false)
 const editingDocumentId = ref(null)
+const editingDocumentNumber = ref('')
 const savingDocument = ref(false)
 const registerLoading = ref(false)
 const documentForm = reactive({ effectiveDate: localDateString(), lines: [] })
@@ -202,6 +203,7 @@ function openCreateDocument() {
 
   error.value = ''
   editingDocumentId.value = null
+  editingDocumentNumber.value = ''
   documentForm.effectiveDate = localDateString()
   documentForm.lines.splice(0, documentForm.lines.length, createDefaultLine())
   showDocumentForm.value = true
@@ -210,6 +212,7 @@ function openCreateDocument() {
 function openEditDocument(document) {
   error.value = ''
   editingDocumentId.value = document.id
+  editingDocumentNumber.value = document.documentNumber
   documentForm.effectiveDate = document.effectiveDate
   documentForm.lines.splice(
     0,
@@ -227,6 +230,7 @@ function openEditDocument(document) {
 function closeDocumentForm() {
   showDocumentForm.value = false
   editingDocumentId.value = null
+  editingDocumentNumber.value = ''
 }
 
 function addDocumentLine() {
@@ -282,7 +286,7 @@ async function saveDocument() {
 }
 
 async function removeDocument(document) {
-  if (!confirm(`Удалить документ от ${formatDate(document.effectiveDate)}?`)) return
+  if (!confirm(`Удалить документ ${document.documentNumber} от ${formatDate(document.effectiveDate)}?`)) return
   error.value = ''
   try {
     await subdivisionCharacteristicDocumentsApi.remove(document.id)
@@ -433,7 +437,7 @@ onMounted(initialize)
           </thead>
           <tbody>
             <tr v-for="document in documents" :key="document.id">
-              <td class="nowrap">№{{ document.id }}</td>
+              <td class="nowrap">{{ document.documentNumber }}</td>
               <td class="nowrap">{{ formatDate(document.effectiveDate) }}</td>
               <td>{{ document.createdBy || '—' }}</td>
               <td>{{ document.updatedBy || '—' }}</td>
@@ -632,7 +636,7 @@ onMounted(initialize)
         >
           <div class="modal-header">
             <h2 id="document-title" class="modal-title">
-              {{ editingDocumentId === null ? 'Новый документ' : `Документ №${editingDocumentId}` }}
+              {{ editingDocumentId === null ? 'Новый документ' : `Документ ${editingDocumentNumber}` }}
             </h2>
             <button
               class="icon-button modal-close"

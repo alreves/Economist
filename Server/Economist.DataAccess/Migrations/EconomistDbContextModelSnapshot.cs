@@ -38,8 +38,8 @@ namespace Economist.DataAccess.Migrations
                         .HasPrecision(28, 8)
                         .HasColumnType("numeric(28,8)");
 
-                    b.Property<int>("DocumentId")
-                        .HasColumnType("integer");
+                    b.Property<decimal>("DocumentId")
+                        .HasColumnType("numeric(20,0)");
 
                     b.Property<int>("SubdivisionId")
                         .HasColumnType("integer");
@@ -63,11 +63,8 @@ namespace Economist.DataAccess.Migrations
 
             modelBuilder.Entity("Economist.DataAccess.Entities.ConditionallyFixedExpenseDocument", b =>
                 {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+                    b.Property<decimal>("Id")
+                        .HasColumnType("numeric(20,0)");
 
                     b.Property<int>("ArticleId")
                         .HasColumnType("integer");
@@ -81,6 +78,14 @@ namespace Economist.DataAccess.Migrations
                     b.Property<string>("CreatedBy")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
+
+                    b.Property<string>("DocumentNumber")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)");
+
+                    b.Property<int>("DocumentNumberYear")
+                        .HasColumnType("integer");
 
                     b.Property<DateOnly>("OperationDate")
                         .HasColumnType("date");
@@ -110,13 +115,78 @@ namespace Economist.DataAccess.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Economist.DataAccess.Entities.IncomeExpensesInput", b =>
+            modelBuilder.Entity("Economist.DataAccess.Entities.DocumentIdSequence", b =>
                 {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
+                    b.Property<int>("DocumentType")
                         .HasColumnType("integer");
 
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+                    b.Property<decimal>("LastValue")
+                        .IsConcurrencyToken()
+                        .HasColumnType("numeric(20,0)");
+
+                    b.HasKey("DocumentType");
+
+                    b.ToTable("DocumentIdSequences", (string)null);
+                });
+
+            modelBuilder.Entity("Economist.DataAccess.Entities.DocumentNumberRegistry", b =>
+                {
+                    b.Property<decimal>("DocumentId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("numeric(20,0)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("DocumentType")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)");
+
+                    b.Property<string>("Prefix")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)");
+
+                    b.Property<int>("Sequence")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("integer");
+
+                    b.HasKey("DocumentId");
+
+                    b.HasIndex("Year", "Number")
+                        .IsUnique();
+
+                    b.ToTable("DocumentNumberRegistries", (string)null);
+                });
+
+            modelBuilder.Entity("Economist.DataAccess.Entities.DocumentNumberSequence", b =>
+                {
+                    b.Property<int>("Year")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Prefix")
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)");
+
+                    b.Property<int>("LastValue")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.HasKey("Year", "Prefix");
+
+                    b.ToTable("DocumentNumberSequences", (string)null);
+                });
+
+            modelBuilder.Entity("Economist.DataAccess.Entities.IncomeExpensesInput", b =>
+                {
+                    b.Property<decimal>("Id")
+                        .HasColumnType("numeric(20,0)");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -124,6 +194,14 @@ namespace Economist.DataAccess.Migrations
                     b.Property<string>("CreatedBy")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
+
+                    b.Property<string>("DocumentNumber")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)");
+
+                    b.Property<int>("DocumentNumberYear")
+                        .HasColumnType("integer");
 
                     b.Property<DateOnly>("OperationDate")
                         .HasColumnType("date");
@@ -170,8 +248,8 @@ namespace Economist.DataAccess.Migrations
                     b.Property<int>("ArticleId")
                         .HasColumnType("integer");
 
-                    b.Property<int>("InputId")
-                        .HasColumnType("integer");
+                    b.Property<decimal>("InputId")
+                        .HasColumnType("numeric(20,0)");
 
                     b.HasKey("Id");
 
@@ -242,6 +320,9 @@ namespace Economist.DataAccess.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int>("DocumentType")
+                        .HasColumnType("integer");
+
                     b.Property<int?>("InputLineId")
                         .HasColumnType("integer");
 
@@ -275,7 +356,7 @@ namespace Economist.DataAccess.Migrations
                         {
                             t.HasCheckConstraint("CK_IncomeExpensesRegisterEntries_Amount", "\"Amount\" > 0");
 
-                            t.HasCheckConstraint("CK_IncomeExpensesRegisterEntries_Source", "(\"InputLineId\" IS NOT NULL) <> (\"ConditionallyFixedExpenseAllocationId\" IS NOT NULL)");
+                            t.HasCheckConstraint("CK_IncomeExpensesRegisterEntries_Source", "(\"DocumentType\" = 1 AND \"InputLineId\" IS NOT NULL AND \"ConditionallyFixedExpenseAllocationId\" IS NULL) OR (\"DocumentType\" = 2 AND \"InputLineId\" IS NULL AND \"ConditionallyFixedExpenseAllocationId\" IS NOT NULL)");
                         });
                 });
 
@@ -351,11 +432,8 @@ namespace Economist.DataAccess.Migrations
 
             modelBuilder.Entity("Economist.DataAccess.Entities.SubdivisionCharacteristicDocument", b =>
                 {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+                    b.Property<decimal>("Id")
+                        .HasColumnType("numeric(20,0)");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -363,6 +441,14 @@ namespace Economist.DataAccess.Migrations
                     b.Property<string>("CreatedBy")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
+
+                    b.Property<string>("DocumentNumber")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)");
+
+                    b.Property<int>("DocumentNumberYear")
+                        .HasColumnType("integer");
 
                     b.Property<DateOnly>("EffectiveDate")
                         .HasColumnType("date");
@@ -392,8 +478,8 @@ namespace Economist.DataAccess.Migrations
                     b.Property<int>("CharacteristicId")
                         .HasColumnType("integer");
 
-                    b.Property<int>("DocumentId")
-                        .HasColumnType("integer");
+                    b.Property<decimal>("DocumentId")
+                        .HasColumnType("numeric(20,0)");
 
                     b.Property<int>("SubdivisionId")
                         .HasColumnType("integer");
@@ -467,11 +553,8 @@ namespace Economist.DataAccess.Migrations
 
             modelBuilder.Entity("Economist.DataAccess.Entities.SubdivisionTaskPerformanceDocument", b =>
                 {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+                    b.Property<decimal>("Id")
+                        .HasColumnType("numeric(20,0)");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -479,6 +562,14 @@ namespace Economist.DataAccess.Migrations
                     b.Property<string>("CreatedBy")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
+
+                    b.Property<string>("DocumentNumber")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)");
+
+                    b.Property<int>("DocumentNumberYear")
+                        .HasColumnType("integer");
 
                     b.Property<int>("ExecutorSubdivisionId")
                         .HasColumnType("integer");
@@ -513,8 +604,8 @@ namespace Economist.DataAccess.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
-                    b.Property<int>("DocumentId")
-                        .HasColumnType("integer");
+                    b.Property<decimal>("DocumentId")
+                        .HasColumnType("numeric(20,0)");
 
                     b.Property<int>("SubdivisionId")
                         .HasColumnType("integer");

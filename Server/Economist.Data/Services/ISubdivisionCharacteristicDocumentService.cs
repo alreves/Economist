@@ -12,7 +12,7 @@ public interface ISubdivisionCharacteristicDocumentService
         CancellationToken cancellationToken = default);
 
     Task<SubdivisionCharacteristicDocumentDto?> GetByIdAsync(
-        int id,
+        ulong id,
         CancellationToken cancellationToken = default);
 
     Task<SubdivisionCharacteristicDocumentDto> CreateAsync(
@@ -21,10 +21,10 @@ public interface ISubdivisionCharacteristicDocumentService
         string? createdBy = null);
 
     Task<SubdivisionCharacteristicDocumentDto?> UpdateAsync(
-        int id,
+        ulong id,
         SaveSubdivisionCharacteristicDocumentDto model,
         CancellationToken cancellationToken = default,
         string? updatedBy = null);
 
-    Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default);
+    Task<bool> DeleteAsync(ulong id, CancellationToken cancellationToken = default);
 }

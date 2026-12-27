@@ -2,13 +2,17 @@ namespace Economist.DataAccess.Entities;
 
 public class SubdivisionTaskPerformanceDocument
 {
-    public int Id { get; set; }
+    public ulong Id { get; set; }
 
     public int ExecutorSubdivisionId { get; set; }
 
     public Subdivision ExecutorSubdivision { get; set; } = null!;
 
     public DateOnly PeriodMonth { get; set; }
+
+    public string DocumentNumber { get; set; } = string.Empty;
+
+    public int DocumentNumberYear { get; set; }
 
     public DateTime CreatedAt { get; set; }
 

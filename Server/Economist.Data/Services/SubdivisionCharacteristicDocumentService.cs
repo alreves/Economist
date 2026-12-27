@@ -13,10 +13,17 @@ public class SubdivisionCharacteristicDocumentService
     private const int MaximumDateYear = 2200;
 
     private readonly EconomistDbContext _dbContext;
+    private readonly IDocumentIdService _documentIdService;
+    private readonly IDocumentNumberService _documentNumberService;
 
-    public SubdivisionCharacteristicDocumentService(EconomistDbContext dbContext)
+    public SubdivisionCharacteristicDocumentService(
+        EconomistDbContext dbContext,
+        IDocumentIdService? documentIdService = null,
+        IDocumentNumberService? documentNumberService = null)
     {
         _dbContext = dbContext;
+        _documentIdService = documentIdService ?? new DocumentIdService(dbContext);
+        _documentNumberService = documentNumberService ?? new DocumentNumberService(dbContext);
     }
 
     public async Task<IReadOnlyList<SubdivisionCharacteristicDocumentDto>> GetAllAsync(
@@ -63,7 +70,7 @@ public class SubdivisionCharacteristicDocumentService
     }
 
     public async Task<SubdivisionCharacteristicDocumentDto?> GetByIdAsync(
-        int id,
+        ulong id,
         CancellationToken cancellationToken = default)
     {
         var document = await DetailsQuery()
@@ -82,11 +89,21 @@ public class SubdivisionCharacteristicDocumentService
         var subdivisions = await ResolveSubdivisionsAsync(model.Lines, cancellationToken);
         var characteristics = await ResolveCharacteristicsAsync(model.Lines, cancellationToken);
         await EnsureNoRegisterConflictsAsync(model, null, cancellationToken);
+        var documentId = await _documentIdService.CreateDocumentIdAsync(
+            DocumentType.SubdivisionCharacteristicDocument,
+            cancellationToken);
+        var documentNumber = await _documentNumberService.CreateDocumentNumberAsync(
+            documentId,
+            DocumentType.SubdivisionCharacteristicDocument,
+            cancellationToken: cancellationToken);
         var now = DateTime.UtcNow;
 
         var document = new SubdivisionCharacteristicDocument
         {
+            Id = documentId,
             EffectiveDate = model.EffectiveDate,
+            DocumentNumber = documentNumber.Number,
+            DocumentNumberYear = documentNumber.Year,
             CreatedAt = now,
             CreatedBy = NormalizeActor(createdBy)
         };
@@ -119,7 +136,7 @@ public class SubdivisionCharacteristicDocumentService
     }
 
     public async Task<SubdivisionCharacteristicDocumentDto?> UpdateAsync(
-        int id,
+        ulong id,
         SaveSubdivisionCharacteristicDocumentDto model,
         CancellationToken cancellationToken = default,
         string? updatedBy = null)
@@ -239,7 +256,7 @@ public class SubdivisionCharacteristicDocumentService
         return MapToDto(document);
     }
 
-    public async Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default)
+    public async Task<bool> DeleteAsync(ulong id, CancellationToken cancellationToken = default)
     {
         var document = await TrackedDetailsQuery()
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
@@ -447,6 +464,8 @@ public class SubdivisionCharacteristicDocumentService
     {
         Id = document.Id,
         EffectiveDate = document.EffectiveDate,
+        DocumentNumber = document.DocumentNumber,
+        DocumentNumberYear = document.DocumentNumberYear,
         Lines = document.Lines
             .OrderBy(x => x.Subdivision.Name)
             .ThenBy(x => x.Characteristic.Name)

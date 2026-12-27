@@ -33,6 +33,7 @@ const formError = ref('')
 const saving = ref(false)
 const showForm = ref(false)
 const editingId = ref(null)
+const editingNumber = ref('')
 const selectedMonth = ref(currentMonth())
 const selectedSubdivisionId = ref('')
 const activeDocumentType = ref(1)
@@ -79,7 +80,7 @@ const articleSelectOptions = computed(() =>
 const formTitle = computed(() =>
   editingId.value === null
     ? `Новый ввод ${documentTypeName(form.typeId)}`
-    : `Редактировать ввод ${documentTypeName(form.typeId)}`,
+    : `Редактировать ввод ${documentTypeName(form.typeId)} ${editingNumber.value}`,
 )
 const formTotal = computed(() =>
   roundAmount(
@@ -175,6 +176,7 @@ function openCreate(typeId) {
   const today = localDateString(new Date())
 
   editingId.value = null
+  editingNumber.value = ''
   form.typeId = typeId
   form.operationDate = today.startsWith(selectedMonth.value)
     ? today
@@ -188,6 +190,7 @@ function openCreate(typeId) {
 
 function openEdit(input) {
   editingId.value = input.id
+  editingNumber.value = input.documentNumber
   activeDocumentType.value = input.typeId
   form.typeId = input.typeId
   form.operationDate = input.operationDate
@@ -205,6 +208,7 @@ function openEdit(input) {
 function closeForm() {
   showForm.value = false
   editingId.value = null
+  editingNumber.value = ''
   formError.value = ''
   form.lines = []
 }
@@ -262,7 +266,7 @@ async function save() {
 async function remove(input) {
   if (
     !confirm(
-      `Удалить ввод от ${formatDate(input.operationDate)} для «${input.subdivisionName}»? Записи регистра также будут удалены.`,
+      `Удалить документ ${input.documentNumber} от ${formatDate(input.operationDate)} для «${input.subdivisionName}»? Записи регистра также будут удалены.`,
     )
   ) {
     return
@@ -495,6 +499,7 @@ onMounted(initialize)
       <table v-else-if="activeDocumentSection.items.length">
         <thead>
           <tr>
+            <th>Номер</th>
             <th>Дата</th>
             <th>Подразделение</th>
             <th>Автор</th>
@@ -506,6 +511,7 @@ onMounted(initialize)
         </thead>
         <tbody>
           <tr v-for="input in activeDocumentSection.items" :key="input.id">
+            <td class="nowrap">{{ input.documentNumber }}</td>
             <td class="nowrap">{{ formatDate(input.operationDate) }}</td>
             <td>{{ input.subdivisionName }}</td>
             <td>{{ input.createdBy || '—' }}</td>

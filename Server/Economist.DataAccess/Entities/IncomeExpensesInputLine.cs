@@ -4,7 +4,7 @@ public class IncomeExpensesInputLine
 {
     public int Id { get; set; }
 
-    public int InputId { get; set; }
+    public ulong InputId { get; set; }
 
     public IncomeExpensesInput Input { get; set; } = null!;
 

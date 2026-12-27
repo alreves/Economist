@@ -4,6 +4,8 @@ public class IncomeExpensesRegisterEntry
 {
     public int Id { get; set; }
 
+    public DocumentType DocumentType { get; set; }
+
     public int? InputLineId { get; set; }
 
     public IncomeExpensesInputLine? InputLine { get; set; }

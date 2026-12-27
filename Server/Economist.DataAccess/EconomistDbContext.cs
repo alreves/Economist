@@ -38,6 +38,12 @@ public class EconomistDbContext : DbContext
 
     public DbSet<ConditionallyFixedExpenseAllocation> ConditionallyFixedExpenseAllocations => Set<ConditionallyFixedExpenseAllocation>();
 
+    public DbSet<DocumentIdSequence> DocumentIdSequences => Set<DocumentIdSequence>();
+
+    public DbSet<DocumentNumberSequence> DocumentNumberSequences => Set<DocumentNumberSequence>();
+
+    public DbSet<DocumentNumberRegistry> DocumentNumberRegistries => Set<DocumentNumberRegistry>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -78,7 +84,10 @@ public class EconomistDbContext : DbContext
                 "IncomeExpensesInputs",
                 table => table.HasCheckConstraint("CK_IncomeExpensesInputs_TypeId", "\"TypeId\" IN (1, 2)"));
             entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).ValueGeneratedNever();
+            entity.Property(x => x.Id).HasColumnType("numeric(20,0)");
             entity.Property(x => x.TypeId).HasConversion<int>();
+            entity.Property(x => x.DocumentNumber).IsRequired().HasMaxLength(12);
             entity.Property(x => x.CreatedBy).HasMaxLength(200);
             entity.Property(x => x.UpdatedBy).HasMaxLength(200);
             entity.Property(x => x.OperationDate).HasColumnType("date");
@@ -97,6 +106,7 @@ public class EconomistDbContext : DbContext
                 "IncomeExpensesInputLines",
                 table => table.HasCheckConstraint("CK_IncomeExpensesInputLines_Amount", "\"Amount\" > 0"));
             entity.HasKey(x => x.Id);
+            entity.Property(x => x.InputId).HasColumnType("numeric(20,0)");
             entity.Property(x => x.Amount).HasPrecision(18, 2);
             entity.HasOne(x => x.Input)
                 .WithMany(x => x.Lines)
@@ -119,9 +129,10 @@ public class EconomistDbContext : DbContext
                     table.HasCheckConstraint("CK_IncomeExpensesRegisterEntries_Amount", "\"Amount\" > 0");
                     table.HasCheckConstraint(
                         "CK_IncomeExpensesRegisterEntries_Source",
-                        "(\"InputLineId\" IS NOT NULL) <> (\"ConditionallyFixedExpenseAllocationId\" IS NOT NULL)");
+                        "(\"DocumentType\" = 1 AND \"InputLineId\" IS NOT NULL AND \"ConditionallyFixedExpenseAllocationId\" IS NULL) OR (\"DocumentType\" = 2 AND \"InputLineId\" IS NULL AND \"ConditionallyFixedExpenseAllocationId\" IS NOT NULL)");
                 });
             entity.HasKey(x => x.Id);
+            entity.Property(x => x.DocumentType).HasConversion<int>();
             entity.Property(x => x.Amount).HasPrecision(18, 2);
             entity.Property(x => x.OperationDate).HasColumnType("date");
             entity.Property(x => x.TypeId).HasConversion<int>();
@@ -161,6 +172,9 @@ public class EconomistDbContext : DbContext
         {
             entity.ToTable("SubdivisionCharacteristicDocuments");
             entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).ValueGeneratedNever();
+            entity.Property(x => x.Id).HasColumnType("numeric(20,0)");
+            entity.Property(x => x.DocumentNumber).IsRequired().HasMaxLength(12);
             entity.Property(x => x.CreatedBy).HasMaxLength(200);
             entity.Property(x => x.UpdatedBy).HasMaxLength(200);
             entity.Property(x => x.EffectiveDate).HasColumnType("date");
@@ -171,6 +185,7 @@ public class EconomistDbContext : DbContext
         {
             entity.ToTable("SubdivisionCharacteristicDocumentLines");
             entity.HasKey(x => x.Id);
+            entity.Property(x => x.DocumentId).HasColumnType("numeric(20,0)");
             entity.Property(x => x.Value).HasPrecision(28, 8);
             entity.HasOne(x => x.Document)
                 .WithMany(x => x.Lines)
@@ -218,6 +233,9 @@ public class EconomistDbContext : DbContext
         {
             entity.ToTable("SubdivisionTaskPerformanceDocuments");
             entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).ValueGeneratedNever();
+            entity.Property(x => x.Id).HasColumnType("numeric(20,0)");
+            entity.Property(x => x.DocumentNumber).IsRequired().HasMaxLength(12);
             entity.Property(x => x.PeriodMonth).HasColumnType("date");
             entity.Property(x => x.CreatedBy).HasMaxLength(200);
             entity.Property(x => x.UpdatedBy).HasMaxLength(200);
@@ -234,6 +252,7 @@ public class EconomistDbContext : DbContext
         {
             entity.ToTable("SubdivisionTaskPerformanceRecipients");
             entity.HasKey(x => x.Id);
+            entity.Property(x => x.DocumentId).HasColumnType("numeric(20,0)");
             entity.HasOne(x => x.Document)
                 .WithMany(x => x.Recipients)
                 .HasForeignKey(x => x.DocumentId)
@@ -264,6 +283,9 @@ public class EconomistDbContext : DbContext
                     "CK_ConditionallyFixedExpenseDocuments_TotalAmount",
                     "\"TotalAmount\" > 0"));
             entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).ValueGeneratedNever();
+            entity.Property(x => x.Id).HasColumnType("numeric(20,0)");
+            entity.Property(x => x.DocumentNumber).IsRequired().HasMaxLength(12);
             entity.Property(x => x.OperationDate).HasColumnType("date");
             entity.Property(x => x.TotalAmount).HasPrecision(18, 2);
             entity.Property(x => x.CreatedBy).HasMaxLength(200);
@@ -295,6 +317,7 @@ public class EconomistDbContext : DbContext
                         "\"Amount\" > 0");
                 });
             entity.HasKey(x => x.Id);
+            entity.Property(x => x.DocumentId).HasColumnType("numeric(20,0)");
             entity.Property(x => x.CharacteristicValue).HasPrecision(28, 8);
             entity.Property(x => x.Amount).HasPrecision(18, 2);
             entity.HasOne(x => x.Document)
@@ -308,6 +331,34 @@ public class EconomistDbContext : DbContext
             entity.HasIndex(x => x.DocumentId);
             entity.HasIndex(x => x.SubdivisionId);
             entity.HasIndex(x => new { x.DocumentId, x.SubdivisionId }).IsUnique();
+        });
+
+        modelBuilder.Entity<DocumentIdSequence>(entity =>
+        {
+            entity.ToTable("DocumentIdSequences");
+            entity.HasKey(x => x.DocumentType);
+            entity.Property(x => x.DocumentType).HasConversion<int>();
+            entity.Property(x => x.LastValue).IsConcurrencyToken();
+            entity.Property(x => x.LastValue).HasColumnType("numeric(20,0)");
+        });
+
+        modelBuilder.Entity<DocumentNumberSequence>(entity =>
+        {
+            entity.ToTable("DocumentNumberSequences");
+            entity.HasKey(x => new { x.Year, x.Prefix });
+            entity.Property(x => x.Prefix).IsRequired().HasMaxLength(2);
+            entity.Property(x => x.LastValue).IsConcurrencyToken();
+        });
+
+        modelBuilder.Entity<DocumentNumberRegistry>(entity =>
+        {
+            entity.ToTable("DocumentNumberRegistries");
+            entity.HasKey(x => x.DocumentId);
+            entity.Property(x => x.DocumentId).HasColumnType("numeric(20,0)");
+            entity.Property(x => x.DocumentType).HasConversion<int>();
+            entity.Property(x => x.Prefix).IsRequired().HasMaxLength(2);
+            entity.Property(x => x.Number).IsRequired().HasMaxLength(12);
+            entity.HasIndex(x => new { x.Year, x.Number }).IsUnique();
         });
     }
 }

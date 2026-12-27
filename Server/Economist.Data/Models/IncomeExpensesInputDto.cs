@@ -1,11 +1,13 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 using Economist.DataAccess.Entities;
 
 namespace Economist.Data.Models;
 
 public class IncomeExpensesInputDto
 {
-    public int Id { get; set; }
+    [JsonConverter(typeof(UInt64StringJsonConverter))]
+    public ulong Id { get; set; }
 
     public int SubdivisionId { get; set; }
 
@@ -14,6 +16,10 @@ public class IncomeExpensesInputDto
     public IncomeExpensesTypes TypeId { get; set; }
 
     public DateOnly OperationDate { get; set; }
+
+    public string DocumentNumber { get; set; } = string.Empty;
+
+    public int DocumentNumberYear { get; set; }
 
     public IReadOnlyList<IncomeExpensesInputLineDto> Lines { get; set; } = [];
 

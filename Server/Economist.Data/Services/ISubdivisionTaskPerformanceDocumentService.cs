@@ -10,7 +10,7 @@ public interface ISubdivisionTaskPerformanceDocumentService
         CancellationToken cancellationToken = default);
 
     Task<SubdivisionTaskPerformanceDocumentDto?> GetByIdAsync(
-        int id,
+        ulong id,
         CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<SubdivisionDto>> GetRecentSubdivisionsAsync(
@@ -23,10 +23,10 @@ public interface ISubdivisionTaskPerformanceDocumentService
         string? createdBy = null);
 
     Task<SubdivisionTaskPerformanceDocumentDto?> UpdateAsync(
-        int id,
+        ulong id,
         SaveSubdivisionTaskPerformanceDocumentDto model,
         CancellationToken cancellationToken = default,
         string? updatedBy = null);
 
-    Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default);
+    Task<bool> DeleteAsync(ulong id, CancellationToken cancellationToken = default);
 }
