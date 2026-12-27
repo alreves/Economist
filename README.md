@@ -23,7 +23,7 @@ ASP.NET Core microservices with EF Core + PostgreSQL, a separate OpenIddict auth
 - `Economist.Data.Tests` — unit tests for services (xUnit + EF Core InMemory)
 - `Articles.Api.Tests` — article cache and invalidation tests (xUnit + EF Core InMemory)
 - `UserSettings.Api.Tests` — user settings isolation and validation tests
-- `Api.Tests` — controller unit tests (xUnit + Moq) and API integration tests (WebApplicationFactory)
+- `Api.Tests` — API integration tests (WebApplicationFactory)
 - `Economist.slnx` — solution file
 - `Client/` — Vue 3 + Vite web UI (subdivisions, income/expense articles and monthly records)
 - `Dockerfile`, `Auth.Dockerfile`, `Organization.Dockerfile`, `Articles.Dockerfile`, `UserSettings.Dockerfile`, `FixedExpenses.Dockerfile`, `Register.Dockerfile`, `Client/Dockerfile` / `docker-compose.yml` — containerized run with PostgreSQL, Redis and Kafka
@@ -93,7 +93,7 @@ The `Auth` server is a standalone OpenIddict authorization server:
   transaction. A pair can have only one value for the same effective date.
 - Documents store the user who created them and the user who last edited them.
   These audit fields belong to the document only and are not copied to the register.
-- `GET /api/subdivision-characteristic-register?asOfDate=2026-12-25` returns the
+- `GET /organization-api/api/subdivision-characteristic-register?asOfDate=2026-12-25` returns the
   latest value effective on that date for every subdivision / characteristic
   pair. Without `asOfDate`, the endpoint returns the complete history.
 - The UI at `/subdivision-characteristics` combines the characteristic
@@ -276,7 +276,7 @@ The Vite dev server also checks `/api/account/me` before serving the UI, proxies
 - The web client calls it through `/organization-api`, which nginx and Vite proxy to the organization service with the user's JWT.
 - The main API resolves subdivisions, characteristics and characteristic values through `IOrganizationDirectoryClient`. Production uses an HTTP client and forwards the current user's authorization header.
 - Main documents keep subdivision and characteristic identifiers plus name snapshots, but no database foreign keys cross the service boundary.
-- During this first extraction phase, legacy organization tables and endpoints remain in the main database and codebase for rollback and compatibility. Active client and document workflows use the new microservice.
+- Legacy organization tables and application services remain in the main database and codebase for rollback compatibility. The unused HTTP controllers were removed from `Api`; active client and document workflows use the organization microservice.
 
 ## Articles microservice
 

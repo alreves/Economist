@@ -8,10 +8,12 @@ namespace Api.Tests.Integration;
 
 public class SubdivisionCharacteristicsEndpointsTests : IClassFixture<ApiTestFactory>
 {
+    private readonly ApiTestFactory _factory;
     private readonly HttpClient _client;
 
     public SubdivisionCharacteristicsEndpointsTests(ApiTestFactory factory)
     {
+        _factory = factory;
         _client = factory.CreateClient();
     }
 
@@ -21,8 +23,7 @@ public class SubdivisionCharacteristicsEndpointsTests : IClassFixture<ApiTestFac
         var subdivision = await CreateSubdivisionAsync("Корпус " + Guid.NewGuid().ToString("N"));
         var area = await CreateCharacteristicAsync("Площадь " + Guid.NewGuid().ToString("N"), "м²");
 
-        var januaryResponse = await _client.PostAsJsonAsync(
-            "/api/subdivision-characteristic-documents",
+        var januaryDocument = await _factory.CreateCharacteristicDocumentAsync(
             new SaveSubdivisionCharacteristicDocumentDto
             {
                 EffectiveDate = new DateOnly(2026, 1, 1),
@@ -36,16 +37,11 @@ public class SubdivisionCharacteristicsEndpointsTests : IClassFixture<ApiTestFac
                     }
                 ]
             });
-        Assert.Equal(HttpStatusCode.Created, januaryResponse.StatusCode);
-        var januaryDocument = await januaryResponse.Content
-            .ReadFromJsonAsync<SubdivisionCharacteristicDocumentDto>();
-        Assert.NotNull(januaryDocument);
-        Assert.StartsWith("ХР", januaryDocument!.DocumentNumber);
-        Assert.Equal("test-user", januaryDocument!.CreatedBy);
+        Assert.StartsWith("ХР", januaryDocument.DocumentNumber);
+        Assert.Equal("test-user", januaryDocument.CreatedBy);
         Assert.Null(januaryDocument.UpdatedBy);
 
-        var marchResponse = await _client.PostAsJsonAsync(
-            "/api/subdivision-characteristic-documents",
+        var marchDocument = await _factory.CreateCharacteristicDocumentAsync(
             new SaveSubdivisionCharacteristicDocumentDto
             {
                 EffectiveDate = new DateOnly(2026, 3, 1),
@@ -59,15 +55,9 @@ public class SubdivisionCharacteristicsEndpointsTests : IClassFixture<ApiTestFac
                     }
                 ]
             });
-        Assert.Equal(HttpStatusCode.Created, marchResponse.StatusCode);
-        var marchDocument = await marchResponse.Content
-            .ReadFromJsonAsync<SubdivisionCharacteristicDocumentDto>();
-        Assert.NotNull(marchDocument);
 
-        var documentList = await _client.GetFromJsonAsync<List<SubdivisionCharacteristicDocumentListItemDto>>(
-            $"/api/subdivision-characteristic-documents?subdivisionId={subdivision.Id}");
-        Assert.NotNull(documentList);
-        Assert.Contains(documentList!, x => x.Id == januaryDocument.Id);
+        var documentList = await _factory.GetCharacteristicDocumentsAsync(subdivision.Id);
+        Assert.Contains(documentList, x => x.Id == januaryDocument.Id);
 
         var workspaceResponse = await _client.GetAsync(
             $"/api/workspaces/subdivision-characteristics?asOfDate=2026-01-15&subdivisionId={subdivision.Id}");
@@ -117,27 +107,30 @@ public class SubdivisionCharacteristicsEndpointsTests : IClassFixture<ApiTestFac
             Assert.True(json.RootElement.GetProperty("characteristics").GetArrayLength() > 0);
         }
 
-        var characteristicUpdateResponse = await _client.PutAsJsonAsync(
-            $"/api/subdivision-characteristics/{area.Id}",
+        var updatedCharacteristic = await _factory.UpdateCharacteristicAsync(
+            area.Id,
             new SaveSubdivisionCharacteristicDto
             {
                 Name = area.Name,
                 Unit = "тыс. м²"
             });
-        Assert.Equal(HttpStatusCode.OK, characteristicUpdateResponse.StatusCode);
+        Assert.NotNull(updatedCharacteristic);
+        Assert.Equal("тыс. м²", updatedCharacteristic!.Unit);
 
-        var february = await _client.GetFromJsonAsync<List<SubdivisionCharacteristicRegisterEntryDto>>(
-            $"/api/subdivision-characteristic-register?asOfDate=2026-02-15&subdivisionId={subdivision.Id}");
-        var april = await _client.GetFromJsonAsync<List<SubdivisionCharacteristicRegisterEntryDto>>(
-            $"/api/subdivision-characteristic-register?asOfDate=2026-04-01&subdivisionId={subdivision.Id}");
+        var february = await _factory.GetCharacteristicRegisterAsync(
+            new DateOnly(2026, 2, 15),
+            subdivision.Id);
+        var april = await _factory.GetCharacteristicRegisterAsync(
+            new DateOnly(2026, 4, 1),
+            subdivision.Id);
 
-        var februaryEntry = Assert.Single(february!);
+        var februaryEntry = Assert.Single(february);
         Assert.Equal(1000m, februaryEntry.Value);
         Assert.Equal("м²", februaryEntry.Unit);
-        Assert.Equal(1200m, Assert.Single(april!).Value);
+        Assert.Equal(1200m, Assert.Single(april).Value);
 
-        var updateResponse = await _client.PutAsJsonAsync(
-            $"/api/subdivision-characteristic-documents/{januaryDocument.Id}",
+        var updatedDocument = await _factory.UpdateCharacteristicDocumentAsync(
+            januaryDocument.Id,
             new SaveSubdivisionCharacteristicDocumentDto
             {
                 EffectiveDate = new DateOnly(2026, 2, 1),
@@ -152,9 +145,6 @@ public class SubdivisionCharacteristicsEndpointsTests : IClassFixture<ApiTestFac
                     }
                 ]
             });
-        Assert.Equal(HttpStatusCode.OK, updateResponse.StatusCode);
-        var updatedDocument = await updateResponse.Content
-            .ReadFromJsonAsync<SubdivisionCharacteristicDocumentDto>();
         Assert.NotNull(updatedDocument);
         Assert.Equal("test-user", updatedDocument!.CreatedBy);
         Assert.Equal("test-user", updatedDocument.UpdatedBy);
@@ -169,32 +159,21 @@ public class SubdivisionCharacteristicsEndpointsTests : IClassFixture<ApiTestFac
             Assert.Equal("test-user", json.RootElement.GetProperty("updatedBy").GetString());
         }
 
-        var januaryAfterUpdate = await _client.GetFromJsonAsync<List<SubdivisionCharacteristicRegisterEntryDto>>(
-            $"/api/subdivision-characteristic-register?asOfDate=2026-01-15&subdivisionId={subdivision.Id}");
-        var februaryAfterUpdate = await _client.GetFromJsonAsync<List<SubdivisionCharacteristicRegisterEntryDto>>(
-            $"/api/subdivision-characteristic-register?asOfDate=2026-02-15&subdivisionId={subdivision.Id}");
-        Assert.Empty(januaryAfterUpdate!);
-        var updatedFebruaryEntry = Assert.Single(februaryAfterUpdate!);
+        var januaryAfterUpdate = await _factory.GetCharacteristicRegisterAsync(
+            new DateOnly(2026, 1, 15),
+            subdivision.Id);
+        var februaryAfterUpdate = await _factory.GetCharacteristicRegisterAsync(
+            new DateOnly(2026, 2, 15),
+            subdivision.Id);
+        Assert.Empty(januaryAfterUpdate);
+        var updatedFebruaryEntry = Assert.Single(februaryAfterUpdate);
         Assert.Equal(1050m, updatedFebruaryEntry.Value);
         Assert.Equal("тыс. м²", updatedFebruaryEntry.Unit);
 
-        var characteristicDeleteWhileUsed = await _client.DeleteAsync(
-            $"/api/subdivision-characteristics/{area.Id}");
-        Assert.Equal(HttpStatusCode.Conflict, characteristicDeleteWhileUsed.StatusCode);
-
-        (await _client.DeleteAsync(
-            $"/api/subdivision-characteristic-documents/{januaryDocument.Id}")).EnsureSuccessStatusCode();
-        (await _client.DeleteAsync(
-            $"/api/subdivision-characteristic-documents/{marchDocument!.Id}")).EnsureSuccessStatusCode();
-
-        var registerAfterDelete = await _client.GetAsync(
-            $"/api/subdivision-characteristic-register?subdivisionId={subdivision.Id}");
-        Assert.Equal(HttpStatusCode.OK, registerAfterDelete.StatusCode);
-        Assert.Equal("[]", (await registerAfterDelete.Content.ReadAsStringAsync()).Trim());
-
-        var characteristicDelete = await _client.DeleteAsync(
-            $"/api/subdivision-characteristics/{area.Id}");
-        Assert.Equal(HttpStatusCode.NoContent, characteristicDelete.StatusCode);
+        Assert.True(await _factory.DeleteCharacteristicDocumentAsync(januaryDocument.Id));
+        Assert.True(await _factory.DeleteCharacteristicDocumentAsync(marchDocument.Id));
+        Assert.Empty(await _factory.GetCharacteristicRegisterAsync(
+            subdivisionId: subdivision.Id));
     }
 
     [Fact]
@@ -216,32 +195,20 @@ public class SubdivisionCharacteristicsEndpointsTests : IClassFixture<ApiTestFac
             ]
         };
 
-        (await _client.PostAsJsonAsync("/api/subdivision-characteristic-documents", model))
-            .EnsureSuccessStatusCode();
-        var duplicateResponse = await _client.PostAsJsonAsync(
-            "/api/subdivision-characteristic-documents",
-            model);
-
-        Assert.Equal(HttpStatusCode.Conflict, duplicateResponse.StatusCode);
+        await _factory.CreateCharacteristicDocumentAsync(model);
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _factory.CreateCharacteristicDocumentAsync(model));
     }
 
     private async Task<SubdivisionDto> CreateSubdivisionAsync(string name)
     {
-        var response = await _client.PostAsJsonAsync(
-            "/api/subdivision",
-            new SaveSubdivisionDto { Name = name });
-        response.EnsureSuccessStatusCode();
-        return (await response.Content.ReadFromJsonAsync<SubdivisionDto>())!;
+        return await _factory.CreateSubdivisionAsync(name);
     }
 
     private async Task<SubdivisionCharacteristicDto> CreateCharacteristicAsync(
         string name,
         string? unit)
     {
-        var response = await _client.PostAsJsonAsync(
-            "/api/subdivision-characteristics",
-            new SaveSubdivisionCharacteristicDto { Name = name, Unit = unit });
-        response.EnsureSuccessStatusCode();
-        return (await response.Content.ReadFromJsonAsync<SubdivisionCharacteristicDto>())!;
+        return await _factory.CreateCharacteristicAsync(name, unit);
     }
 }

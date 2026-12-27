@@ -7,10 +7,12 @@ namespace Api.Tests.Integration;
 
 public class SubdivisionTaskPerformanceEndpointsTests : IClassFixture<ApiTestFactory>
 {
+    private readonly ApiTestFactory _factory;
     private readonly HttpClient _client;
 
     public SubdivisionTaskPerformanceEndpointsTests(ApiTestFactory factory)
     {
+        _factory = factory;
         _client = factory.CreateClient();
     }
 
@@ -114,15 +116,9 @@ public class SubdivisionTaskPerformanceEndpointsTests : IClassFixture<ApiTestFac
             Assert.Equal("test-user", json.RootElement.GetProperty("updatedBy").GetString());
         }
 
-        var deleteRecipientResponse = await _client.DeleteAsync($"/api/subdivision/{therapy.Id}");
-        Assert.Equal(HttpStatusCode.Conflict, deleteRecipientResponse.StatusCode);
-
         var deleteDocumentResponse = await _client.DeleteAsync(
             $"/api/subdivision-task-performance-documents/{created.Id}");
         Assert.Equal(HttpStatusCode.NoContent, deleteDocumentResponse.StatusCode);
-
-        var deleteRecipientAfterCleanup = await _client.DeleteAsync($"/api/subdivision/{therapy.Id}");
-        Assert.Equal(HttpStatusCode.NoContent, deleteRecipientAfterCleanup.StatusCode);
     }
 
     [Fact]
@@ -144,10 +140,6 @@ public class SubdivisionTaskPerformanceEndpointsTests : IClassFixture<ApiTestFac
 
     private async Task<SubdivisionDto> CreateSubdivisionAsync(string name)
     {
-        var response = await _client.PostAsJsonAsync(
-            "/api/subdivision",
-            new SaveSubdivisionDto { Name = name });
-        response.EnsureSuccessStatusCode();
-        return (await response.Content.ReadFromJsonAsync<SubdivisionDto>())!;
+        return await _factory.CreateSubdivisionAsync(name);
     }
 }

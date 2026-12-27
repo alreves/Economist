@@ -8,10 +8,12 @@ namespace Api.Tests.Integration;
 
 public class ConditionallyFixedExpenseEndpointsTests : IClassFixture<ApiTestFactory>
 {
+    private readonly ApiTestFactory _factory;
     private readonly HttpClient _client;
 
     public ConditionallyFixedExpenseEndpointsTests(ApiTestFactory factory)
     {
+        _factory = factory;
         _client = factory.CreateClient();
     }
 
@@ -142,24 +144,14 @@ public class ConditionallyFixedExpenseEndpointsTests : IClassFixture<ApiTestFact
 
     private async Task<SubdivisionDto> CreateSubdivisionAsync(string name)
     {
-        var response = await _client.PostAsJsonAsync(
-            "/api/subdivision",
-            new SaveSubdivisionDto { Name = name });
-        response.EnsureSuccessStatusCode();
-        return (await response.Content.ReadFromJsonAsync<SubdivisionDto>())!;
+        return await _factory.CreateSubdivisionAsync(name);
     }
 
     private async Task<SubdivisionCharacteristicDto> CreateCharacteristicAsync()
     {
-        var response = await _client.PostAsJsonAsync(
-            "/api/subdivision-characteristics",
-            new SaveSubdivisionCharacteristicDto
-            {
-                Name = "Площадь " + Guid.NewGuid().ToString("N"),
-                Unit = "м²"
-            });
-        response.EnsureSuccessStatusCode();
-        return (await response.Content.ReadFromJsonAsync<SubdivisionCharacteristicDto>())!;
+        return await _factory.CreateCharacteristicAsync(
+            "Площадь " + Guid.NewGuid().ToString("N"),
+            "м²");
     }
 
     private async Task CreateCharacteristicValuesAsync(
@@ -167,8 +159,7 @@ public class ConditionallyFixedExpenseEndpointsTests : IClassFixture<ApiTestFact
         int firstSubdivisionId,
         int secondSubdivisionId)
     {
-        var response = await _client.PostAsJsonAsync(
-            "/api/subdivision-characteristic-documents",
+        await _factory.CreateCharacteristicDocumentAsync(
             new SaveSubdivisionCharacteristicDocumentDto
             {
                 EffectiveDate = new DateOnly(2026, 1, 1),
@@ -188,7 +179,6 @@ public class ConditionallyFixedExpenseEndpointsTests : IClassFixture<ApiTestFact
                     }
                 ]
             });
-        response.EnsureSuccessStatusCode();
     }
 
     private async Task<IncomeExpensesItemDto> CreateExpenseArticleAsync()

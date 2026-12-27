@@ -8,10 +8,12 @@ namespace Api.Tests.Integration;
 
 public class IncomeExpensesInputsEndpointsTests : IClassFixture<ApiTestFactory>
 {
+    private readonly ApiTestFactory _factory;
     private readonly HttpClient _client;
 
     public IncomeExpensesInputsEndpointsTests(ApiTestFactory factory)
     {
+        _factory = factory;
         _client = factory.CreateClient();
     }
 
@@ -267,7 +269,7 @@ public class IncomeExpensesInputsEndpointsTests : IClassFixture<ApiTestFactory>
     }
 
     [Fact]
-    public async Task RegisterProtectsUsedSubdivisionAndArticles()
+    public async Task RegisterProtectsUsedArticles()
     {
         var subdivision = await CreateSubdivisionAsync("Хирургия");
         var folder = await CreateFolderAsync("Затраты");
@@ -277,9 +279,6 @@ public class IncomeExpensesInputsEndpointsTests : IClassFixture<ApiTestFactory>
             article.Id,
             IncomeExpensesTypes.Expenses,
             new DateOnly(2026, 12, 5));
-
-        var subdivisionDelete = await _client.DeleteAsync($"/api/subdivision/{subdivision.Id}");
-        Assert.Equal(HttpStatusCode.Conflict, subdivisionDelete.StatusCode);
 
         var articleUpdate = await _client.PutAsJsonAsync(
             $"/api/income-expenses-items/{article.Id}",
@@ -299,19 +298,11 @@ public class IncomeExpensesInputsEndpointsTests : IClassFixture<ApiTestFactory>
 
         var articleDelete = await _client.DeleteAsync($"/api/income-expenses-items/{folder.Id}");
         Assert.Equal(HttpStatusCode.NoContent, articleDelete.StatusCode);
-
-        var subdivisionDeleteAfterCleanup = await _client.DeleteAsync($"/api/subdivision/{subdivision.Id}");
-        Assert.Equal(HttpStatusCode.NoContent, subdivisionDeleteAfterCleanup.StatusCode);
     }
 
     private async Task<SubdivisionDto> CreateSubdivisionAsync(string name)
     {
-        var response = await _client.PostAsJsonAsync(
-            "/api/subdivision",
-            new SaveSubdivisionDto { Name = $"{name} {Guid.NewGuid():N}" });
-        response.EnsureSuccessStatusCode();
-
-        return (await response.Content.ReadFromJsonAsync<SubdivisionDto>())!;
+        return await _factory.CreateSubdivisionAsync($"{name} {Guid.NewGuid():N}");
     }
 
     private async Task<IncomeExpensesItemDto> CreateArticleAsync(

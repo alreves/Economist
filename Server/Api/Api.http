@@ -1,36 +1,17 @@
-@Api_HostAddress = http://localhost:5033
+@Api_HostAddress = http://localhost:8080
 
-GET {{Api_HostAddress}}/api/subdivision
+GET {{Api_HostAddress}}/health
 Accept: application/json
 
 ###
 
-GET {{Api_HostAddress}}/api/subdivision/1
+GET {{Api_HostAddress}}/api/workspaces/subdivision-hierarchy
 Accept: application/json
 
 ###
 
-POST {{Api_HostAddress}}/api/subdivision
-Content-Type: application/json
-
-{
-  "name": "IT",
-  "description": "IT department"
-}
-
-###
-
-PUT {{Api_HostAddress}}/api/subdivision/1
-Content-Type: application/json
-
-{
-  "name": "IT-2",
-  "description": "Updated IT department"
-}
-
-###
-
-DELETE {{Api_HostAddress}}/api/subdivision/1
+GET {{Api_HostAddress}}/api/workspaces/subdivision-characteristics
+Accept: application/json
 
 ###
 
