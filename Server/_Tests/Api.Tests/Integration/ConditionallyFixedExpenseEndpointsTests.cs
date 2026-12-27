@@ -39,6 +39,7 @@ public class ConditionallyFixedExpenseEndpointsTests : IClassFixture<ApiTestFact
             .ReadFromJsonAsync<ConditionallyFixedExpenseDocumentDto>();
         Assert.NotNull(created);
         Assert.Equal(2, created!.Allocations.Count);
+        Assert.StartsWith("УП", created.DocumentNumber);
         Assert.Equal(400m, created.Allocations.Single(x => x.SubdivisionId == first.Id).Amount);
         Assert.Equal(600m, created.Allocations.Single(x => x.SubdivisionId == second.Id).Amount);
         Assert.Equal("test-user", created.CreatedBy);
@@ -49,6 +50,9 @@ public class ConditionallyFixedExpenseEndpointsTests : IClassFixture<ApiTestFact
         Assert.All(register!, entry =>
         {
             Assert.Equal(IncomeExpensesTypes.Expenses, entry.TypeId);
+            Assert.Equal(DocumentType.ConditionallyFixedExpense, entry.DocumentType);
+            Assert.Equal(created.Id, entry.DocumentId);
+            Assert.Equal(created.DocumentNumber, entry.DocumentNumber);
             Assert.Equal(created.Id, entry.ConditionallyFixedExpenseDocumentId);
             Assert.Null(entry.InputId);
         });

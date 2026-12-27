@@ -34,9 +34,9 @@ public class ConditionallyFixedExpenseDocumentsController : ControllerBase
         }
     }
 
-    [HttpGet("{id:int}")]
+    [HttpGet("{id:long}")]
     public async Task<ActionResult<ConditionallyFixedExpenseDocumentDto>> GetById(
-        int id,
+        ulong id,
         CancellationToken cancellationToken)
     {
         var document = await _service.GetByIdAsync(id, cancellationToken);
@@ -67,9 +67,9 @@ public class ConditionallyFixedExpenseDocumentsController : ControllerBase
         }
     }
 
-    [HttpPut("{id:int}")]
+    [HttpPut("{id:long}")]
     public async Task<ActionResult<ConditionallyFixedExpenseDocumentDto>> Update(
-        int id,
+        ulong id,
         SaveConditionallyFixedExpenseDocumentDto model,
         CancellationToken cancellationToken)
     {
@@ -93,8 +93,8 @@ public class ConditionallyFixedExpenseDocumentsController : ControllerBase
         }
     }
 
-    [HttpDelete("{id:int}")]
-    public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
+    [HttpDelete("{id:long}")]
+    public async Task<IActionResult> Delete(ulong id, CancellationToken cancellationToken)
     {
         var deleted = await _service.DeleteAsync(id, cancellationToken);
         return deleted ? NoContent() : NotFound();

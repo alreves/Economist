@@ -78,6 +78,13 @@ public class IncomeExpensesRegisterService : IIncomeExpensesRegisterService
     private static IncomeExpensesRegisterEntryDto MapToDto(IncomeExpensesRegisterEntry entry) => new()
     {
         Id = entry.Id,
+        DocumentType = entry.DocumentType,
+        DocumentId = entry.InputLine?.InputId
+            ?? entry.ConditionallyFixedExpenseAllocation?.DocumentId
+            ?? 0,
+        DocumentNumber = entry.InputLine?.Input.DocumentNumber
+            ?? entry.ConditionallyFixedExpenseAllocation?.Document.DocumentNumber
+            ?? string.Empty,
         InputId = entry.InputLine?.InputId,
         InputLineId = entry.InputLineId,
         ConditionallyFixedExpenseDocumentId =

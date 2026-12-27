@@ -1,12 +1,18 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 
 namespace Economist.Data.Models;
 
 public class SubdivisionCharacteristicDocumentDto
 {
-    public int Id { get; set; }
+    [JsonConverter(typeof(UInt64StringJsonConverter))]
+    public ulong Id { get; set; }
 
     public DateOnly EffectiveDate { get; set; }
+
+    public string DocumentNumber { get; set; } = string.Empty;
+
+    public int DocumentNumberYear { get; set; }
 
     public IReadOnlyList<SubdivisionCharacteristicDocumentLineDto> Lines { get; set; } = [];
 

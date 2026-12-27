@@ -12,7 +12,7 @@ public interface IIncomeExpensesInputService
         IncomeExpensesTypes? typeId = null,
         CancellationToken cancellationToken = default);
 
-    Task<IncomeExpensesInputDto?> GetByIdAsync(int id, CancellationToken cancellationToken = default);
+    Task<IncomeExpensesInputDto?> GetByIdAsync(ulong id, CancellationToken cancellationToken = default);
 
     Task<IncomeExpensesInputDto> CreateAsync(
         SaveIncomeExpensesInputDto model,
@@ -20,10 +20,10 @@ public interface IIncomeExpensesInputService
         string? createdBy = null);
 
     Task<IncomeExpensesInputDto?> UpdateAsync(
-        int id,
+        ulong id,
         SaveIncomeExpensesInputDto model,
         CancellationToken cancellationToken = default,
         string? updatedBy = null);
 
-    Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default);
+    Task<bool> DeleteAsync(ulong id, CancellationToken cancellationToken = default);
 }

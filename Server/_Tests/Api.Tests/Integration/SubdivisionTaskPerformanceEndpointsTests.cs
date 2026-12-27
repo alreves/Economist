@@ -33,6 +33,7 @@ public class SubdivisionTaskPerformanceEndpointsTests : IClassFixture<ApiTestFac
         var created = await createResponse.Content
             .ReadFromJsonAsync<SubdivisionTaskPerformanceDocumentDto>();
         Assert.NotNull(created);
+        Assert.StartsWith("ЗД", created!.DocumentNumber);
         Assert.Equal(2, created!.Recipients.Count);
         Assert.Equal("test-user", created.CreatedBy);
         Assert.Null(created.UpdatedBy);

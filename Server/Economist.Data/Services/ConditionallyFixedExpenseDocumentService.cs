@@ -11,10 +11,17 @@ public class ConditionallyFixedExpenseDocumentService
     private const decimal MaxTotalAmount = 999_999_999_999.99m;
 
     private readonly EconomistDbContext _dbContext;
+    private readonly IDocumentIdService _documentIdService;
+    private readonly IDocumentNumberService _documentNumberService;
 
-    public ConditionallyFixedExpenseDocumentService(EconomistDbContext dbContext)
+    public ConditionallyFixedExpenseDocumentService(
+        EconomistDbContext dbContext,
+        IDocumentIdService? documentIdService = null,
+        IDocumentNumberService? documentNumberService = null)
     {
         _dbContext = dbContext;
+        _documentIdService = documentIdService ?? new DocumentIdService(dbContext);
+        _documentNumberService = documentNumberService ?? new DocumentNumberService(dbContext);
     }
 
     public async Task<IReadOnlyList<ConditionallyFixedExpenseDocumentDto>> GetByMonthAsync(
@@ -36,7 +43,7 @@ public class ConditionallyFixedExpenseDocumentService
     }
 
     public async Task<ConditionallyFixedExpenseDocumentDto?> GetByIdAsync(
-        int id,
+        ulong id,
         CancellationToken cancellationToken = default)
     {
         var document = await DetailsQuery()
@@ -61,10 +68,20 @@ public class ConditionallyFixedExpenseDocumentService
             subdivisions,
             cancellationToken);
         var shares = CalculateShares(model, characteristicValues);
+        var documentId = await _documentIdService.CreateDocumentIdAsync(
+            DocumentType.ConditionallyFixedExpense,
+            cancellationToken);
+        var documentNumber = await _documentNumberService.CreateDocumentNumberAsync(
+            documentId,
+            DocumentType.ConditionallyFixedExpense,
+            cancellationToken: cancellationToken);
         var now = DateTime.UtcNow;
         var document = new ConditionallyFixedExpenseDocument
         {
+            Id = documentId,
             OperationDate = model.OperationDate,
+            DocumentNumber = documentNumber.Number,
+            DocumentNumberYear = documentNumber.Year,
             ArticleId = article.Id,
             Article = article,
             CharacteristicId = characteristic.Id,
@@ -91,7 +108,7 @@ public class ConditionallyFixedExpenseDocumentService
     }
 
     public async Task<ConditionallyFixedExpenseDocumentDto?> UpdateAsync(
-        int id,
+        ulong id,
         SaveConditionallyFixedExpenseDocumentDto model,
         CancellationToken cancellationToken = default,
         string? updatedBy = null)
@@ -153,7 +170,7 @@ public class ConditionallyFixedExpenseDocumentService
     }
 
     public async Task<bool> DeleteAsync(
-        int id,
+        ulong id,
         CancellationToken cancellationToken = default)
     {
         var document = await TrackedDetailsQuery()
@@ -345,6 +362,7 @@ public class ConditionallyFixedExpenseDocumentService
         };
         allocation.RegisterEntry = new IncomeExpensesRegisterEntry
         {
+            DocumentType = DocumentType.ConditionallyFixedExpense,
             ConditionallyFixedExpenseAllocation = allocation,
             SubdivisionId = subdivision.Id,
             Subdivision = subdivision,
@@ -437,6 +455,8 @@ public class ConditionallyFixedExpenseDocumentService
     {
         Id = document.Id,
         OperationDate = document.OperationDate,
+        DocumentNumber = document.DocumentNumber,
+        DocumentNumberYear = document.DocumentNumberYear,
         ArticleId = document.ArticleId,
         ArticleName = document.Article.Name,
         CharacteristicId = document.CharacteristicId,

@@ -41,9 +41,9 @@ public class IncomeExpensesInputsController : ControllerBase
         }
     }
 
-    [HttpGet("{id:int}")]
+    [HttpGet("{id:long}")]
     public async Task<ActionResult<IncomeExpensesInputDto>> GetById(
-        int id,
+        ulong id,
         CancellationToken cancellationToken)
     {
         var input = await _inputService.GetByIdAsync(id, cancellationToken);
@@ -74,9 +74,9 @@ public class IncomeExpensesInputsController : ControllerBase
         }
     }
 
-    [HttpPut("{id:int}")]
+    [HttpPut("{id:long}")]
     public async Task<ActionResult<IncomeExpensesInputDto>> Update(
-        int id,
+        ulong id,
         SaveIncomeExpensesInputDto model,
         CancellationToken cancellationToken)
     {
@@ -100,8 +100,8 @@ public class IncomeExpensesInputsController : ControllerBase
         }
     }
 
-    [HttpDelete("{id:int}")]
-    public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
+    [HttpDelete("{id:long}")]
+    public async Task<IActionResult> Delete(ulong id, CancellationToken cancellationToken)
     {
         var deleted = await _inputService.DeleteAsync(id, cancellationToken);
         return deleted ? NoContent() : NotFound();

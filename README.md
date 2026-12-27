@@ -53,6 +53,9 @@ The `Auth` server is a standalone OpenIddict authorization server:
   Both document types feed the same combined register.
 - Register entries keep the article type (income or expense) as it was when the
   operation was registered, so later catalog changes do not rewrite history.
+- Every register entry has an explicit source document type and document ID.
+  The UI distinguishes income inputs, expense inputs, and conditionally fixed
+  expenses even when their numeric IDs are equal.
 - `GET /api/income-expenses-inputs?year=2026&month=12` returns editable input
   documents; `GET /api/income-expenses-register?year=2026&month=12` returns the
   generated register within strict calendar-month boundaries.
@@ -108,6 +111,25 @@ The `Auth` server is a standalone OpenIddict authorization server:
   allocation and retain the characteristic value snapshot used for the split.
 - Editing or deleting the document synchronously recalculates or removes its
   generated register entries.
+
+## Document identifiers
+
+- All document primary keys and document references use 64-bit unsigned
+  `ulong` values, stored as PostgreSQL `numeric(20,0)`.
+- The upper 10 bits (`63..54`) store `DocumentType`; bits `53..0` store the
+  local document number. All 1024 type codes are available because document
+  IDs are treated as a bit field rather than a positive sequential number.
+- `DocumentIdService` allocates encoded IDs and extracts the type and local
+  number. Counters are persisted per document type in `DocumentIdSequences`.
+- `DocumentNumberService` assigns a human-readable number consisting of a
+  two-letter Russian prefix and a six-digit sequence: `ВД`, `ВР`, `УП`, `ХР`, or
+  `ЗД`. Counters are stored per calendar year and prefix, reset on January 1,
+  and issued numbers are uniquely registered in `DocumentNumberRegistries`.
+- The `DocumentType` enum currently covers income/expense inputs,
+  conditionally fixed expenses, characteristic documents, and internal task
+  performance documents.
+- 64-bit document IDs are serialized as JSON strings so browsers do not lose
+  precision after parsing JavaScript numbers.
 
 ## Docker
 

@@ -36,6 +36,7 @@ const formError = ref('')
 const selectedMonth = ref(currentMonth())
 const showForm = ref(false)
 const editingId = ref(null)
+const editingNumber = ref('')
 const form = reactive({
   periodMonth: '',
   executorId: '',
@@ -114,6 +115,7 @@ function createRecipientRow(subdivisionId = null) {
 
 function openCreate() {
   editingId.value = null
+  editingNumber.value = ''
   form.periodMonth = selectedMonth.value
   form.executorId = preferredSubdivisionId()
   form.recipients = [createRecipientRow()]
@@ -123,6 +125,7 @@ function openCreate() {
 
 function openEdit(document) {
   editingId.value = document.id
+  editingNumber.value = document.documentNumber
   form.periodMonth = document.periodMonth.slice(0, 7)
   form.executorId = document.executorSubdivisionId
   form.recipients = document.recipients.map((item) =>
@@ -135,6 +138,7 @@ function openEdit(document) {
 function closeForm() {
   showForm.value = false
   editingId.value = null
+  editingNumber.value = ''
   form.recipients = []
   formError.value = ''
 }
@@ -200,7 +204,7 @@ async function save() {
 }
 
 async function remove(document) {
-  const label = `${document.executorSubdivisionName}, ${formatPeriod(document.periodMonth)}`
+  const label = `${document.documentNumber}, ${document.executorSubdivisionName}, ${formatPeriod(document.periodMonth)}`
   if (!confirm(`Удалить документ выполнения задач: ${label}?`)) return
 
   error.value = ''
@@ -268,7 +272,7 @@ onMounted(initialize)
         </thead>
         <tbody>
           <tr v-for="document in documents" :key="document.id">
-            <td class="nowrap">№{{ document.id }}</td>
+            <td class="nowrap">{{ document.documentNumber }}</td>
             <td class="nowrap period-cell">{{ formatPeriod(document.periodMonth) }}</td>
             <td>{{ document.executorSubdivisionName }}</td>
             <td class="count-cell" :title="recipientNames(document)">
@@ -319,7 +323,7 @@ onMounted(initialize)
         >
           <div class="modal-header">
             <h2 id="task-document-title" class="modal-title">
-              {{ editingId === null ? 'Новый документ' : `Документ №${editingId}` }}
+              {{ editingId === null ? 'Новый документ' : `Документ ${editingNumber}` }}
             </h2>
             <button
               class="icon-button modal-close"

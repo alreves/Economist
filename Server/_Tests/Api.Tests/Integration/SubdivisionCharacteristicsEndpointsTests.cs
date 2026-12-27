@@ -38,6 +38,7 @@ public class SubdivisionCharacteristicsEndpointsTests : IClassFixture<ApiTestFac
         var januaryDocument = await januaryResponse.Content
             .ReadFromJsonAsync<SubdivisionCharacteristicDocumentDto>();
         Assert.NotNull(januaryDocument);
+        Assert.StartsWith("ХР", januaryDocument!.DocumentNumber);
         Assert.Equal("test-user", januaryDocument!.CreatedBy);
         Assert.Null(januaryDocument.UpdatedBy);
 

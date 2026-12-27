@@ -10,10 +10,17 @@ public class IncomeExpensesInputService : IIncomeExpensesInputService
     private const decimal MaxAmount = 999_999_999_999.99m;
 
     private readonly EconomistDbContext _dbContext;
+    private readonly IDocumentIdService _documentIdService;
+    private readonly IDocumentNumberService _documentNumberService;
 
-    public IncomeExpensesInputService(EconomistDbContext dbContext)
+    public IncomeExpensesInputService(
+        EconomistDbContext dbContext,
+        IDocumentIdService? documentIdService = null,
+        IDocumentNumberService? documentNumberService = null)
     {
         _dbContext = dbContext;
+        _documentIdService = documentIdService ?? new DocumentIdService(dbContext);
+        _documentNumberService = documentNumberService ?? new DocumentNumberService(dbContext);
     }
 
     public async Task<IReadOnlyList<IncomeExpensesInputDto>> GetByMonthAsync(
@@ -54,7 +61,7 @@ public class IncomeExpensesInputService : IIncomeExpensesInputService
     }
 
     public async Task<IncomeExpensesInputDto?> GetByIdAsync(
-        int id,
+        ulong id,
         CancellationToken cancellationToken = default)
     {
         var input = await InputDetailsQuery()
@@ -71,14 +78,25 @@ public class IncomeExpensesInputService : IIncomeExpensesInputService
         ValidateModel(model);
         var subdivision = await ResolveSubdivisionAsync(model.SubdivisionId, cancellationToken);
         var articles = await ResolveArticlesAsync(model.Lines, model.TypeId, cancellationToken);
+        var documentId = await _documentIdService.CreateDocumentIdAsync(
+            DocumentType.IncomeExpensesInput,
+            cancellationToken);
+        var documentNumber = await _documentNumberService.CreateDocumentNumberAsync(
+            documentId,
+            DocumentType.IncomeExpensesInput,
+            model.TypeId,
+            cancellationToken);
         var now = DateTime.UtcNow;
 
         var input = new IncomeExpensesInput
         {
+            Id = documentId,
             SubdivisionId = subdivision.Id,
             Subdivision = subdivision,
             TypeId = model.TypeId,
             OperationDate = model.OperationDate,
+            DocumentNumber = documentNumber.Number,
+            DocumentNumberYear = documentNumber.Year,
             CreatedAt = now,
             CreatedBy = NormalizeActor(createdBy)
         };
@@ -108,7 +126,7 @@ public class IncomeExpensesInputService : IIncomeExpensesInputService
     }
 
     public async Task<IncomeExpensesInputDto?> UpdateAsync(
-        int id,
+        ulong id,
         SaveIncomeExpensesInputDto model,
         CancellationToken cancellationToken = default,
         string? updatedBy = null)
@@ -219,7 +237,7 @@ public class IncomeExpensesInputService : IIncomeExpensesInputService
         return MapToDto(input);
     }
 
-    public async Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default)
+    public async Task<bool> DeleteAsync(ulong id, CancellationToken cancellationToken = default)
     {
         var input = await TrackedInputQuery()
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
@@ -323,6 +341,7 @@ public class IncomeExpensesInputService : IIncomeExpensesInputService
     {
         return new IncomeExpensesRegisterEntry
         {
+            DocumentType = DocumentType.IncomeExpensesInput,
             SubdivisionId = subdivision.Id,
             Subdivision = subdivision,
             ArticleId = article.Id,
@@ -368,6 +387,8 @@ public class IncomeExpensesInputService : IIncomeExpensesInputService
             SubdivisionName = input.Subdivision.Name,
             TypeId = input.TypeId,
             OperationDate = input.OperationDate,
+            DocumentNumber = input.DocumentNumber,
+            DocumentNumberYear = input.DocumentNumberYear,
             Lines = lines,
             Total = lines.Sum(x => x.Amount),
             CreatedAt = input.CreatedAt,

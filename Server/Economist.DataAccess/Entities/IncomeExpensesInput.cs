@@ -2,7 +2,7 @@ namespace Economist.DataAccess.Entities;
 
 public class IncomeExpensesInput
 {
-    public int Id { get; set; }
+    public ulong Id { get; set; }
 
     public int SubdivisionId { get; set; }
 
@@ -11,6 +11,10 @@ public class IncomeExpensesInput
     public IncomeExpensesTypes TypeId { get; set; }
 
     public DateOnly OperationDate { get; set; }
+
+    public string DocumentNumber { get; set; } = string.Empty;
+
+    public int DocumentNumberYear { get; set; }
 
     public DateTime CreatedAt { get; set; }
 

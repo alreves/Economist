@@ -12,10 +12,17 @@ public class SubdivisionTaskPerformanceDocumentService
     private const int MaximumYear = 2100;
 
     private readonly EconomistDbContext _dbContext;
+    private readonly IDocumentIdService _documentIdService;
+    private readonly IDocumentNumberService _documentNumberService;
 
-    public SubdivisionTaskPerformanceDocumentService(EconomistDbContext dbContext)
+    public SubdivisionTaskPerformanceDocumentService(
+        EconomistDbContext dbContext,
+        IDocumentIdService? documentIdService = null,
+        IDocumentNumberService? documentNumberService = null)
     {
         _dbContext = dbContext;
+        _documentIdService = documentIdService ?? new DocumentIdService(dbContext);
+        _documentNumberService = documentNumberService ?? new DocumentNumberService(dbContext);
     }
 
     public async Task<IReadOnlyList<SubdivisionTaskPerformanceDocumentDto>> GetByMonthAsync(
@@ -35,7 +42,7 @@ public class SubdivisionTaskPerformanceDocumentService
     }
 
     public async Task<SubdivisionTaskPerformanceDocumentDto?> GetByIdAsync(
-        int id,
+        ulong id,
         CancellationToken cancellationToken = default)
     {
         var document = await DetailsQuery()
@@ -113,13 +120,23 @@ public class SubdivisionTaskPerformanceDocumentService
             periodMonth,
             null,
             cancellationToken);
+        var documentId = await _documentIdService.CreateDocumentIdAsync(
+            DocumentType.SubdivisionTaskPerformanceDocument,
+            cancellationToken);
+        var documentNumber = await _documentNumberService.CreateDocumentNumberAsync(
+            documentId,
+            DocumentType.SubdivisionTaskPerformanceDocument,
+            cancellationToken: cancellationToken);
         var now = DateTime.UtcNow;
 
         var document = new SubdivisionTaskPerformanceDocument
         {
+            Id = documentId,
             ExecutorSubdivisionId = model.ExecutorSubdivisionId,
             ExecutorSubdivision = subdivisions[model.ExecutorSubdivisionId],
             PeriodMonth = periodMonth,
+            DocumentNumber = documentNumber.Number,
+            DocumentNumberYear = documentNumber.Year,
             CreatedAt = now,
             CreatedBy = NormalizeActor(createdBy)
         };
@@ -141,7 +158,7 @@ public class SubdivisionTaskPerformanceDocumentService
     }
 
     public async Task<SubdivisionTaskPerformanceDocumentDto?> UpdateAsync(
-        int id,
+        ulong id,
         SaveSubdivisionTaskPerformanceDocumentDto model,
         CancellationToken cancellationToken = default,
         string? updatedBy = null)
@@ -207,7 +224,7 @@ public class SubdivisionTaskPerformanceDocumentService
     }
 
     public async Task<bool> DeleteAsync(
-        int id,
+        ulong id,
         CancellationToken cancellationToken = default)
     {
         var document = await TrackedDetailsQuery()
@@ -269,7 +286,7 @@ public class SubdivisionTaskPerformanceDocumentService
     private async Task EnsurePeriodIsAvailableAsync(
         int executorSubdivisionId,
         DateOnly periodMonth,
-        int? excludedDocumentId,
+        ulong? excludedDocumentId,
         CancellationToken cancellationToken)
     {
         var exists = await _dbContext.SubdivisionTaskPerformanceDocuments
@@ -371,6 +388,8 @@ public class SubdivisionTaskPerformanceDocumentService
         ExecutorSubdivisionId = document.ExecutorSubdivisionId,
         ExecutorSubdivisionName = document.ExecutorSubdivision.Name,
         PeriodMonth = document.PeriodMonth,
+        DocumentNumber = document.DocumentNumber,
+        DocumentNumberYear = document.DocumentNumberYear,
         Recipients = document.Recipients
             .OrderBy(x => x.Subdivision.Name)
             .Select(x => new SubdivisionTaskPerformanceRecipientDto

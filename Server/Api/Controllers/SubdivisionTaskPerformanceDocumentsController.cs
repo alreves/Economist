@@ -34,9 +34,9 @@ public class SubdivisionTaskPerformanceDocumentsController : ControllerBase
         }
     }
 
-    [HttpGet("{id:int}")]
+    [HttpGet("{id:long}")]
     public async Task<ActionResult<SubdivisionTaskPerformanceDocumentDto>> GetById(
-        int id,
+        ulong id,
         CancellationToken cancellationToken)
     {
         var document = await _service.GetByIdAsync(id, cancellationToken);
@@ -89,9 +89,9 @@ public class SubdivisionTaskPerformanceDocumentsController : ControllerBase
         }
     }
 
-    [HttpPut("{id:int}")]
+    [HttpPut("{id:long}")]
     public async Task<ActionResult<SubdivisionTaskPerformanceDocumentDto>> Update(
-        int id,
+        ulong id,
         SaveSubdivisionTaskPerformanceDocumentDto model,
         CancellationToken cancellationToken)
     {
@@ -119,8 +119,8 @@ public class SubdivisionTaskPerformanceDocumentsController : ControllerBase
         }
     }
 
-    [HttpDelete("{id:int}")]
-    public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
+    [HttpDelete("{id:long}")]
+    public async Task<IActionResult> Delete(ulong id, CancellationToken cancellationToken)
     {
         var deleted = await _service.DeleteAsync(id, cancellationToken);
         return deleted ? NoContent() : NotFound();

@@ -4,7 +4,7 @@ public class SubdivisionCharacteristicDocumentLine
 {
     public int Id { get; set; }
 
-    public int DocumentId { get; set; }
+    public ulong DocumentId { get; set; }
 
     public SubdivisionCharacteristicDocument Document { get; set; } = null!;
 

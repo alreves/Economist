@@ -1,10 +1,13 @@
 namespace Economist.Data.Models;
 
+using System.Text.Json.Serialization;
+
 public class SubdivisionCharacteristicRegisterEntryDto
 {
     public int Id { get; set; }
 
-    public int DocumentId { get; set; }
+    [JsonConverter(typeof(UInt64StringJsonConverter))]
+    public ulong DocumentId { get; set; }
 
     public int DocumentLineId { get; set; }
 
