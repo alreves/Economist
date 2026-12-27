@@ -182,6 +182,14 @@ The Vite dev server also checks `/api/account/me` before serving the UI, proxies
 - Income/expenses, the income/expenses register, articles hierarchy, subdivisions hierarchy, characteristics, internal task performance and conditionally fixed expenses have dedicated workspace endpoints.
 - Save, update and delete operations remain explicit commands; JavaScript no longer assembles reference data from multiple services before opening a screen.
 
+## Organization cache
+
+- A shared Redis container is available to the services for distributed caching.
+- `Organization.Api` caches subdivision reads, characteristic reads, characteristic documents and characteristic register queries for 10 minutes.
+- Cache keys are versioned with `organization:cache:version`. Every subdivision, characteristic, characteristic document or register mutation writes a new version, so subsequent reads immediately use a fresh namespace.
+- Readers that started before a mutation may only populate the previous versioned namespace. Those entries are no longer selected and expire by TTL.
+- If Redis is temporarily unavailable, organization reads fall back to PostgreSQL and continue working without cache.
+
 ## Tests
 
 ```bash

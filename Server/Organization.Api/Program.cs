@@ -14,10 +14,20 @@ var connectionString = builder.Configuration.GetConnectionString("OrganizationDb
 builder.Services.AddDbContext<OrganizationDbContext>(options =>
     options.UseNpgsql(connectionString));
 
-builder.Services.AddScoped<ISubdivisionService, SubdivisionService>();
-builder.Services.AddScoped<ISubdivisionCharacteristicService, SubdivisionCharacteristicService>();
-builder.Services.AddScoped<ISubdivisionCharacteristicDocumentService, SubdivisionCharacteristicDocumentService>();
-builder.Services.AddScoped<ISubdivisionCharacteristicRegisterService, SubdivisionCharacteristicRegisterService>();
+builder.Services.AddStackExchangeRedisCache(options =>
+{
+    options.Configuration = builder.Configuration["Redis:ConnectionString"] ?? "localhost:6379";
+    options.InstanceName = "economist:";
+});
+builder.Services.AddScoped<IOrganizationCacheService, OrganizationCacheService>();
+builder.Services.AddScoped<SubdivisionService>();
+builder.Services.AddScoped<ISubdivisionService, CachedSubdivisionService>();
+builder.Services.AddScoped<SubdivisionCharacteristicService>();
+builder.Services.AddScoped<ISubdivisionCharacteristicService, CachedSubdivisionCharacteristicService>();
+builder.Services.AddScoped<SubdivisionCharacteristicDocumentService>();
+builder.Services.AddScoped<ISubdivisionCharacteristicDocumentService, CachedSubdivisionCharacteristicDocumentService>();
+builder.Services.AddScoped<SubdivisionCharacteristicRegisterService>();
+builder.Services.AddScoped<ISubdivisionCharacteristicRegisterService, CachedSubdivisionCharacteristicRegisterService>();
 builder.Services.AddScoped<IDocumentIdService, DocumentIdService>();
 builder.Services.AddScoped<IDocumentNumberService, DocumentNumberService>();
 

@@ -35,6 +35,20 @@ services:
       timeout: 5s
       retries: 10
 
+  redis:
+    image: redis:7-alpine
+    container_name: economist-redis
+    restart: unless-stopped
+    ports:
+      - "6380:6379"
+    volumes:
+      - economist-redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   organization:
     build:
       context: .
@@ -45,6 +59,8 @@ services:
     depends_on:
       organization-db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__OrganizationDb: "Host=organization-db;Port=5432;Database=organizations;Username=postgres;Password=postgres"
@@ -52,6 +68,7 @@ services:
       Auth__Audience: "economist-api"
       Auth__Issuer: "http://localhost:8090/"
       DocumentNumbering__TimeZone: "Europe/Moscow"
+      Redis__ConnectionString: "redis:6379"
     ports:
       - "8082:8080"
 
@@ -75,6 +92,7 @@ services:
       Auth__Issuer: "http://localhost:8090/"
       DocumentNumbering__TimeZone: "Europe/Moscow"
       OrganizationService__BaseUrl: "http://organization:8080/"
+      Redis__ConnectionString: "redis:6379"
     ports:
       - "8080:8080"
 
@@ -117,4 +135,5 @@ services:
 volumes:
   economist-pgdata:
   economist-organization-pgdata:
+  economist-redis-data:
 
