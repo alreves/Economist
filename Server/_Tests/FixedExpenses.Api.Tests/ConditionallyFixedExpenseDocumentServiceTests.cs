@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Economist.Messaging;
+using FixedExpenses.Api.Articles;
 using FixedExpenses.Api.Models;
 using FixedExpenses.Api.Organization;
 using FixedExpenses.Api.Services;
@@ -33,7 +34,8 @@ public class ConditionallyFixedExpenseDocumentServiceTests : IDisposable
             _dbContext,
             new DocumentIdService(_dbContext),
             new DocumentNumberService(_dbContext),
-            _organization);
+            _organization,
+            new FakeArticleClient());
     }
 
     public void Dispose()
@@ -112,7 +114,6 @@ public class ConditionallyFixedExpenseDocumentServiceTests : IDisposable
     {
         OperationDate = new DateOnly(2026, 1, 15),
         ArticleId = 5,
-        ArticleName = "Аренда",
         CharacteristicId = 5,
         TotalAmount = amount,
         SubdivisionIds = [10, 11, 12]
@@ -163,5 +164,14 @@ public class ConditionallyFixedExpenseDocumentServiceTests : IDisposable
                 .ToDictionary(x => x.Key, x => x.OrderByDescending(v => v.Date).First().Value);
             return Task.FromResult<IReadOnlyDictionary<int, decimal>>(values);
         }
+    }
+
+    private sealed class FakeArticleClient : IIncomeExpensesArticleClient
+    {
+        public Task<ArticleInfo?> GetByIdAsync(
+            int id,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult<ArticleInfo?>(
+                id == 5 ? new ArticleInfo(5, "Аренда", false, 2) : null);
     }
 }

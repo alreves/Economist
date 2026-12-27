@@ -185,9 +185,10 @@ public class IncomeExpensesInputServiceTests : IDisposable
             new DateOnly(2026, 12, 10)));
         var input = await _dbContext.IncomeExpensesInputs
             .Include(x => x.Lines)
-            .ThenInclude(x => x.Article)
             .SingleAsync(x => x.Id == created.Id);
         var line = input.Lines.First();
+        var legacyArticle = await _dbContext.IncomeExpensesItems.SingleAsync(
+            x => x.Id == line.ArticleId);
         _dbContext.IncomeExpensesRegisterEntries.Add(new IncomeExpensesRegisterEntry
         {
             DocumentType = DocumentType.IncomeExpensesInput,
@@ -195,7 +196,7 @@ public class IncomeExpensesInputServiceTests : IDisposable
             SubdivisionId = input.SubdivisionId,
             SubdivisionName = input.SubdivisionName,
             ArticleId = line.ArticleId,
-            Article = line.Article,
+            Article = legacyArticle,
             TypeId = IncomeExpensesTypes.Income,
             OperationDate = input.OperationDate,
             Amount = line.Amount,

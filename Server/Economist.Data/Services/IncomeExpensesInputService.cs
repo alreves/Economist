@@ -1,6 +1,7 @@
 using Economist.Data.Models;
 using Economist.Data.Organization;
 using Economist.Data.Register;
+using Economist.Data.Articles;
 using Economist.DataAccess;
 using Economist.DataAccess.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -15,18 +16,22 @@ public class IncomeExpensesInputService : IIncomeExpensesInputService
     private readonly IDocumentIdService _documentIdService;
     private readonly IDocumentNumberService _documentNumberService;
     private readonly IOrganizationDirectoryClient _organizationDirectoryClient;
+    private readonly IIncomeExpensesItemClient _articleClient;
 
     public IncomeExpensesInputService(
         EconomistDbContext dbContext,
         IDocumentIdService? documentIdService = null,
         IDocumentNumberService? documentNumberService = null,
-        IOrganizationDirectoryClient? organizationDirectoryClient = null)
+        IOrganizationDirectoryClient? organizationDirectoryClient = null,
+        IIncomeExpensesItemClient? articleClient = null)
     {
         _dbContext = dbContext;
         _documentIdService = documentIdService ?? new DocumentIdService(dbContext);
         _documentNumberService = documentNumberService ?? new DocumentNumberService(dbContext);
         _organizationDirectoryClient = organizationDirectoryClient
             ?? new LocalOrganizationDirectoryClient(dbContext);
+        _articleClient = articleClient
+            ?? new LocalIncomeExpensesItemClient(new IncomeExpensesItemService(dbContext));
     }
 
     public async Task<IReadOnlyList<IncomeExpensesInputDto>> GetByMonthAsync(
@@ -170,7 +175,7 @@ public class IncomeExpensesInputService : IIncomeExpensesInputService
             var line = new IncomeExpensesInputLine
             {
                 ArticleId = article.Id,
-                Article = article,
+                ArticleName = article.Name,
                 Amount = lineModel.Amount
             };
             input.Lines.Add(line);
@@ -253,7 +258,7 @@ public class IncomeExpensesInputService : IIncomeExpensesInputService
             {
                 line = existingById[lineId];
                 line.ArticleId = article.Id;
-                line.Article = article;
+                line.ArticleName = article.Name;
                 line.Amount = lineModel.Amount;
             }
             else
@@ -263,7 +268,7 @@ public class IncomeExpensesInputService : IIncomeExpensesInputService
                     InputId = input.Id,
                     Input = input,
                     ArticleId = article.Id,
-                    Article = article,
+                    ArticleName = article.Name,
                     Amount = lineModel.Amount
                 };
                 input.Lines.Add(line);
@@ -310,7 +315,6 @@ public class IncomeExpensesInputService : IIncomeExpensesInputService
         return _dbContext.IncomeExpensesInputs
             .AsNoTracking()
             .Include(x => x.Lines)
-            .ThenInclude(x => x.Article)
             .Include(x => x.Lines)
             .ThenInclude(x => x.RegisterEntry);
     }
@@ -319,7 +323,6 @@ public class IncomeExpensesInputService : IIncomeExpensesInputService
     {
         return _dbContext.IncomeExpensesInputs
             .Include(x => x.Lines)
-            .ThenInclude(x => x.Article)
             .Include(x => x.Lines)
             .ThenInclude(x => x.RegisterEntry);
     }
@@ -332,15 +335,15 @@ public class IncomeExpensesInputService : IIncomeExpensesInputService
             ?? throw new ArgumentException("Подразделение не найдено.", nameof(subdivisionId));
     }
 
-    private async Task<Dictionary<int, IncomeExpensesItem>> ResolveArticlesAsync(
+    private async Task<Dictionary<int, IncomeExpensesItemDto>> ResolveArticlesAsync(
         IEnumerable<SaveIncomeExpensesInputLineDto> lines,
         IncomeExpensesTypes documentType,
         CancellationToken cancellationToken)
     {
         var articleIds = lines.Select(x => x.ArticleId).Distinct().ToList();
-        var articles = await _dbContext.IncomeExpensesItems
+        var articles = (await _articleClient.GetAllAsync(cancellationToken))
             .Where(x => articleIds.Contains(x.Id))
-            .ToDictionaryAsync(x => x.Id, cancellationToken);
+            .ToDictionary(x => x.Id);
 
         if (articleIds.Any(id => !articles.ContainsKey(id)))
         {
@@ -399,7 +402,7 @@ public class IncomeExpensesInputService : IIncomeExpensesInputService
                 {
                     Id = x.Id,
                     ArticleId = x.ArticleId,
-                    ArticleName = x.Article.Name,
+                    ArticleName = x.ArticleName,
                     Amount = x.Amount
                 };
             })
@@ -431,7 +434,7 @@ public class IncomeExpensesInputService : IIncomeExpensesInputService
             {
                 Id = x.Id,
                 ArticleId = x.ArticleId,
-                ArticleName = x.Article.Name,
+                ArticleName = x.ArticleName,
                 Amount = x.Amount
             })
             .ToList();

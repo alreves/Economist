@@ -267,6 +267,11 @@ namespace Economist.DataAccess.Migrations
                     b.Property<int>("ArticleId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("ArticleName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<decimal>("InputId")
                         .HasColumnType("numeric(20,0)");
 
@@ -750,19 +755,11 @@ namespace Economist.DataAccess.Migrations
 
             modelBuilder.Entity("Economist.DataAccess.Entities.IncomeExpensesInputLine", b =>
                 {
-                    b.HasOne("Economist.DataAccess.Entities.IncomeExpensesItem", "Article")
-                        .WithMany()
-                        .HasForeignKey("ArticleId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
                     b.HasOne("Economist.DataAccess.Entities.IncomeExpensesInput", "Input")
                         .WithMany("Lines")
                         .HasForeignKey("InputId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
-
-                    b.Navigation("Article");
 
                     b.Navigation("Input");
                 });

@@ -8,6 +8,8 @@ ASP.NET Core microservices with EF Core + PostgreSQL, a separate OpenIddict auth
 - `Api` — main BFF API (income/expenses, internal tasks, user settings and proxying fixed expenses)
 - `Organization.Api` — organization microservice API (subdivisions, characteristics, their documents and register)
 - `Organization.DataAccess` — EF Core model and migrations for the organization database
+- `Articles.Api` — income/expense articles microservice backed by PostgreSQL and Redis
+- `Articles.DataAccess` — EF Core model and migrations for the articles database
 - `FixedExpenses.Api` — conditionally fixed expense document microservice
 - `FixedExpenses.DataAccess` — EF Core model and migrations for the fixed expenses database
 - `Register.Api` — income/expenses register microservice and Kafka projection consumer
@@ -17,10 +19,11 @@ ASP.NET Core microservices with EF Core + PostgreSQL, a separate OpenIddict auth
 - `Economist.Data` — application data layer (DTOs, services behind interfaces, DI registration)
 - `Economist.DataAccess` — EF Core model (DbContext, entities, migrations)
 - `Economist.Data.Tests` — unit tests for services (xUnit + EF Core InMemory)
+- `Articles.Api.Tests` — article cache and invalidation tests (xUnit + EF Core InMemory)
 - `Api.Tests` — controller unit tests (xUnit + Moq) and API integration tests (WebApplicationFactory)
 - `Economist.slnx` — solution file
 - `Client/` — Vue 3 + Vite web UI (subdivisions, income/expense articles and monthly records)
-- `Dockerfile`, `Auth.Dockerfile`, `Organization.Dockerfile`, `FixedExpenses.Dockerfile`, `Register.Dockerfile`, `Client/Dockerfile` / `docker-compose.yml` — containerized run with PostgreSQL, Redis and Kafka
+- `Dockerfile`, `Auth.Dockerfile`, `Organization.Dockerfile`, `Articles.Dockerfile`, `FixedExpenses.Dockerfile`, `Register.Dockerfile`, `Client/Dockerfile` / `docker-compose.yml` — containerized run with PostgreSQL, Redis and Kafka
 
 ## Authentication
 
@@ -52,9 +55,9 @@ The `Auth` server is a standalone OpenIddict authorization server:
   inputs are stored as separate documents.
 - Input documents store the author and the last editor from the authenticated
   user. Register entries do not contain these audit fields.
-- An input line stores only an article and amount. The income/expense type is
-  always derived from the selected article and must match the document type;
-  input documents and register entries do not store comments.
+- An input line stores an article ID, its name snapshot and amount. The current
+  article type must match the document type when the input is saved; input
+  documents and register entries do not store comments.
 - Saving an input atomically stores the document and a transactional outbox
   message. The Kafka relay publishes the document snapshot, and the register
   microservice projects it into its own PostgreSQL database.
@@ -71,8 +74,9 @@ The `Auth` server is a standalone OpenIddict authorization server:
 - The UI edits input documents in a modal on the main income/expenses page. The
   read-only register, monthly totals and month/subdivision filters live on a
   separate page linked from the expenses menu group.
-- Referenced subdivisions and articles cannot be deleted, and the type of a
-  referenced article cannot be changed.
+- Documents and register entries keep article and subdivision name snapshots,
+  so later changes to the directories do not rewrite history. Existing input
+  documents still require a current article of the matching type when saved again.
 
 ## Subdivision characteristics
 
@@ -116,8 +120,9 @@ The `Auth` server is a standalone OpenIddict authorization server:
   Amounts are rounded to kopecks with the remainder assigned deterministically
   so their sum always equals the document total.
 - Documents and allocations are owned by `FixedExpenses.Api` in the separate
-  `fixed_expenses` PostgreSQL database. The main API resolves the local expense
-  article name and proxies all UI commands to this microservice.
+  `fixed_expenses` PostgreSQL database. `FixedExpenses.Api` resolves and validates
+  the expense article through the internal Articles API, and the main API proxies
+  all UI commands to this microservice.
 - The microservice resolves organization characteristics through the internal
   organization API using the forwarded user token. It snapshots the article,
   characteristic and subdivision names used in the allocation.
@@ -205,6 +210,7 @@ The `Auth` server is a standalone OpenIddict authorization server:
 docker build -t economist-api:dev -f Dockerfile .
 docker build -t economist-auth:dev -f Auth.Dockerfile .
 docker build -t economist-organization:dev -f Organization.Dockerfile .
+docker build -t economist-articles:dev -f Articles.Dockerfile .
 docker build -t economist-fixed-expenses:dev -f FixedExpenses.Dockerfile .
 docker build -t economist-register:dev -f Register.Dockerfile .
 docker build -t economist-client:dev -f Client/Dockerfile Client
@@ -215,9 +221,11 @@ docker compose up -d --no-build
 - Organization API: http://localhost:8082
 - Register API: http://localhost:8083
 - Fixed expenses API: http://localhost:8084
+- Articles API: http://localhost:8085
 - Kafka external bootstrap server: `localhost:9094`
 - Register database: `localhost:5435`
 - Fixed expenses database: `localhost:5436`
+- Articles database: `localhost:5437`
 - Auth: http://localhost:8090
 - UI: http://localhost:8081 (nginx serves the SPA and proxies `/api`, `/connect` and `/api/account`)
 
@@ -229,6 +237,9 @@ cd Server/Auth && dotnet run
 
 # Organization microservice (http://localhost:5035)
 cd Server/Organization.Api && dotnet run
+
+# Articles microservice (http://localhost:5038)
+cd Server/Articles.Api && dotnet run
 
 # Register microservice (http://localhost:5036)
 cd Server/Register.Api && dotnet run
@@ -258,13 +269,30 @@ The Vite dev server also checks `/api/account/me` before serving the UI, proxies
 - Main documents keep subdivision and characteristic identifiers plus name snapshots, but no database foreign keys cross the service boundary.
 - During this first extraction phase, legacy organization tables and endpoints remain in the main database and codebase for rollback and compatibility. Active client and document workflows use the new microservice.
 
+## Articles microservice
+
+- `Articles.Api` owns the `IncomeExpensesItems` hierarchy in the separate
+  `articles` PostgreSQL database. The internal CRUD API is available at
+  `/api/income-expenses-items`.
+- `Api` and `FixedExpenses.Api` read and validate articles through
+  typed HTTP clients, forward the current user's authorization header and never
+  query the articles database directly.
+- Article reads use the shared Redis instance with a 10-minute TTL. Keys are
+  versioned as `articles:{version}:{query}` below the shared `economist:` prefix.
+- Every create, update or delete rotates `articles:cache:version`. Existing
+  namespaces immediately become unreachable; reads repopulate the new namespace
+  from PostgreSQL. If Redis is unavailable, article reads fall back to PostgreSQL.
+- Income/expense inputs, fixed-expense documents and register entries keep
+  snapshot data, so no database foreign keys cross the service boundary. The
+  legacy article table remains in the main database for rollback compatibility.
+
 ## UI workspaces (BFF)
 
 - Each page loads its screen model with one request under `/api/workspaces/...`.
 - Document list workspaces return only ready-to-render summary rows and do not
   include document lines or complete reference directories. Editing uses a
   dedicated form endpoint and DTO, while `GetById` supplies the full details.
-- The main API is the only service called by these loaders. It obtains organization data through `IOrganizationDirectoryClient`, combines it with local articles, documents and registers, and returns a ready-to-render response.
+- The main API is the only service called by these loaders. It obtains organization data through `IOrganizationDirectoryClient`, obtains articles through `IIncomeExpensesItemClient`, combines them with document and register data, and returns a ready-to-render response.
 - Income/expenses, the income/expenses register, articles hierarchy, subdivisions hierarchy, characteristics, internal task performance and conditionally fixed expenses have dedicated workspace endpoints.
 - Save, update and delete operations remain explicit commands; JavaScript no longer assembles reference data from multiple services before opening a screen.
 

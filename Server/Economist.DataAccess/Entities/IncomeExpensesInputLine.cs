@@ -10,7 +10,7 @@ public class IncomeExpensesInputLine
 
     public int ArticleId { get; set; }
 
-    public IncomeExpensesItem Article { get; set; } = null!;
+    public string ArticleName { get; set; } = string.Empty;
 
     public decimal Amount { get; set; }
 

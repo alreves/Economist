@@ -57,7 +57,7 @@ public class LegacyRegisterOutboxBackfillServiceTests : IDisposable
         input.Lines.Add(new IncomeExpensesInputLine
         {
             ArticleId = inputArticle.Id,
-            Article = inputArticle,
+            ArticleName = inputArticle.Name,
             Amount = 750m
         });
         var fixedExpense = new ConditionallyFixedExpenseDocument

@@ -1,5 +1,5 @@
 using Economist.Data.Models;
-using Economist.Data.Services;
+using Economist.Data.Articles;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Api.Controllers;
@@ -8,9 +8,9 @@ namespace Api.Controllers;
 [Route("api/income-expenses-items")]
 public class IncomeExpensesItemsController : ControllerBase
 {
-    private readonly IIncomeExpensesItemService _itemService;
+    private readonly IIncomeExpensesItemClient _itemService;
 
-    public IncomeExpensesItemsController(IIncomeExpensesItemService itemService)
+    public IncomeExpensesItemsController(IIncomeExpensesItemClient itemService)
     {
         _itemService = itemService;
     }

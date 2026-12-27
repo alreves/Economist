@@ -1,5 +1,7 @@
 <Solution>
   <Project Path="Api/Api.csproj" />
+  <Project Path="Articles.Api/Articles.Api.csproj" />
+  <Project Path="Articles.DataAccess/Articles.DataAccess.csproj" />
   <Project Path="Auth/Auth.csproj" />
   <Project Path="Economist.Data/Economist.Data.csproj" />
   <Project Path="Economist.DataAccess/Economist.DataAccess.csproj" />
@@ -11,6 +13,7 @@
   <Project Path="Register.Api/Register.Api.csproj" />
   <Project Path="Register.DataAccess/Register.DataAccess.csproj" />
   <Project Path="_Tests/Api.Tests/Api.Tests.csproj" />
+  <Project Path="_Tests/Articles.Api.Tests/Articles.Api.Tests.csproj" />
   <Project Path="_Tests/Economist.Data.Tests/Economist.Data.Tests.csproj" />
   <Project Path="_Tests/FixedExpenses.Api.Tests/FixedExpenses.Api.Tests.csproj" />
   <Project Path="_Tests/Register.Api.Tests/Register.Api.Tests.csproj" />

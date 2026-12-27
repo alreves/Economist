@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Economist.Messaging;
+using FixedExpenses.Api.Articles;
 using FixedExpenses.Api.Models;
 using FixedExpenses.Api.Organization;
 using FixedExpenses.DataAccess;
@@ -17,17 +18,20 @@ public sealed class ConditionallyFixedExpenseDocumentService
     private readonly IDocumentIdService _documentIdService;
     private readonly IDocumentNumberService _documentNumberService;
     private readonly IOrganizationDirectoryClient _organizationDirectoryClient;
+    private readonly IIncomeExpensesArticleClient _articleClient;
 
     public ConditionallyFixedExpenseDocumentService(
         FixedExpensesDbContext dbContext,
         IDocumentIdService documentIdService,
         IDocumentNumberService documentNumberService,
-        IOrganizationDirectoryClient organizationDirectoryClient)
+        IOrganizationDirectoryClient organizationDirectoryClient,
+        IIncomeExpensesArticleClient articleClient)
     {
         _dbContext = dbContext;
         _documentIdService = documentIdService;
         _documentNumberService = documentNumberService;
         _organizationDirectoryClient = organizationDirectoryClient;
+        _articleClient = articleClient;
     }
 
     public async Task<IReadOnlyList<ConditionallyFixedExpenseDocumentListItemDto>> GetByMonthAsync(
@@ -82,6 +86,7 @@ public sealed class ConditionallyFixedExpenseDocumentService
         string? createdBy = null)
     {
         ValidateModel(model);
+        var article = await ResolveArticleAsync(model.ArticleId, cancellationToken);
         var characteristic = await ResolveCharacteristicAsync(
             model.CharacteristicId,
             cancellationToken);
@@ -106,7 +111,7 @@ public sealed class ConditionallyFixedExpenseDocumentService
             DocumentNumber = documentNumber.Number,
             DocumentNumberYear = documentNumber.Year,
             ArticleId = model.ArticleId,
-            ArticleName = model.ArticleName.Trim(),
+            ArticleName = article.Name,
             CharacteristicId = characteristic.Id,
             CharacteristicName = characteristic.Name,
             CharacteristicUnit = characteristic.Unit,
@@ -141,6 +146,7 @@ public sealed class ConditionallyFixedExpenseDocumentService
             return null;
         }
 
+        var article = await ResolveArticleAsync(model.ArticleId, cancellationToken);
         var characteristic = await ResolveCharacteristicAsync(
             model.CharacteristicId,
             cancellationToken);
@@ -156,7 +162,7 @@ public sealed class ConditionallyFixedExpenseDocumentService
         document.Allocations.Clear();
         document.OperationDate = model.OperationDate;
         document.ArticleId = model.ArticleId;
-        document.ArticleName = model.ArticleName.Trim();
+        document.ArticleName = article.Name;
         document.CharacteristicId = characteristic.Id;
         document.CharacteristicName = characteristic.Name;
         document.CharacteristicUnit = characteristic.Unit;
@@ -211,6 +217,22 @@ public sealed class ConditionallyFixedExpenseDocumentService
             ?? throw new ArgumentException(
                 "Характеристика для распределения не найдена.",
                 nameof(characteristicId));
+    }
+
+    private async Task<ArticleInfo> ResolveArticleAsync(
+        int articleId,
+        CancellationToken cancellationToken)
+    {
+        var article = await _articleClient.GetByIdAsync(articleId, cancellationToken)
+            ?? throw new ArgumentException("Статья расходов не найдена.", nameof(articleId));
+        if (article.IsFolder || article.TypeId != 2)
+        {
+            throw new ArgumentException(
+                "Для условно-постоянного расхода нужна статья типа «Расход».",
+                nameof(articleId));
+        }
+
+        return article;
     }
 
     private async Task<IReadOnlyDictionary<int, OrganizationSubdivision>> ResolveSubdivisionsAsync(
@@ -347,7 +369,7 @@ public sealed class ConditionallyFixedExpenseDocumentService
     private static void ValidateModel(SaveConditionallyFixedExpenseDocumentRequest model)
     {
         ValidateMonth(model.OperationDate.Year, model.OperationDate.Month);
-        if (model.ArticleId <= 0 || string.IsNullOrWhiteSpace(model.ArticleName))
+        if (model.ArticleId <= 0)
         {
             throw new ArgumentException("Выберите статью расходов.", nameof(model));
         }

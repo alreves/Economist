@@ -107,14 +107,11 @@ public class EconomistDbContext : DbContext
             entity.HasKey(x => x.Id);
             entity.Property(x => x.InputId).HasColumnType("numeric(20,0)");
             entity.Property(x => x.Amount).HasPrecision(18, 2);
+            entity.Property(x => x.ArticleName).IsRequired().HasMaxLength(200);
             entity.HasOne(x => x.Input)
                 .WithMany(x => x.Lines)
                 .HasForeignKey(x => x.InputId)
                 .OnDelete(DeleteBehavior.Cascade);
-            entity.HasOne(x => x.Article)
-                .WithMany()
-                .HasForeignKey(x => x.ArticleId)
-                .OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(x => x.InputId);
             entity.HasIndex(x => x.ArticleId);
         });

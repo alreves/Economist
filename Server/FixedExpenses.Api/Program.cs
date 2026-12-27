@@ -1,5 +1,6 @@
 using FixedExpenses.Api.Messaging;
 using FixedExpenses.Api.Organization;
+using FixedExpenses.Api.Articles;
 using FixedExpenses.Api.Services;
 using FixedExpenses.DataAccess;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -20,6 +21,14 @@ builder.Services
     .AddHttpClient<IOrganizationDirectoryClient, HttpOrganizationDirectoryClient>(client =>
     {
         client.BaseAddress = new Uri(organizationBaseUrl);
+    })
+    .AddHttpMessageHandler<ForwardAuthorizationHandler>();
+var articlesBaseUrl =
+    (builder.Configuration["ArticlesService:BaseUrl"] ?? "http://localhost:5038").TrimEnd('/') + "/";
+builder.Services
+    .AddHttpClient<IIncomeExpensesArticleClient, HttpIncomeExpensesArticleClient>(client =>
+    {
+        client.BaseAddress = new Uri(articlesBaseUrl);
     })
     .AddHttpMessageHandler<ForwardAuthorizationHandler>();
 builder.Services.AddScoped<IDocumentIdService, DocumentIdService>();

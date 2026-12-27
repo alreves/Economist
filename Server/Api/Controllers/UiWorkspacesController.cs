@@ -1,6 +1,7 @@
 using Economist.Data.Organization;
 using Economist.Data.Register;
 using Economist.Data.FixedExpenses;
+using Economist.Data.Articles;
 using Economist.Data.Models;
 using Economist.Data.Services;
 using Economist.DataAccess.Entities;
@@ -13,7 +14,7 @@ namespace Api.Controllers;
 public class UiWorkspacesController : ControllerBase
 {
     private readonly IOrganizationDirectoryClient _organizationDirectory;
-    private readonly IIncomeExpensesItemService _itemService;
+    private readonly IIncomeExpensesItemClient _itemService;
     private readonly IIncomeExpensesInputService _inputService;
     private readonly IIncomeExpensesRegisterClient _registerClient;
     private readonly ISubdivisionTaskPerformanceDocumentService _taskService;
@@ -21,7 +22,7 @@ public class UiWorkspacesController : ControllerBase
 
     public UiWorkspacesController(
         IOrganizationDirectoryClient organizationDirectory,
-        IIncomeExpensesItemService itemService,
+        IIncomeExpensesItemClient itemService,
         IIncomeExpensesInputService inputService,
         IIncomeExpensesRegisterClient registerClient,
         ISubdivisionTaskPerformanceDocumentService taskService,

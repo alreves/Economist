@@ -2,6 +2,7 @@ using Economist.Data.Services;
 using Economist.Data.Organization;
 using Economist.Data.Register;
 using Economist.Data.FixedExpenses;
+using Economist.Data.Articles;
 using Economist.DataAccess;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -21,6 +22,7 @@ public static class ServiceCollectionExtensions
 
         services.AddScoped<ISubdivisionService, SubdivisionService>();
         services.AddScoped<IIncomeExpensesItemService, IncomeExpensesItemService>();
+        services.AddScoped<IIncomeExpensesItemClient, LocalIncomeExpensesItemClient>();
         services.AddScoped<IIncomeExpensesInputService, IncomeExpensesInputService>();
         services.AddScoped<IIncomeExpensesRegisterService, IncomeExpensesRegisterService>();
         services.AddScoped<ISubdivisionCharacteristicService, SubdivisionCharacteristicService>();

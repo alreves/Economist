@@ -113,6 +113,24 @@ services:
       timeout: 5s
       retries: 10
 
+  articles-db:
+    image: postgres:17
+    container_name: economist-articles-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: articles
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5437:5432"
+    volumes:
+      - economist-articles-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d articles"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   register:
     build:
       context: .
@@ -151,12 +169,15 @@ services:
         condition: service_healthy
       organization:
         condition: service_started
+      articles:
+        condition: service_started
       kafka:
         condition: service_healthy
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__FixedExpensesDb: "Host=fixed-expenses-db;Port=5432;Database=fixed_expenses;Username=postgres;Password=postgres"
       OrganizationService__BaseUrl: "http://organization:8080/"
+      ArticlesService__BaseUrl: "http://articles:8080/"
       Kafka__Enabled: "true"
       Kafka__BootstrapServers: "kafka:9092"
       Kafka__Topic: "economist.income-expenses-register.v1"
@@ -166,6 +187,28 @@ services:
       DocumentNumbering__TimeZone: "Europe/Moscow"
     ports:
       - "8084:8080"
+
+  articles:
+    build:
+      context: .
+      dockerfile: Articles.Dockerfile
+    image: economist-articles:dev
+    container_name: economist-articles
+    restart: unless-stopped
+    depends_on:
+      articles-db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__ArticlesDb: "Host=articles-db;Port=5432;Database=articles;Username=postgres;Password=postgres"
+      Redis__ConnectionString: "redis:6379"
+      Auth__Authority: "http://auth:8080"
+      Auth__Audience: "economist-api"
+      Auth__Issuer: "http://localhost:8090/"
+    ports:
+      - "8085:8080"
 
   organization:
     build:
@@ -206,6 +249,8 @@ services:
         condition: service_started
       fixed-expenses:
         condition: service_started
+      articles:
+        condition: service_started
       kafka:
         condition: service_healthy
     environment:
@@ -222,6 +267,7 @@ services:
       Kafka__BackfillLegacyRegister: "true"
       RegisterService__BaseUrl: "http://register:8080/"
       FixedExpensesService__BaseUrl: "http://fixed-expenses:8080/"
+      ArticlesService__BaseUrl: "http://articles:8080/"
     ports:
       - "8080:8080"
 
@@ -268,4 +314,5 @@ volumes:
   economist-kafka-data:
   economist-register-pgdata:
   economist-fixed-expenses-pgdata:
+  economist-articles-pgdata:
 

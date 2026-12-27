@@ -56,10 +56,8 @@ public static class RegisterDocumentOutboxFactory
                 input.SubdivisionId,
                 input.SubdivisionName,
                 line.ArticleId,
-                line.Article.Name,
-                line.Article.TypeId is IncomeExpensesTypes type
-                    ? (int)type
-                    : (int)input.TypeId,
+                line.ArticleName,
+                (int)input.TypeId,
                 line.Amount)).ToList();
         var integrationEvent = new RegisterDocumentChangedEvent(
             Guid.NewGuid(),

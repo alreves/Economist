@@ -30,7 +30,6 @@ public sealed class LegacyRegisterOutboxBackfillService
             var query = _dbContext.IncomeExpensesInputs
                 .AsNoTracking()
                 .Include(x => x.Lines)
-                .ThenInclude(x => x.Article)
                 .AsQueryable();
             if (lastId is ulong id)
             {

@@ -2,8 +2,6 @@ using System.Net;
 using System.Net.Http.Json;
 using Economist.Data.FixedExpenses;
 using Economist.Data.Models;
-using Economist.Data.Services;
-using Economist.DataAccess.Entities;
 
 namespace Api.FixedExpenses;
 
@@ -11,14 +9,11 @@ public sealed class HttpConditionallyFixedExpenseDocumentClient
     : IConditionallyFixedExpenseDocumentClient
 {
     private readonly HttpClient _httpClient;
-    private readonly IIncomeExpensesItemService _itemService;
 
     public HttpConditionallyFixedExpenseDocumentClient(
-        HttpClient httpClient,
-        IIncomeExpensesItemService itemService)
+        HttpClient httpClient)
     {
         _httpClient = httpClient;
-        _itemService = itemService;
     }
 
     public async Task<IReadOnlyList<ConditionallyFixedExpenseDocumentListItemDto>> GetByMonthAsync(
@@ -56,7 +51,7 @@ public sealed class HttpConditionallyFixedExpenseDocumentClient
         CancellationToken cancellationToken = default,
         string? createdBy = null)
     {
-        var request = await CreateRequestAsync(model, cancellationToken);
+        var request = CreateRequest(model);
         using var response = await _httpClient.PostAsJsonAsync(
             "api/conditionally-fixed-expense-documents",
             request,
@@ -72,7 +67,7 @@ public sealed class HttpConditionallyFixedExpenseDocumentClient
         CancellationToken cancellationToken = default,
         string? updatedBy = null)
     {
-        var request = await CreateRequestAsync(model, cancellationToken);
+        var request = CreateRequest(model);
         using var response = await _httpClient.PutAsJsonAsync(
             $"api/conditionally-fixed-expense-documents/{id}",
             request,
@@ -103,29 +98,16 @@ public sealed class HttpConditionallyFixedExpenseDocumentClient
         return true;
     }
 
-    private async Task<SaveDocumentContract> CreateRequestAsync(
-        SaveConditionallyFixedExpenseDocumentDto model,
-        CancellationToken cancellationToken)
-    {
-        var article = await _itemService.GetByIdAsync(model.ArticleId, cancellationToken)
-            ?? throw new ArgumentException("Статья расходов не найдена.", nameof(model.ArticleId));
-        if (article.IsFolder || article.TypeId != IncomeExpensesTypes.Expenses)
-        {
-            throw new ArgumentException(
-                "Для условно-постоянного расхода нужна статья типа «Расход».",
-                nameof(model.ArticleId));
-        }
-
-        return new SaveDocumentContract
+    private static SaveDocumentContract CreateRequest(
+        SaveConditionallyFixedExpenseDocumentDto model) =>
+        new()
         {
             OperationDate = model.OperationDate,
             ArticleId = model.ArticleId,
-            ArticleName = article.Name,
             CharacteristicId = model.CharacteristicId,
             TotalAmount = model.TotalAmount,
             SubdivisionIds = model.SubdivisionIds
         };
-    }
 
     private static async Task EnsureSuccessOrThrowArgumentAsync(
         HttpResponseMessage response,
@@ -144,7 +126,6 @@ public sealed class HttpConditionallyFixedExpenseDocumentClient
     {
         public DateOnly OperationDate { get; set; }
         public int ArticleId { get; set; }
-        public string ArticleName { get; set; } = string.Empty;
         public int CharacteristicId { get; set; }
         public decimal TotalAmount { get; set; }
         public List<int> SubdivisionIds { get; set; } = [];

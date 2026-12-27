@@ -107,10 +107,6 @@ public class SaveConditionallyFixedExpenseDocumentRequest
     [Range(1, int.MaxValue)]
     public int ArticleId { get; set; }
 
-    [Required]
-    [MaxLength(200)]
-    public string ArticleName { get; set; } = string.Empty;
-
     [Range(1, int.MaxValue)]
     public int CharacteristicId { get; set; }
 
