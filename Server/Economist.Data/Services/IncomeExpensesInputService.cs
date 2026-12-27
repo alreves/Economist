@@ -1,4 +1,5 @@
 using Economist.Data.Models;
+using Economist.Data.Organization;
 using Economist.DataAccess;
 using Economist.DataAccess.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -12,15 +13,19 @@ public class IncomeExpensesInputService : IIncomeExpensesInputService
     private readonly EconomistDbContext _dbContext;
     private readonly IDocumentIdService _documentIdService;
     private readonly IDocumentNumberService _documentNumberService;
+    private readonly IOrganizationDirectoryClient _organizationDirectoryClient;
 
     public IncomeExpensesInputService(
         EconomistDbContext dbContext,
         IDocumentIdService? documentIdService = null,
-        IDocumentNumberService? documentNumberService = null)
+        IDocumentNumberService? documentNumberService = null,
+        IOrganizationDirectoryClient? organizationDirectoryClient = null)
     {
         _dbContext = dbContext;
         _documentIdService = documentIdService ?? new DocumentIdService(dbContext);
         _documentNumberService = documentNumberService ?? new DocumentNumberService(dbContext);
+        _organizationDirectoryClient = organizationDirectoryClient
+            ?? new LocalOrganizationDirectoryClient(dbContext);
     }
 
     public async Task<IReadOnlyList<IncomeExpensesInputDto>> GetByMonthAsync(
@@ -92,7 +97,7 @@ public class IncomeExpensesInputService : IIncomeExpensesInputService
         {
             Id = documentId,
             SubdivisionId = subdivision.Id,
-            Subdivision = subdivision,
+            SubdivisionName = subdivision.Name,
             TypeId = model.TypeId,
             OperationDate = model.OperationDate,
             DocumentNumber = documentNumber.Number,
@@ -111,7 +116,8 @@ public class IncomeExpensesInputService : IIncomeExpensesInputService
                 Amount = lineModel.Amount
             };
             line.RegisterEntry = CreateRegisterEntry(
-                subdivision,
+                subdivision.Id,
+                subdivision.Name,
                 article,
                 input.OperationDate,
                 line.Amount,
@@ -178,7 +184,7 @@ public class IncomeExpensesInputService : IIncomeExpensesInputService
         }
 
         input.SubdivisionId = subdivision.Id;
-        input.Subdivision = subdivision;
+        input.SubdivisionName = subdivision.Name;
         input.OperationDate = model.OperationDate;
         input.UpdatedAt = now;
         input.UpdatedBy = NormalizeActor(updatedBy);
@@ -212,7 +218,8 @@ public class IncomeExpensesInputService : IIncomeExpensesInputService
             if (line.RegisterEntry is null)
             {
                 line.RegisterEntry = CreateRegisterEntry(
-                    subdivision,
+                    subdivision.Id,
+                    subdivision.Name,
                     article,
                     input.OperationDate,
                     line.Amount,
@@ -222,7 +229,7 @@ public class IncomeExpensesInputService : IIncomeExpensesInputService
             else
             {
                 line.RegisterEntry.SubdivisionId = subdivision.Id;
-                line.RegisterEntry.Subdivision = subdivision;
+                line.RegisterEntry.SubdivisionName = subdivision.Name;
                 line.RegisterEntry.ArticleId = article.Id;
                 line.RegisterEntry.Article = article;
                 line.RegisterEntry.TypeId = article.TypeId!.Value;
@@ -267,7 +274,6 @@ public class IncomeExpensesInputService : IIncomeExpensesInputService
     {
         return _dbContext.IncomeExpensesInputs
             .AsNoTracking()
-            .Include(x => x.Subdivision)
             .Include(x => x.Lines)
             .ThenInclude(x => x.Article)
             .Include(x => x.Lines)
@@ -277,21 +283,17 @@ public class IncomeExpensesInputService : IIncomeExpensesInputService
     private IQueryable<IncomeExpensesInput> TrackedInputQuery()
     {
         return _dbContext.IncomeExpensesInputs
-            .Include(x => x.Subdivision)
             .Include(x => x.Lines)
             .ThenInclude(x => x.Article)
             .Include(x => x.Lines)
             .ThenInclude(x => x.RegisterEntry);
     }
 
-    private async Task<Subdivision> ResolveSubdivisionAsync(
+    private async Task<OrganizationSubdivision> ResolveSubdivisionAsync(
         int subdivisionId,
         CancellationToken cancellationToken)
     {
-        return await _dbContext.Subdivisions
-            .FirstOrDefaultAsync(
-                x => x.Id == subdivisionId && !x.IsFolder,
-                cancellationToken)
+        return await _organizationDirectoryClient.GetSubdivisionAsync(subdivisionId, cancellationToken)
             ?? throw new ArgumentException("Подразделение не найдено.", nameof(subdivisionId));
     }
 
@@ -333,7 +335,8 @@ public class IncomeExpensesInputService : IIncomeExpensesInputService
     }
 
     private static IncomeExpensesRegisterEntry CreateRegisterEntry(
-        Subdivision subdivision,
+        int subdivisionId,
+        string subdivisionName,
         IncomeExpensesItem article,
         DateOnly operationDate,
         decimal amount,
@@ -342,8 +345,8 @@ public class IncomeExpensesInputService : IIncomeExpensesInputService
         return new IncomeExpensesRegisterEntry
         {
             DocumentType = DocumentType.IncomeExpensesInput,
-            SubdivisionId = subdivision.Id,
-            Subdivision = subdivision,
+            SubdivisionId = subdivisionId,
+            SubdivisionName = subdivisionName,
             ArticleId = article.Id,
             Article = article,
             TypeId = article.TypeId!.Value,
@@ -384,7 +387,7 @@ public class IncomeExpensesInputService : IIncomeExpensesInputService
         {
             Id = input.Id,
             SubdivisionId = input.SubdivisionId,
-            SubdivisionName = input.Subdivision.Name,
+            SubdivisionName = input.SubdivisionName,
             TypeId = input.TypeId,
             OperationDate = input.OperationDate,
             DocumentNumber = input.DocumentNumber,

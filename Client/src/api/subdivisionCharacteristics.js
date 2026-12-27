@@ -41,9 +41,9 @@ async function request(url, options = {}) {
   return response.json()
 }
 
-const characteristicsBaseUrl = '/api/subdivision-characteristics'
-const documentsBaseUrl = '/api/subdivision-characteristic-documents'
-const registerBaseUrl = '/api/subdivision-characteristic-register'
+const characteristicsBaseUrl = '/organization-api/api/subdivision-characteristics'
+const documentsBaseUrl = '/organization-api/api/subdivision-characteristic-documents'
+const registerBaseUrl = '/organization-api/api/subdivision-characteristic-register'
 
 export const subdivisionCharacteristicsApi = {
   getAll() {

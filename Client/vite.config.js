@@ -31,6 +31,7 @@ function authGate() {
         if (
           pathname === '/login' ||
           pathname === '/health' ||
+          pathname.startsWith('/organization-api/') ||
           pathname.startsWith('/api/') ||
           pathname.startsWith('/connect/')
         ) {
@@ -78,6 +79,11 @@ export default defineConfig({
       '/api/account': {
         target: AUTH_TARGET,
         changeOrigin: true,
+      },
+      '/organization-api': {
+        target: 'http://localhost:5035',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/organization-api/, ''),
       },
       '/api': {
         target: 'http://localhost:5033',

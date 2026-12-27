@@ -1,4 +1,5 @@
 using Economist.Data.Models;
+using Economist.Data.Organization;
 using Economist.DataAccess;
 using Economist.DataAccess.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -14,15 +15,19 @@ public class SubdivisionTaskPerformanceDocumentService
     private readonly EconomistDbContext _dbContext;
     private readonly IDocumentIdService _documentIdService;
     private readonly IDocumentNumberService _documentNumberService;
+    private readonly IOrganizationDirectoryClient _organizationDirectoryClient;
 
     public SubdivisionTaskPerformanceDocumentService(
         EconomistDbContext dbContext,
         IDocumentIdService? documentIdService = null,
-        IDocumentNumberService? documentNumberService = null)
+        IDocumentNumberService? documentNumberService = null,
+        IOrganizationDirectoryClient? organizationDirectoryClient = null)
     {
         _dbContext = dbContext;
         _documentIdService = documentIdService ?? new DocumentIdService(dbContext);
         _documentNumberService = documentNumberService ?? new DocumentNumberService(dbContext);
+        _organizationDirectoryClient = organizationDirectoryClient
+            ?? new LocalOrganizationDirectoryClient(dbContext);
     }
 
     public async Task<IReadOnlyList<SubdivisionTaskPerformanceDocumentDto>> GetByMonthAsync(
@@ -96,11 +101,9 @@ public class SubdivisionTaskPerformanceDocumentService
             .Select(x => x.SubdivisionId)
             .ToListAsync(cancellationToken);
 
-        var subdivisions = await _dbContext.Subdivisions
-            .AsNoTracking()
-            .Where(x => recentIds.Contains(x.Id) && !x.IsFolder)
-            .ToListAsync(cancellationToken);
-        var subdivisionsById = subdivisions.ToDictionary(x => x.Id);
+        var subdivisionsById = await _organizationDirectoryClient.GetSubdivisionsAsync(
+            recentIds,
+            cancellationToken);
 
         return recentIds
             .Where(subdivisionsById.ContainsKey)
@@ -133,7 +136,7 @@ public class SubdivisionTaskPerformanceDocumentService
         {
             Id = documentId,
             ExecutorSubdivisionId = model.ExecutorSubdivisionId,
-            ExecutorSubdivision = subdivisions[model.ExecutorSubdivisionId],
+            ExecutorSubdivisionName = subdivisions[model.ExecutorSubdivisionId].Name,
             PeriodMonth = periodMonth,
             DocumentNumber = documentNumber.Number,
             DocumentNumberYear = documentNumber.Year,
@@ -147,7 +150,7 @@ public class SubdivisionTaskPerformanceDocumentService
             document.Recipients.Add(new SubdivisionTaskPerformanceRecipient
             {
                 SubdivisionId = subdivision.Id,
-                Subdivision = subdivision
+                SubdivisionName = subdivision.Name
             });
         }
 
@@ -206,14 +209,14 @@ public class SubdivisionTaskPerformanceDocumentService
                 DocumentId = document.Id,
                 Document = document,
                 SubdivisionId = subdivision.Id,
-                Subdivision = subdivision
+                SubdivisionName = subdivision.Name
             };
             document.Recipients.Add(recipient);
             _dbContext.SubdivisionTaskPerformanceRecipients.Add(recipient);
         }
 
         document.ExecutorSubdivisionId = model.ExecutorSubdivisionId;
-        document.ExecutorSubdivision = subdivisions[model.ExecutorSubdivisionId];
+        document.ExecutorSubdivisionName = subdivisions[model.ExecutorSubdivisionId].Name;
         document.PeriodMonth = periodMonth;
         document.UpdatedAt = now;
         document.UpdatedBy = NormalizeActor(updatedBy);
@@ -250,20 +253,16 @@ public class SubdivisionTaskPerformanceDocumentService
     {
         return _dbContext.SubdivisionTaskPerformanceDocuments
             .AsNoTracking()
-            .Include(x => x.ExecutorSubdivision)
-            .Include(x => x.Recipients)
-            .ThenInclude(x => x.Subdivision);
+            .Include(x => x.Recipients);
     }
 
     private IQueryable<SubdivisionTaskPerformanceDocument> TrackedDetailsQuery()
     {
         return _dbContext.SubdivisionTaskPerformanceDocuments
-            .Include(x => x.ExecutorSubdivision)
-            .Include(x => x.Recipients)
-            .ThenInclude(x => x.Subdivision);
+            .Include(x => x.Recipients);
     }
 
-    private async Task<Dictionary<int, Subdivision>> ResolveSubdivisionsAsync(
+    private async Task<IReadOnlyDictionary<int, OrganizationSubdivision>> ResolveSubdivisionsAsync(
         SaveSubdivisionTaskPerformanceDocumentDto model,
         CancellationToken cancellationToken)
     {
@@ -271,9 +270,9 @@ public class SubdivisionTaskPerformanceDocumentService
             .Append(model.ExecutorSubdivisionId)
             .Distinct()
             .ToList();
-        var subdivisions = await _dbContext.Subdivisions
-            .Where(x => ids.Contains(x.Id) && !x.IsFolder)
-            .ToDictionaryAsync(x => x.Id, cancellationToken);
+        var subdivisions = await _organizationDirectoryClient.GetSubdivisionsAsync(
+            ids,
+            cancellationToken);
 
         if (subdivisions.Count != ids.Count)
         {
@@ -386,17 +385,17 @@ public class SubdivisionTaskPerformanceDocumentService
     {
         Id = document.Id,
         ExecutorSubdivisionId = document.ExecutorSubdivisionId,
-        ExecutorSubdivisionName = document.ExecutorSubdivision.Name,
+        ExecutorSubdivisionName = document.ExecutorSubdivisionName,
         PeriodMonth = document.PeriodMonth,
         DocumentNumber = document.DocumentNumber,
         DocumentNumberYear = document.DocumentNumberYear,
         Recipients = document.Recipients
-            .OrderBy(x => x.Subdivision.Name)
+            .OrderBy(x => x.SubdivisionName)
             .Select(x => new SubdivisionTaskPerformanceRecipientDto
             {
                 Id = x.Id,
                 SubdivisionId = x.SubdivisionId,
-                SubdivisionName = x.Subdivision.Name
+                SubdivisionName = x.SubdivisionName
             })
             .ToList(),
         CreatedAt = document.CreatedAt,
@@ -405,14 +404,10 @@ public class SubdivisionTaskPerformanceDocumentService
         UpdatedBy = document.UpdatedBy
     };
 
-    private static SubdivisionDto MapSubdivisionToDto(Subdivision subdivision) => new()
+    private static SubdivisionDto MapSubdivisionToDto(OrganizationSubdivision subdivision) => new()
     {
         Id = subdivision.Id,
         Name = subdivision.Name,
-        Description = subdivision.Description,
         IsFolder = subdivision.IsFolder,
-        ParentId = subdivision.ParentId,
-        CreatedAt = subdivision.CreatedAt,
-        UpdatedAt = subdivision.UpdatedAt
     };
 }

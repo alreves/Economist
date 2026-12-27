@@ -1,11 +1,13 @@
 # Economist
 
-ASP.NET Core Web API with EF Core + PostgreSQL, a separate OpenIddict authentication server, and a Vue 3 web UI.
+ASP.NET Core microservices with EF Core + PostgreSQL, a separate OpenIddict authentication server, and a Vue 3 web UI.
 
 ## Structure
 
 - `Server/` — .NET solution and projects
-- `Api` — web API project (controllers, DI, JWT bearer validation)
+- `Api` — main application API (income/expenses, internal tasks, fixed expenses, user settings and JWT validation)
+- `Organization.Api` — organization microservice API (subdivisions, characteristics, their documents and register)
+- `Organization.DataAccess` — EF Core model and migrations for the organization database
 - `Auth` — separate authentication server based on OpenIddict (OIDC / OAuth 2.0, authorization code + PKCE)
 - `Economist.Data` — application data layer (DTOs, services behind interfaces, DI registration)
 - `Economist.DataAccess` — EF Core model (DbContext, entities, migrations)
@@ -13,7 +15,7 @@ ASP.NET Core Web API with EF Core + PostgreSQL, a separate OpenIddict authentica
 - `Api.Tests` — controller unit tests (xUnit + Moq) and API integration tests (WebApplicationFactory)
 - `Economist.slnx` — solution file
 - `Client/` — Vue 3 + Vite web UI (subdivisions, income/expense articles and monthly records)
-- `Dockerfile`, `Auth.Dockerfile`, `Client/Dockerfile` / `docker-compose.yml` — containerized run with PostgreSQL
+- `Dockerfile`, `Auth.Dockerfile`, `Organization.Dockerfile`, `Client/Dockerfile` / `docker-compose.yml` — containerized run with two PostgreSQL databases
 
 ## Authentication
 
@@ -136,11 +138,13 @@ The `Auth` server is a standalone OpenIddict authorization server:
 ```bash
 docker build -t economist-api:dev -f Dockerfile .
 docker build -t economist-auth:dev -f Auth.Dockerfile .
+docker build -t economist-organization:dev -f Organization.Dockerfile .
 docker build -t economist-client:dev -f Client/Dockerfile Client
 docker compose up -d --no-build
 ```
 
 - API: http://localhost:8080 (OpenAPI at http://localhost:8080/openapi/v1.json in Development)
+- Organization API: http://localhost:8082
 - Auth: http://localhost:8090
 - UI: http://localhost:8081 (nginx serves the SPA and proxies `/api`, `/connect` and `/api/account`)
 
@@ -149,6 +153,9 @@ docker compose up -d --no-build
 ```bash
 # Auth server (http://localhost:5034)
 cd Server/Auth && dotnet run
+
+# Organization microservice (http://localhost:5035)
+cd Server/Organization.Api && dotnet run
 
 # API (http://localhost:5033)
 cd Server/Api && dotnet run
@@ -159,6 +166,14 @@ cd Client && npm install && npm run dev
 
 The Vite dev server also checks `/api/account/me` before serving the UI, proxies
 `/connect` and `/api/account` to the Auth server, and proxies `/api` to the API.
+
+## Organization microservice
+
+- The organization service owns subdivisions, characteristics, characteristic documents and the characteristic register in a separate `organizations` PostgreSQL database.
+- The web client calls it through `/organization-api`, which nginx and Vite proxy to the organization service with the user's JWT.
+- The main API resolves subdivisions, characteristics and characteristic values through `IOrganizationDirectoryClient`. Production uses an HTTP client and forwards the current user's authorization header.
+- Main documents keep subdivision and characteristic identifiers plus name snapshots, but no database foreign keys cross the service boundary.
+- During this first extraction phase, legacy organization tables and endpoints remain in the main database and codebase for rollback and compatibility. Active client and document workflows use the new microservice.
 
 ## Tests
 

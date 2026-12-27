@@ -6,7 +6,7 @@ public class IncomeExpensesInput
 
     public int SubdivisionId { get; set; }
 
-    public Subdivision Subdivision { get; set; } = null!;
+    public string SubdivisionName { get; set; } = string.Empty;
 
     public IncomeExpensesTypes TypeId { get; set; }
 

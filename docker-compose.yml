@@ -17,6 +17,44 @@ services:
       timeout: 5s
       retries: 10
 
+  organization-db:
+    image: postgres:17
+    container_name: economist-organization-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: organizations
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5434:5432"
+    volumes:
+      - economist-organization-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d organizations"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  organization:
+    build:
+      context: .
+      dockerfile: Organization.Dockerfile
+    image: economist-organization:dev
+    container_name: economist-organization
+    restart: unless-stopped
+    depends_on:
+      organization-db:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__OrganizationDb: "Host=organization-db;Port=5432;Database=organizations;Username=postgres;Password=postgres"
+      Auth__Authority: "http://auth:8080"
+      Auth__Audience: "economist-api"
+      Auth__Issuer: "http://localhost:8090/"
+      DocumentNumbering__TimeZone: "Europe/Moscow"
+    ports:
+      - "8082:8080"
+
   api:
     build:
       context: .
@@ -27,6 +65,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      organization:
+        condition: service_started
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__EconomistDb: "Host=db;Port=5432;Database=economist;Username=postgres;Password=postgres"
@@ -34,6 +74,7 @@ services:
       Auth__Audience: "economist-api"
       Auth__Issuer: "http://localhost:8090/"
       DocumentNumbering__TimeZone: "Europe/Moscow"
+      OrganizationService__BaseUrl: "http://organization:8080/"
     ports:
       - "8080:8080"
 
@@ -70,8 +111,10 @@ services:
     depends_on:
       - api
       - auth
+      - organization
     ports:
       - "8081:80"
 volumes:
   economist-pgdata:
+  economist-organization-pgdata:
 

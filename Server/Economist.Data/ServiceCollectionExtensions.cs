@@ -1,4 +1,5 @@
 using Economist.Data.Services;
+using Economist.Data.Organization;
 using Economist.DataAccess;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -28,6 +29,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IConditionallyFixedExpenseDocumentService, ConditionallyFixedExpenseDocumentService>();
         services.AddScoped<IDocumentIdService, DocumentIdService>();
         services.AddScoped<IDocumentNumberService, DocumentNumberService>();
+        services.AddScoped<IOrganizationDirectoryClient, LocalOrganizationDirectoryClient>();
 
         return services;
     }

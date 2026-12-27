@@ -6,7 +6,7 @@ public class SubdivisionTaskPerformanceDocument
 
     public int ExecutorSubdivisionId { get; set; }
 
-    public Subdivision ExecutorSubdivision { get; set; } = null!;
+    public string ExecutorSubdivisionName { get; set; } = string.Empty;
 
     public DateOnly PeriodMonth { get; set; }
 

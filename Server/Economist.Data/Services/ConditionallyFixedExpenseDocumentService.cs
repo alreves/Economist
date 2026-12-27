@@ -1,4 +1,5 @@
 using Economist.Data.Models;
+using Economist.Data.Organization;
 using Economist.DataAccess;
 using Economist.DataAccess.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -13,15 +14,19 @@ public class ConditionallyFixedExpenseDocumentService
     private readonly EconomistDbContext _dbContext;
     private readonly IDocumentIdService _documentIdService;
     private readonly IDocumentNumberService _documentNumberService;
+    private readonly IOrganizationDirectoryClient _organizationDirectoryClient;
 
     public ConditionallyFixedExpenseDocumentService(
         EconomistDbContext dbContext,
         IDocumentIdService? documentIdService = null,
-        IDocumentNumberService? documentNumberService = null)
+        IDocumentNumberService? documentNumberService = null,
+        IOrganizationDirectoryClient? organizationDirectoryClient = null)
     {
         _dbContext = dbContext;
         _documentIdService = documentIdService ?? new DocumentIdService(dbContext);
         _documentNumberService = documentNumberService ?? new DocumentNumberService(dbContext);
+        _organizationDirectoryClient = organizationDirectoryClient
+            ?? new LocalOrganizationDirectoryClient(dbContext);
     }
 
     public async Task<IReadOnlyList<ConditionallyFixedExpenseDocumentDto>> GetByMonthAsync(
@@ -85,7 +90,8 @@ public class ConditionallyFixedExpenseDocumentService
             ArticleId = article.Id,
             Article = article,
             CharacteristicId = characteristic.Id,
-            Characteristic = characteristic,
+            CharacteristicName = characteristic.Name,
+            CharacteristicUnit = characteristic.Unit,
             TotalAmount = model.TotalAmount,
             CreatedAt = now,
             CreatedBy = NormalizeActor(createdBy)
@@ -149,7 +155,8 @@ public class ConditionallyFixedExpenseDocumentService
         document.ArticleId = article.Id;
         document.Article = article;
         document.CharacteristicId = characteristic.Id;
-        document.Characteristic = characteristic;
+        document.CharacteristicName = characteristic.Name;
+        document.CharacteristicUnit = characteristic.Unit;
         document.TotalAmount = model.TotalAmount;
         document.UpdatedAt = now;
         document.UpdatedBy = NormalizeActor(updatedBy);
@@ -202,18 +209,14 @@ public class ConditionallyFixedExpenseDocumentService
         return _dbContext.ConditionallyFixedExpenseDocuments
             .AsNoTracking()
             .Include(x => x.Article)
-            .Include(x => x.Characteristic)
-            .Include(x => x.Allocations)
-            .ThenInclude(x => x.Subdivision);
+            .Include(x => x.Allocations);
     }
 
     private IQueryable<ConditionallyFixedExpenseDocument> TrackedDetailsQuery()
     {
         return _dbContext.ConditionallyFixedExpenseDocuments
             .Include(x => x.Article)
-            .Include(x => x.Characteristic)
             .Include(x => x.Allocations)
-            .ThenInclude(x => x.Subdivision)
             .Include(x => x.Allocations)
             .ThenInclude(x => x.RegisterEntry);
     }
@@ -240,25 +243,26 @@ public class ConditionallyFixedExpenseDocumentService
         return article;
     }
 
-    private async Task<SubdivisionCharacteristic> ResolveCharacteristicAsync(
+    private async Task<OrganizationCharacteristic> ResolveCharacteristicAsync(
         int characteristicId,
         CancellationToken cancellationToken)
     {
-        return await _dbContext.SubdivisionCharacteristics
-            .FirstOrDefaultAsync(x => x.Id == characteristicId, cancellationToken)
+        return await _organizationDirectoryClient.GetCharacteristicAsync(
+                characteristicId,
+                cancellationToken)
             ?? throw new ArgumentException(
                 "Характеристика для распределения не найдена.",
                 nameof(characteristicId));
     }
 
-    private async Task<Dictionary<int, Subdivision>> ResolveSubdivisionsAsync(
+    private async Task<IReadOnlyDictionary<int, OrganizationSubdivision>> ResolveSubdivisionsAsync(
         SaveConditionallyFixedExpenseDocumentDto model,
         CancellationToken cancellationToken)
     {
         var ids = model.SubdivisionIds.Distinct().ToList();
-        var subdivisions = await _dbContext.Subdivisions
-            .Where(x => ids.Contains(x.Id) && !x.IsFolder)
-            .ToDictionaryAsync(x => x.Id, cancellationToken);
+        var subdivisions = await _organizationDirectoryClient.GetSubdivisionsAsync(
+            ids,
+            cancellationToken);
 
         if (subdivisions.Count != ids.Count)
         {
@@ -270,23 +274,16 @@ public class ConditionallyFixedExpenseDocumentService
         return subdivisions;
     }
 
-    private async Task<Dictionary<int, decimal>> ResolveCharacteristicValuesAsync(
+    private async Task<IReadOnlyDictionary<int, decimal>> ResolveCharacteristicValuesAsync(
         SaveConditionallyFixedExpenseDocumentDto model,
-        Dictionary<int, Subdivision> subdivisions,
+        IReadOnlyDictionary<int, OrganizationSubdivision> subdivisions,
         CancellationToken cancellationToken)
     {
-        var subdivisionIds = model.SubdivisionIds;
-        var entries = await _dbContext.SubdivisionCharacteristicRegisterEntries
-            .AsNoTracking()
-            .Where(x => x.CharacteristicId == model.CharacteristicId
-                && subdivisionIds.Contains(x.SubdivisionId)
-                && x.EffectiveDate <= model.OperationDate)
-            .OrderByDescending(x => x.EffectiveDate)
-            .ThenByDescending(x => x.Id)
-            .ToListAsync(cancellationToken);
-        var latestBySubdivision = entries
-            .GroupBy(x => x.SubdivisionId)
-            .ToDictionary(group => group.Key, group => group.First().Value);
+        var latestBySubdivision = await _organizationDirectoryClient.GetCharacteristicValuesAsync(
+            model.SubdivisionIds,
+            model.CharacteristicId,
+            model.OperationDate,
+            cancellationToken);
         var invalidSubdivisions = model.SubdivisionIds
             .Where(id => !latestBySubdivision.TryGetValue(id, out var value) || value <= 0)
             .Select(id => subdivisions[id].Name)
@@ -304,7 +301,7 @@ public class ConditionallyFixedExpenseDocumentService
 
     private static List<AllocationShare> CalculateShares(
         SaveConditionallyFixedExpenseDocumentDto model,
-        Dictionary<int, decimal> characteristicValues)
+        IReadOnlyDictionary<int, decimal> characteristicValues)
     {
         var totalCents = decimal.ToInt64(model.TotalAmount * 100m);
         var totalWeight = model.SubdivisionIds.Sum(id => characteristicValues[id]);
@@ -346,7 +343,7 @@ public class ConditionallyFixedExpenseDocumentService
 
     private void AddAllocation(
         ConditionallyFixedExpenseDocument document,
-        Subdivision subdivision,
+        OrganizationSubdivision subdivision,
         IncomeExpensesItem article,
         AllocationShare share,
         DateTime now)
@@ -356,7 +353,7 @@ public class ConditionallyFixedExpenseDocumentService
             DocumentId = document.Id,
             Document = document,
             SubdivisionId = subdivision.Id,
-            Subdivision = subdivision,
+            SubdivisionName = subdivision.Name,
             CharacteristicValue = share.CharacteristicValue,
             Amount = share.Cents / 100m
         };
@@ -365,7 +362,7 @@ public class ConditionallyFixedExpenseDocumentService
             DocumentType = DocumentType.ConditionallyFixedExpense,
             ConditionallyFixedExpenseAllocation = allocation,
             SubdivisionId = subdivision.Id,
-            Subdivision = subdivision,
+            SubdivisionName = subdivision.Name,
             ArticleId = article.Id,
             Article = article,
             TypeId = IncomeExpensesTypes.Expenses,
@@ -460,16 +457,16 @@ public class ConditionallyFixedExpenseDocumentService
         ArticleId = document.ArticleId,
         ArticleName = document.Article.Name,
         CharacteristicId = document.CharacteristicId,
-        CharacteristicName = document.Characteristic.Name,
-        CharacteristicUnit = document.Characteristic.Unit,
+        CharacteristicName = document.CharacteristicName,
+        CharacteristicUnit = document.CharacteristicUnit,
         TotalAmount = document.TotalAmount,
         Allocations = document.Allocations
-            .OrderBy(x => x.Subdivision.Name)
+            .OrderBy(x => x.SubdivisionName)
             .Select(x => new ConditionallyFixedExpenseAllocationDto
             {
                 Id = x.Id,
                 SubdivisionId = x.SubdivisionId,
-                SubdivisionName = x.Subdivision.Name,
+                SubdivisionName = x.SubdivisionName,
                 CharacteristicValue = x.CharacteristicValue,
                 Amount = x.Amount
             })

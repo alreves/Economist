@@ -16,7 +16,7 @@ public class IncomeExpensesRegisterEntry
 
     public int SubdivisionId { get; set; }
 
-    public Subdivision Subdivision { get; set; } = null!;
+    public string SubdivisionName { get; set; } = string.Empty;
 
     public int ArticleId { get; set; }
 
