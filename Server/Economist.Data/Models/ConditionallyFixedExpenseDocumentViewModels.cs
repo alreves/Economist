@@ -26,10 +26,6 @@ public class ConditionallyFixedExpenseDocumentListItemDto
     public int SubdivisionCount { get; set; }
 
     public IReadOnlyList<string> SubdivisionNames { get; set; } = [];
-
-    public string? CreatedBy { get; set; }
-
-    public string? UpdatedBy { get; set; }
 }
 
 public class ConditionallyFixedExpenseDocumentDetailsDto
@@ -87,6 +83,10 @@ public class ConditionallyFixedExpenseDocumentFormDto
     public string? DocumentNumber { get; set; }
 
     public DateOnly OperationDate { get; set; }
+
+    public string? CreatedBy { get; set; }
+
+    public string? UpdatedBy { get; set; }
 
     public int? ArticleId { get; set; }
 

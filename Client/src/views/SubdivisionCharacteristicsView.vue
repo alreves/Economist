@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import AppSelect from '../components/AppSelect.vue'
+import DocumentEditorTabs from '../components/DocumentEditorTabs.vue'
 import {
   subdivisionCharacteristicDocumentsApi,
   subdivisionCharacteristicsApi,
@@ -52,7 +53,12 @@ const editingDocumentId = ref(null)
 const editingDocumentNumber = ref('')
 const savingDocument = ref(false)
 const registerLoading = ref(false)
-const documentForm = reactive({ effectiveDate: localDateString(), lines: [] })
+const documentForm = reactive({
+  effectiveDate: localDateString(),
+  createdBy: '',
+  updatedBy: '',
+  lines: [],
+})
 const documentFormOptions = ref({ subdivisions: [], characteristics: [] })
 const documentFormLoading = ref(false)
 let documentFormRequestId = 0
@@ -225,6 +231,8 @@ async function openDocumentForm(documentId, effectiveDate = null) {
     editingDocumentId.value = data.id
     editingDocumentNumber.value = data.documentNumber || ''
     documentForm.effectiveDate = data.effectiveDate
+    documentForm.createdBy = data.createdBy ?? ''
+    documentForm.updatedBy = data.updatedBy ?? ''
     documentForm.lines.splice(
       0,
       documentForm.lines.length,
@@ -251,6 +259,8 @@ function closeDocumentForm() {
   showDocumentForm.value = false
   editingDocumentId.value = null
   editingDocumentNumber.value = ''
+  documentForm.createdBy = ''
+  documentForm.updatedBy = ''
   documentFormLoading.value = false
   documentFormOptions.value = { subdivisions: [], characteristics: [] }
 }
@@ -458,8 +468,6 @@ onMounted(initialize)
             <tr>
               <th>Документ</th>
               <th>Дата вступления в силу</th>
-              <th>Автор</th>
-              <th>Последний редактор</th>
               <th class="action-column">Действия</th>
             </tr>
           </thead>
@@ -472,8 +480,6 @@ onMounted(initialize)
             >
               <td class="nowrap">{{ document.documentNumber }}</td>
               <td class="nowrap">{{ formatDate(document.effectiveDate) }}</td>
-              <td>{{ document.createdBy || '—' }}</td>
-              <td>{{ document.updatedBy || '—' }}</td>
               <td>
                 <div class="actions" @dblclick.stop>
                   <button
@@ -671,9 +677,6 @@ onMounted(initialize)
             <h2 id="document-title" class="modal-title">
               {{ editingDocumentId === null ? 'Новый документ' : `Документ ${editingDocumentNumber}` }}
             </h2>
-            <span v-if="editingDocumentId !== null" class="modal-document-id" title="Технический ID документа">
-              ID <code>{{ editingDocumentId }}</code>
-            </span>
             <button
               class="icon-button modal-close"
               type="button"
@@ -688,6 +691,12 @@ onMounted(initialize)
           <p v-if="documentFormLoading" class="muted">Загрузка документа…</p>
           <form v-if="!documentFormLoading" @submit.prevent="saveDocument">
             <p v-if="error" class="error modal-error">{{ error }}</p>
+
+            <DocumentEditorTabs
+              :document-id="editingDocumentId"
+              :created-by="documentForm.createdBy"
+              :updated-by="documentForm.updatedBy"
+            >
 
             <div class="document-date-field">
               <div class="form-field">
@@ -780,6 +789,7 @@ onMounted(initialize)
                 </button>
               </div>
             </div>
+            </DocumentEditorTabs>
           </form>
         </div>
       </div>

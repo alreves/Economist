@@ -62,9 +62,7 @@ public sealed class ConditionallyFixedExpenseDocumentService
                 SubdivisionNames = x.Allocations
                     .OrderBy(allocation => allocation.SubdivisionName)
                     .Select(allocation => allocation.SubdivisionName)
-                    .ToList(),
-                CreatedBy = x.CreatedBy,
-                UpdatedBy = x.UpdatedBy
+                    .ToList()
             })
             .ToListAsync(cancellationToken);
         return documents;

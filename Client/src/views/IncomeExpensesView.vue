@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import AppSelect from '../components/AppSelect.vue'
+import DocumentEditorTabs from '../components/DocumentEditorTabs.vue'
 import { incomeExpensesInputsApi } from '../api/incomeExpensesInputs'
 import { uiWorkspacesApi } from '../api/uiWorkspaces'
 
@@ -40,6 +41,8 @@ const form = reactive({
   operationDate: '',
   subdivisionId: '',
   typeId: 1,
+  createdBy: '',
+  updatedBy: '',
   lines: [],
 })
 let formRequestId = 0
@@ -195,6 +198,8 @@ async function openForm(inputId, typeId, operationDate = null) {
     form.typeId = data.typeId
     form.operationDate = data.operationDate
     form.subdivisionId = data.subdivisionId ?? ''
+    form.createdBy = data.createdBy ?? ''
+    form.updatedBy = data.updatedBy ?? ''
     form.lines = data.lines.length
       ? data.lines.map((line) => ({
           key: nextLineKey++,
@@ -222,6 +227,8 @@ function closeForm() {
   formError.value = ''
   formLoading.value = false
   form.lines = []
+  form.createdBy = ''
+  form.updatedBy = ''
   formOptions.value = { articles: [], subdivisions: [] }
 }
 
@@ -344,9 +351,6 @@ onMounted(initialize)
         >
           <div class="modal-header">
             <h2 id="input-modal-title" class="form-title">{{ formTitle }}</h2>
-            <span v-if="editingId !== null" class="modal-document-id" title="Технический ID документа">
-              ID <code>{{ editingId }}</code>
-            </span>
             <button
               class="icon-button modal-close"
               type="button"
@@ -368,6 +372,11 @@ onMounted(initialize)
         Сначала создайте хотя бы одно подразделение.
       </p>
       <form v-if="!formLoading" @submit.prevent="save">
+        <DocumentEditorTabs
+          :document-id="editingId"
+          :created-by="form.createdBy"
+          :updated-by="form.updatedBy"
+        >
         <div class="input-header-grid">
           <div class="form-field">
             <label for="input-date">Дата операций</label>
@@ -466,6 +475,7 @@ onMounted(initialize)
             <button type="button" :disabled="saving" @click="closeForm">Отмена</button>
           </div>
         </div>
+        </DocumentEditorTabs>
       </form>
         </div>
       </div>
@@ -516,8 +526,6 @@ onMounted(initialize)
             <th>Номер</th>
             <th>Дата</th>
             <th>Подразделение</th>
-            <th>Автор</th>
-            <th>Последний редактор</th>
             <th>Строк</th>
             <th>Сумма</th>
             <th style="width: 110px">Действия</th>
@@ -533,8 +541,6 @@ onMounted(initialize)
             <td class="nowrap">{{ input.documentNumber }}</td>
             <td class="nowrap">{{ formatDate(input.operationDate) }}</td>
             <td>{{ input.subdivisionName }}</td>
-            <td>{{ input.createdBy || '—' }}</td>
-            <td>{{ input.updatedBy || '—' }}</td>
             <td>{{ input.lineCount }}</td>
             <td :class="activeDocumentSection.totalClass">{{ formatAmount(input.total) }}</td>
             <td>

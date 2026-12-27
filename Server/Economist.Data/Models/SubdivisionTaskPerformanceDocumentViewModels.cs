@@ -18,10 +18,6 @@ public class SubdivisionTaskPerformanceDocumentListItemDto
     public int RecipientCount { get; set; }
 
     public IReadOnlyList<string> RecipientNames { get; set; } = [];
-
-    public string? CreatedBy { get; set; }
-
-    public string? UpdatedBy { get; set; }
 }
 
 public class SubdivisionTaskPerformanceDocumentFormDto
@@ -32,6 +28,10 @@ public class SubdivisionTaskPerformanceDocumentFormDto
     public string? DocumentNumber { get; set; }
 
     public DateOnly PeriodMonth { get; set; }
+
+    public string? CreatedBy { get; set; }
+
+    public string? UpdatedBy { get; set; }
 
     public int? ExecutorSubdivisionId { get; set; }
 

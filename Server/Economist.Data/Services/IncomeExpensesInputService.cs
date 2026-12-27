@@ -121,9 +121,7 @@ public class IncomeExpensesInputService : IIncomeExpensesInputService
                 OperationDate = x.OperationDate,
                 DocumentNumber = x.DocumentNumber,
                 LineCount = x.Lines.Count,
-                Total = x.Lines.Sum(line => line.Amount),
-                CreatedBy = x.CreatedBy,
-                UpdatedBy = x.UpdatedBy
+                Total = x.Lines.Sum(line => line.Amount)
             })
             .ToListAsync(cancellationToken);
     }

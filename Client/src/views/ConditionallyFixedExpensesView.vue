@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import AppSelect from '../components/AppSelect.vue'
+import DocumentEditorTabs from '../components/DocumentEditorTabs.vue'
 import { conditionallyFixedExpensesApi } from '../api/conditionallyFixedExpenses'
 import { uiWorkspacesApi } from '../api/uiWorkspaces'
 
@@ -42,6 +43,8 @@ const form = reactive({
   articleId: '',
   characteristicId: '',
   totalAmount: '',
+  createdBy: '',
+  updatedBy: '',
   lines: [],
 })
 let formRequestId = 0
@@ -157,6 +160,8 @@ async function openForm(documentId, operationDate = null) {
     form.articleId = data.articleId ?? ''
     form.characteristicId = data.characteristicId ?? ''
     form.totalAmount = data.totalAmount ?? ''
+    form.createdBy = data.createdBy ?? ''
+    form.updatedBy = data.updatedBy ?? ''
     form.lines = data.lines.length
       ? data.lines.map((item) => createLine(item.subdivisionId))
       : [createLine()]
@@ -177,6 +182,8 @@ function closeForm() {
   editingId.value = null
   editingNumber.value = ''
   form.lines = []
+  form.createdBy = ''
+  form.updatedBy = ''
   formError.value = ''
   formLoading.value = false
   formOptions.value = { articles: [], characteristics: [], subdivisions: [] }
@@ -298,8 +305,6 @@ onMounted(initialize)
             <th>База распределения</th>
             <th>Сумма</th>
             <th>Подразделений</th>
-            <th>Автор</th>
-            <th>Последний редактор</th>
             <th class="action-column">Действия</th>
           </tr>
         </thead>
@@ -318,8 +323,6 @@ onMounted(initialize)
             <td class="count-cell" :title="documentSubdivisionNames(document)">
               {{ document.subdivisionCount }}
             </td>
-            <td>{{ document.createdBy || '—' }}</td>
-            <td>{{ document.updatedBy || '—' }}</td>
             <td>
               <div class="actions" @dblclick.stop>
                 <button
@@ -365,9 +368,6 @@ onMounted(initialize)
             <h2 id="fixed-expense-document-title" class="modal-title">
               {{ editingId === null ? 'Новый документ' : `Документ ${editingNumber}` }}
             </h2>
-            <span v-if="editingId !== null" class="modal-document-id" title="Технический ID документа">
-              ID <code>{{ editingId }}</code>
-            </span>
             <button
               class="icon-button modal-close"
               type="button"
@@ -383,6 +383,12 @@ onMounted(initialize)
           <p v-if="formLoading" class="muted">Загрузка документа…</p>
           <form v-else @submit.prevent="save">
             <p v-if="formError" class="error modal-error">{{ formError }}</p>
+
+            <DocumentEditorTabs
+              :document-id="editingId"
+              :created-by="form.createdBy"
+              :updated-by="form.updatedBy"
+            >
 
             <div class="document-fields">
               <div class="form-field">
@@ -484,6 +490,7 @@ onMounted(initialize)
                 <button type="button" :disabled="saving" @click="closeForm">Отмена</button>
               </div>
             </div>
+            </DocumentEditorTabs>
           </form>
         </div>
       </div>

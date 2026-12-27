@@ -81,10 +81,6 @@ public class ConditionallyFixedExpenseDocumentListItemDto
     public int SubdivisionCount { get; set; }
 
     public IReadOnlyList<string> SubdivisionNames { get; set; } = [];
-
-    public string? CreatedBy { get; set; }
-
-    public string? UpdatedBy { get; set; }
 }
 
 public class ConditionallyFixedExpenseAllocationDto

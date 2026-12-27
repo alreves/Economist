@@ -11,6 +11,10 @@ public class SubdivisionCharacteristicDocumentFormDto
 
     public DateOnly EffectiveDate { get; set; }
 
+    public string? CreatedBy { get; set; }
+
+    public string? UpdatedBy { get; set; }
+
     public IReadOnlyList<SubdivisionCharacteristicDocumentFormLineDto> Lines { get; set; } = [];
 
     public IReadOnlyList<SubdivisionCharacteristicDocumentFormOptionDto> Subdivisions { get; set; } = [];

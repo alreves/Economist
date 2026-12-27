@@ -87,6 +87,8 @@ public class SubdivisionCharacteristicsEndpointsTests : IClassFixture<ApiTestFac
             Assert.Equal(
                 januaryDocument.Id.ToString(CultureInfo.InvariantCulture),
                 workspaceDocumentId);
+            Assert.False(workspaceDocument.TryGetProperty("createdBy", out _));
+            Assert.False(workspaceDocument.TryGetProperty("updatedBy", out _));
 
             var registerEntry = workspaceJson.RootElement
                 .GetProperty("registerEntries")
@@ -108,6 +110,8 @@ public class SubdivisionCharacteristicsEndpointsTests : IClassFixture<ApiTestFac
         characteristicDocumentForm.EnsureSuccessStatusCode();
         using (var json = JsonDocument.Parse(await characteristicDocumentForm.Content.ReadAsStringAsync()))
         {
+            Assert.Equal("test-user", json.RootElement.GetProperty("createdBy").GetString());
+            Assert.Equal(JsonValueKind.Null, json.RootElement.GetProperty("updatedBy").ValueKind);
             Assert.Equal(1, json.RootElement.GetProperty("lines").GetArrayLength());
             Assert.True(json.RootElement.GetProperty("subdivisions").GetArrayLength() > 0);
             Assert.True(json.RootElement.GetProperty("characteristics").GetArrayLength() > 0);
@@ -154,6 +158,16 @@ public class SubdivisionCharacteristicsEndpointsTests : IClassFixture<ApiTestFac
         Assert.NotNull(updatedDocument);
         Assert.Equal("test-user", updatedDocument!.CreatedBy);
         Assert.Equal("test-user", updatedDocument.UpdatedBy);
+
+        var updatedCharacteristicDocumentForm = await _client.GetAsync(
+            $"/api/workspaces/subdivision-characteristics/documents/form?id={januaryDocument.Id}");
+        updatedCharacteristicDocumentForm.EnsureSuccessStatusCode();
+        using (var json = JsonDocument.Parse(
+            await updatedCharacteristicDocumentForm.Content.ReadAsStringAsync()))
+        {
+            Assert.Equal("test-user", json.RootElement.GetProperty("createdBy").GetString());
+            Assert.Equal("test-user", json.RootElement.GetProperty("updatedBy").GetString());
+        }
 
         var januaryAfterUpdate = await _client.GetFromJsonAsync<List<SubdivisionCharacteristicRegisterEntryDto>>(
             $"/api/subdivision-characteristic-register?asOfDate=2026-01-15&subdivisionId={subdivision.Id}");

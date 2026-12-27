@@ -162,6 +162,8 @@ public class UiWorkspacesController : ControllerBase
                 ?? operationDate
                 ?? DateOnly.FromDateTime(DateTime.UtcNow),
             SubdivisionId = details?.SubdivisionId ?? subdivisionOptions.FirstOrDefault()?.Id,
+            CreatedBy = details?.CreatedBy,
+            UpdatedBy = details?.UpdatedBy,
             Lines = lines,
             Articles = articleOptions,
             Subdivisions = subdivisionOptions
@@ -302,6 +304,8 @@ public class UiWorkspacesController : ControllerBase
             EffectiveDate = details?.EffectiveDate
                 ?? effectiveDate
                 ?? DateOnly.FromDateTime(DateTime.UtcNow),
+            CreatedBy = details?.CreatedBy,
+            UpdatedBy = details?.UpdatedBy,
             Lines = lines,
             Subdivisions = subdivisionOptions,
             Characteristics = characteristicOptions
@@ -387,6 +391,8 @@ public class UiWorkspacesController : ControllerBase
             Id = details.Id,
             DocumentNumber = details.DocumentNumber,
             PeriodMonth = details.PeriodMonth,
+            CreatedBy = details.CreatedBy,
+            UpdatedBy = details.UpdatedBy,
             ExecutorSubdivisionId = details.ExecutorSubdivisionId,
             Recipients = recipients,
             Subdivisions = subdivisions,
@@ -500,6 +506,8 @@ public class UiWorkspacesController : ControllerBase
             Id = details.Id,
             DocumentNumber = details.DocumentNumber,
             OperationDate = details.OperationDate,
+            CreatedBy = details.CreatedBy,
+            UpdatedBy = details.UpdatedBy,
             ArticleId = details.ArticleId,
             CharacteristicId = details.CharacteristicId,
             TotalAmount = details.TotalAmount,

@@ -117,9 +117,7 @@ public class LocalOrganizationDirectoryClient : IOrganizationDirectoryClient
                 document.Id,
                 document.DocumentNumber,
                 document.DocumentNumberYear,
-                document.EffectiveDate,
-                document.CreatedBy,
-                document.UpdatedBy))
+                document.EffectiveDate))
             .ToListAsync(cancellationToken);
     }
 

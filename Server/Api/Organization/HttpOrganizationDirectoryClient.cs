@@ -117,9 +117,7 @@ public class HttpOrganizationDirectoryClient : IOrganizationDirectoryClient
                 ulong.Parse(document.Id),
                 document.DocumentNumber,
                 document.DocumentNumberYear,
-                document.EffectiveDate,
-                document.CreatedBy,
-                document.UpdatedBy))
+                document.EffectiveDate))
             .ToList();
     }
 
@@ -269,8 +267,6 @@ public class HttpOrganizationDirectoryClient : IOrganizationDirectoryClient
         public string DocumentNumber { get; set; } = string.Empty;
         public int DocumentNumberYear { get; set; }
         public DateOnly EffectiveDate { get; set; }
-        public string? CreatedBy { get; set; }
-        public string? UpdatedBy { get; set; }
     }
 
     private sealed class CharacteristicDocumentLineContract

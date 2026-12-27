@@ -78,9 +78,7 @@ public class SubdivisionTaskPerformanceDocumentService
                 RecipientNames = x.Recipients
                     .OrderBy(recipient => recipient.SubdivisionName)
                     .Select(recipient => recipient.SubdivisionName)
-                    .ToList(),
-                CreatedBy = x.CreatedBy,
-                UpdatedBy = x.UpdatedBy
+                    .ToList()
             })
             .ToListAsync(cancellationToken);
     }

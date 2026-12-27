@@ -21,10 +21,6 @@ public class IncomeExpensesInputListItemDto
     public int LineCount { get; set; }
 
     public decimal Total { get; set; }
-
-    public string? CreatedBy { get; set; }
-
-    public string? UpdatedBy { get; set; }
 }
 
 public class IncomeExpensesInputDetailsDto
@@ -69,6 +65,10 @@ public class IncomeExpensesInputFormDto
     public DateOnly OperationDate { get; set; }
 
     public int? SubdivisionId { get; set; }
+
+    public string? CreatedBy { get; set; }
+
+    public string? UpdatedBy { get; set; }
 
     public IReadOnlyList<IncomeExpensesInputFormLineDto> Lines { get; set; } = [];
 

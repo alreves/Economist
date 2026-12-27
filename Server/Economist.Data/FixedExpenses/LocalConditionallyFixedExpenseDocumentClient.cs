@@ -68,9 +68,7 @@ public sealed class LocalConditionallyFixedExpenseDocumentClient
         SubdivisionNames = document.Allocations
             .OrderBy(x => x.SubdivisionName)
             .Select(x => x.SubdivisionName)
-            .ToList(),
-        CreatedBy = document.CreatedBy,
-        UpdatedBy = document.UpdatedBy
+            .ToList()
     };
 
     private static ConditionallyFixedExpenseDocumentDetailsDto MapDetails(

@@ -34,9 +34,7 @@ public sealed record OrganizationCharacteristicDocumentListItem(
     ulong Id,
     string DocumentNumber,
     int DocumentNumberYear,
-    DateOnly EffectiveDate,
-    string? CreatedBy,
-    string? UpdatedBy);
+    DateOnly EffectiveDate);
 
 public sealed record OrganizationCharacteristicDocumentLine(
     int Id,

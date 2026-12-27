@@ -120,9 +120,7 @@ public class SubdivisionCharacteristicDocumentService
                 Id = x.Id,
                 EffectiveDate = x.EffectiveDate,
                 DocumentNumber = x.DocumentNumber,
-                DocumentNumberYear = x.DocumentNumberYear,
-                CreatedBy = x.CreatedBy,
-                UpdatedBy = x.UpdatedBy
+                DocumentNumberYear = x.DocumentNumberYear
             })
             .ToListAsync(cancellationToken);
     }

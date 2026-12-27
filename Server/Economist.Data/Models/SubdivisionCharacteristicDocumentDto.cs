@@ -35,10 +35,6 @@ public class SubdivisionCharacteristicDocumentListItemDto
     public string DocumentNumber { get; set; } = string.Empty;
 
     public int DocumentNumberYear { get; set; }
-
-    public string? CreatedBy { get; set; }
-
-    public string? UpdatedBy { get; set; }
 }
 
 public class SubdivisionCharacteristicDocumentLineDto

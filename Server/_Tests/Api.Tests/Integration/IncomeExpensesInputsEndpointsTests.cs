@@ -91,7 +91,12 @@ public class IncomeExpensesInputsEndpointsTests : IClassFixture<ApiTestFactory>
         incomeWorkspace.EnsureSuccessStatusCode();
         using (var json = JsonDocument.Parse(await incomeWorkspace.Content.ReadAsStringAsync()))
         {
-            Assert.True(json.RootElement.TryGetProperty("inputs", out _));
+            Assert.True(json.RootElement.TryGetProperty("inputs", out var workspaceInputs));
+            foreach (var input in workspaceInputs.EnumerateArray())
+            {
+                Assert.False(input.TryGetProperty("createdBy", out _));
+                Assert.False(input.TryGetProperty("updatedBy", out _));
+            }
             Assert.False(json.RootElement.TryGetProperty("subdivisions", out _));
             Assert.False(json.RootElement.TryGetProperty("incomeArticles", out _));
             Assert.False(json.RootElement.TryGetProperty("expenseArticles", out _));
@@ -102,6 +107,8 @@ public class IncomeExpensesInputsEndpointsTests : IClassFixture<ApiTestFactory>
         inputForm.EnsureSuccessStatusCode();
         using (var json = JsonDocument.Parse(await inputForm.Content.ReadAsStringAsync()))
         {
+            Assert.Equal("test-user", json.RootElement.GetProperty("createdBy").GetString());
+            Assert.Equal(JsonValueKind.Null, json.RootElement.GetProperty("updatedBy").ValueKind);
             Assert.Equal(1, json.RootElement.GetProperty("lines").GetArrayLength());
             Assert.True(json.RootElement.GetProperty("articles").GetArrayLength() > 0);
             Assert.True(json.RootElement.GetProperty("subdivisions").GetArrayLength() > 0);
@@ -152,6 +159,15 @@ public class IncomeExpensesInputsEndpointsTests : IClassFixture<ApiTestFactory>
         Assert.NotNull(updatedIncome);
         Assert.Equal("test-user", updatedIncome!.CreatedBy);
         Assert.Equal("test-user", updatedIncome.UpdatedBy);
+
+        var updatedInputForm = await _client.GetAsync(
+            $"/api/workspaces/income-expenses/form?id={createdIncome.Id}");
+        updatedInputForm.EnsureSuccessStatusCode();
+        using (var json = JsonDocument.Parse(await updatedInputForm.Content.ReadAsStringAsync()))
+        {
+            Assert.Equal("test-user", json.RootElement.GetProperty("createdBy").GetString());
+            Assert.Equal("test-user", json.RootElement.GetProperty("updatedBy").GetString());
+        }
 
         var updatedRegister = await _client.GetFromJsonAsync<List<IncomeExpensesRegisterEntryDto>>(
             $"/api/income-expenses-register?year=2026&month=12&subdivisionId={subdivision.Id}");

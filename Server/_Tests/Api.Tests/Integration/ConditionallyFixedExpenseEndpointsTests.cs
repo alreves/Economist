@@ -56,6 +56,8 @@ public class ConditionallyFixedExpenseEndpointsTests : IClassFixture<ApiTestFact
             var listed = documentsElement[0];
             Assert.Equal(2, listed.GetProperty("subdivisionCount").GetInt32());
             Assert.False(listed.TryGetProperty("allocations", out _));
+            Assert.False(listed.TryGetProperty("createdBy", out _));
+            Assert.False(listed.TryGetProperty("updatedBy", out _));
         }
 
         var formResponse = await _client.GetAsync(
@@ -65,6 +67,8 @@ public class ConditionallyFixedExpenseEndpointsTests : IClassFixture<ApiTestFact
         {
             var root = formJson.RootElement;
             Assert.Equal(created.Id.ToString(), root.GetProperty("id").GetString());
+            Assert.Equal("test-user", root.GetProperty("createdBy").GetString());
+            Assert.Equal(JsonValueKind.Null, root.GetProperty("updatedBy").ValueKind);
             Assert.Equal(2, root.GetProperty("lines").GetArrayLength());
             Assert.True(root.GetProperty("articles").GetArrayLength() > 0);
             Assert.True(root.GetProperty("characteristics").GetArrayLength() > 0);
@@ -113,6 +117,16 @@ public class ConditionallyFixedExpenseEndpointsTests : IClassFixture<ApiTestFact
             .ReadFromJsonAsync<ConditionallyFixedExpenseDocumentDto>();
         Assert.Equal(800m, updated!.Allocations.Single(x => x.SubdivisionId == first.Id).Amount);
         Assert.Equal("test-user", updated.UpdatedBy);
+
+        var updatedFormResponse = await _client.GetAsync(
+            $"/api/workspaces/conditionally-fixed-expenses/form?id={created.Id}");
+        updatedFormResponse.EnsureSuccessStatusCode();
+        using (var formJson = JsonDocument.Parse(
+            await updatedFormResponse.Content.ReadAsStringAsync()))
+        {
+            Assert.Equal("test-user", formJson.RootElement.GetProperty("createdBy").GetString());
+            Assert.Equal("test-user", formJson.RootElement.GetProperty("updatedBy").GetString());
+        }
 
         var updatedRegister = await _client.GetFromJsonAsync<List<IncomeExpensesRegisterEntryDto>>(
             "/api/income-expenses-register?year=2026&month=3");

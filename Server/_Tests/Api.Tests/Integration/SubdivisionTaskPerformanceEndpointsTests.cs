@@ -67,7 +67,12 @@ public class SubdivisionTaskPerformanceEndpointsTests : IClassFixture<ApiTestFac
         taskWorkspace.EnsureSuccessStatusCode();
         using (var json = JsonDocument.Parse(await taskWorkspace.Content.ReadAsStringAsync()))
         {
-            Assert.True(json.RootElement.TryGetProperty("documents", out _));
+            Assert.True(json.RootElement.TryGetProperty("documents", out var workspaceDocuments));
+            foreach (var document in workspaceDocuments.EnumerateArray())
+            {
+                Assert.False(document.TryGetProperty("createdBy", out _));
+                Assert.False(document.TryGetProperty("updatedBy", out _));
+            }
             Assert.False(json.RootElement.TryGetProperty("subdivisions", out _));
             Assert.False(json.RootElement.TryGetProperty("recentSubdivisions", out _));
         }
@@ -77,6 +82,8 @@ public class SubdivisionTaskPerformanceEndpointsTests : IClassFixture<ApiTestFac
         taskForm.EnsureSuccessStatusCode();
         using (var json = JsonDocument.Parse(await taskForm.Content.ReadAsStringAsync()))
         {
+            Assert.Equal("test-user", json.RootElement.GetProperty("createdBy").GetString());
+            Assert.Equal(JsonValueKind.Null, json.RootElement.GetProperty("updatedBy").ValueKind);
             Assert.Equal(2, json.RootElement.GetProperty("recipients").GetArrayLength());
             Assert.True(json.RootElement.GetProperty("subdivisions").GetArrayLength() > 0);
         }
@@ -97,6 +104,15 @@ public class SubdivisionTaskPerformanceEndpointsTests : IClassFixture<ApiTestFac
         Assert.Equal("test-user", updated.CreatedBy);
         Assert.Equal("test-user", updated.UpdatedBy);
         Assert.Single(updated.Recipients);
+
+        var updatedTaskForm = await _client.GetAsync(
+            $"/api/workspaces/subdivision-task-performance/form?id={created.Id}");
+        updatedTaskForm.EnsureSuccessStatusCode();
+        using (var json = JsonDocument.Parse(await updatedTaskForm.Content.ReadAsStringAsync()))
+        {
+            Assert.Equal("test-user", json.RootElement.GetProperty("createdBy").GetString());
+            Assert.Equal("test-user", json.RootElement.GetProperty("updatedBy").GetString());
+        }
 
         var deleteRecipientResponse = await _client.DeleteAsync($"/api/subdivision/{therapy.Id}");
         Assert.Equal(HttpStatusCode.Conflict, deleteRecipientResponse.StatusCode);
