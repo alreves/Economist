@@ -1,3 +1,6 @@
+using System.Text.Json.Serialization;
+using Economist.Data.Models;
+
 namespace Economist.Data.Organization;
 
 public sealed record OrganizationSubdivision(
@@ -15,6 +18,7 @@ public sealed record OrganizationCharacteristic(
     string? Unit);
 
 public sealed record OrganizationCharacteristicDocument(
+    [property: JsonConverter(typeof(UInt64StringJsonConverter))]
     ulong Id,
     string DocumentNumber,
     int DocumentNumberYear,
@@ -26,6 +30,7 @@ public sealed record OrganizationCharacteristicDocument(
     string? UpdatedBy);
 
 public sealed record OrganizationCharacteristicDocumentListItem(
+    [property: JsonConverter(typeof(UInt64StringJsonConverter))]
     ulong Id,
     string DocumentNumber,
     int DocumentNumberYear,
@@ -43,7 +48,9 @@ public sealed record OrganizationCharacteristicDocumentLine(
     decimal Value);
 
 public sealed record OrganizationCharacteristicRegisterEntry(
+    [property: JsonConverter(typeof(UInt64StringJsonConverter))]
     ulong Id,
+    [property: JsonConverter(typeof(UInt64StringJsonConverter))]
     ulong DocumentId,
     string DocumentNumber,
     int SubdivisionId,

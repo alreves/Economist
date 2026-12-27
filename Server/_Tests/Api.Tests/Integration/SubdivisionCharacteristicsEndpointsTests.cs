@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Globalization;
 using Economist.Data.Models;
 
 namespace Api.Tests.Integration;
@@ -67,6 +68,40 @@ public class SubdivisionCharacteristicsEndpointsTests : IClassFixture<ApiTestFac
             $"/api/subdivision-characteristic-documents?subdivisionId={subdivision.Id}");
         Assert.NotNull(documentList);
         Assert.Contains(documentList!, x => x.Id == januaryDocument.Id);
+
+        var workspaceResponse = await _client.GetAsync(
+            $"/api/workspaces/subdivision-characteristics?asOfDate=2026-01-15&subdivisionId={subdivision.Id}");
+        workspaceResponse.EnsureSuccessStatusCode();
+        string workspaceDocumentId;
+        using (var workspaceJson = JsonDocument.Parse(
+            await workspaceResponse.Content.ReadAsStringAsync()))
+        {
+            var workspaceDocument = workspaceJson.RootElement
+                .GetProperty("documents")
+                .EnumerateArray()
+                .Single(x => x.GetProperty("documentNumber").GetString()
+                    == januaryDocument.DocumentNumber);
+            var idElement = workspaceDocument.GetProperty("id");
+            Assert.Equal(JsonValueKind.String, idElement.ValueKind);
+            workspaceDocumentId = idElement.GetString()!;
+            Assert.Equal(
+                januaryDocument.Id.ToString(CultureInfo.InvariantCulture),
+                workspaceDocumentId);
+
+            var registerEntry = workspaceJson.RootElement
+                .GetProperty("registerEntries")
+                .EnumerateArray()
+                .Single(x => x.GetProperty("documentNumber").GetString()
+                    == januaryDocument.DocumentNumber);
+            Assert.Equal(JsonValueKind.String, registerEntry.GetProperty("id").ValueKind);
+            Assert.Equal(
+                workspaceDocumentId,
+                registerEntry.GetProperty("documentId").GetString());
+        }
+
+        var characteristicDocumentFormById = await _client.GetAsync(
+            $"/api/workspaces/subdivision-characteristics/documents/form?id={workspaceDocumentId}");
+        characteristicDocumentFormById.EnsureSuccessStatusCode();
 
         var characteristicDocumentForm = await _client.GetAsync(
             $"/api/workspaces/subdivision-characteristics/documents/form?id={januaryDocument.Id}");

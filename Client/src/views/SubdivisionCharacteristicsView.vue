@@ -403,12 +403,17 @@ onMounted(initialize)
             </tr>
           </thead>
           <tbody>
-            <tr v-for="item in characteristics" :key="item.id">
+            <tr
+              v-for="item in characteristics"
+              :key="item.id"
+              class="editable-row"
+              @dblclick="openEditCharacteristic(item)"
+            >
               <td>{{ item.name }}</td>
               <td>{{ item.unit || '—' }}</td>
               <td>{{ formatDateTime(item.updatedAt || item.createdAt) }}</td>
               <td>
-                <div class="actions">
+                <div class="actions" @dblclick.stop>
                   <button
                     class="icon-button"
                     type="button"

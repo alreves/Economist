@@ -197,7 +197,12 @@ onMounted(load)
           </tr>
         </thead>
         <tbody>
-          <tr v-for="item in currentItems" :key="item.id">
+          <tr
+            v-for="item in currentItems"
+            :key="item.id"
+            class="editable-row"
+            @dblclick="openEdit(item)"
+          >
             <td>
               <div v-if="item.isFolder" class="folder-cell">
                 <span class="folder-icon">📁</span>
@@ -209,7 +214,7 @@ onMounted(load)
             </td>
             <td>{{ item.description || '—' }}</td>
             <td>
-              <div class="actions">
+              <div class="actions" @dblclick.stop>
                 <template v-if="item.isFolder">
                   <button
                     class="icon-button"
