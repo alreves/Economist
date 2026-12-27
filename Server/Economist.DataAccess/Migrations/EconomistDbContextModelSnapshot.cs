@@ -44,6 +44,11 @@ namespace Economist.DataAccess.Migrations
                     b.Property<int>("SubdivisionId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("SubdivisionName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("DocumentId");
@@ -71,6 +76,15 @@ namespace Economist.DataAccess.Migrations
 
                     b.Property<int>("CharacteristicId")
                         .HasColumnType("integer");
+
+                    b.Property<string>("CharacteristicName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("CharacteristicUnit")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -209,6 +223,11 @@ namespace Economist.DataAccess.Migrations
                     b.Property<int>("SubdivisionId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("SubdivisionName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<int>("TypeId")
                         .HasColumnType("integer");
 
@@ -331,6 +350,11 @@ namespace Economist.DataAccess.Migrations
 
                     b.Property<int>("SubdivisionId")
                         .HasColumnType("integer");
+
+                    b.Property<string>("SubdivisionName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
 
                     b.Property<int>("TypeId")
                         .HasColumnType("integer");
@@ -574,6 +598,11 @@ namespace Economist.DataAccess.Migrations
                     b.Property<int>("ExecutorSubdivisionId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("ExecutorSubdivisionName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<DateOnly>("PeriodMonth")
                         .HasColumnType("date");
 
@@ -609,6 +638,11 @@ namespace Economist.DataAccess.Migrations
 
                     b.Property<int>("SubdivisionId")
                         .HasColumnType("integer");
+
+                    b.Property<string>("SubdivisionName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
 
                     b.HasKey("Id");
 
@@ -655,15 +689,7 @@ namespace Economist.DataAccess.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("Economist.DataAccess.Entities.Subdivision", "Subdivision")
-                        .WithMany()
-                        .HasForeignKey("SubdivisionId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
                     b.Navigation("Document");
-
-                    b.Navigation("Subdivision");
                 });
 
             modelBuilder.Entity("Economist.DataAccess.Entities.ConditionallyFixedExpenseDocument", b =>
@@ -674,26 +700,7 @@ namespace Economist.DataAccess.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("Economist.DataAccess.Entities.SubdivisionCharacteristic", "Characteristic")
-                        .WithMany()
-                        .HasForeignKey("CharacteristicId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
                     b.Navigation("Article");
-
-                    b.Navigation("Characteristic");
-                });
-
-            modelBuilder.Entity("Economist.DataAccess.Entities.IncomeExpensesInput", b =>
-                {
-                    b.HasOne("Economist.DataAccess.Entities.Subdivision", "Subdivision")
-                        .WithMany()
-                        .HasForeignKey("SubdivisionId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("Subdivision");
                 });
 
             modelBuilder.Entity("Economist.DataAccess.Entities.IncomeExpensesInputLine", b =>
@@ -743,19 +750,11 @@ namespace Economist.DataAccess.Migrations
                         .HasForeignKey("Economist.DataAccess.Entities.IncomeExpensesRegisterEntry", "InputLineId")
                         .OnDelete(DeleteBehavior.Restrict);
 
-                    b.HasOne("Economist.DataAccess.Entities.Subdivision", "Subdivision")
-                        .WithMany()
-                        .HasForeignKey("SubdivisionId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
                     b.Navigation("Article");
 
                     b.Navigation("ConditionallyFixedExpenseAllocation");
 
                     b.Navigation("InputLine");
-
-                    b.Navigation("Subdivision");
                 });
 
             modelBuilder.Entity("Economist.DataAccess.Entities.Subdivision", b =>
@@ -824,17 +823,6 @@ namespace Economist.DataAccess.Migrations
                     b.Navigation("Subdivision");
                 });
 
-            modelBuilder.Entity("Economist.DataAccess.Entities.SubdivisionTaskPerformanceDocument", b =>
-                {
-                    b.HasOne("Economist.DataAccess.Entities.Subdivision", "ExecutorSubdivision")
-                        .WithMany()
-                        .HasForeignKey("ExecutorSubdivisionId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("ExecutorSubdivision");
-                });
-
             modelBuilder.Entity("Economist.DataAccess.Entities.SubdivisionTaskPerformanceRecipient", b =>
                 {
                     b.HasOne("Economist.DataAccess.Entities.SubdivisionTaskPerformanceDocument", "Document")
@@ -843,15 +831,7 @@ namespace Economist.DataAccess.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("Economist.DataAccess.Entities.Subdivision", "Subdivision")
-                        .WithMany()
-                        .HasForeignKey("SubdivisionId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
                     b.Navigation("Document");
-
-                    b.Navigation("Subdivision");
                 });
 
             modelBuilder.Entity("Economist.DataAccess.Entities.ConditionallyFixedExpenseAllocation", b =>

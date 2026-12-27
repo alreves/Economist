@@ -58,7 +58,6 @@ public class IncomeExpensesRegisterService : IIncomeExpensesRegisterService
             .ThenInclude(x => x!.Input)
             .Include(x => x.ConditionallyFixedExpenseAllocation)
             .ThenInclude(x => x!.Document)
-            .Include(x => x.Subdivision)
             .Include(x => x.Article);
     }
 
@@ -90,7 +89,7 @@ public class IncomeExpensesRegisterService : IIncomeExpensesRegisterService
         ConditionallyFixedExpenseDocumentId =
             entry.ConditionallyFixedExpenseAllocation?.DocumentId,
         SubdivisionId = entry.SubdivisionId,
-        SubdivisionName = entry.Subdivision.Name,
+        SubdivisionName = entry.SubdivisionName,
         ArticleId = entry.ArticleId,
         ArticleName = entry.Article.Name,
         TypeId = entry.TypeId,

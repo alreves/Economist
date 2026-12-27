@@ -10,5 +10,5 @@ public class SubdivisionTaskPerformanceRecipient
 
     public int SubdivisionId { get; set; }
 
-    public Subdivision Subdivision { get; set; } = null!;
+    public string SubdivisionName { get; set; } = string.Empty;
 }

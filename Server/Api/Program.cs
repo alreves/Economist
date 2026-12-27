@@ -1,5 +1,7 @@
 using Economist.Data;
+using Economist.Data.Organization;
 using Economist.DataAccess;
+using Api.Organization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -13,6 +15,16 @@ builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
 builder.Services.AddEconomistData(builder.Configuration);
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddTransient<ForwardAuthorizationHandler>();
+var organizationServiceBaseUrl =
+    (builder.Configuration["OrganizationService:BaseUrl"] ?? "http://localhost:5035").TrimEnd('/') + "/";
+builder.Services
+    .AddHttpClient<IOrganizationDirectoryClient, HttpOrganizationDirectoryClient>(client =>
+    {
+        client.BaseAddress = new Uri(organizationServiceBaseUrl);
+    })
+    .AddHttpMessageHandler<ForwardAuthorizationHandler>();
 
 // JWT bearer authentication against the separate Auth server (OpenIddict).
 var authAuthority = builder.Configuration["Auth:Authority"] ?? "http://localhost:5034";

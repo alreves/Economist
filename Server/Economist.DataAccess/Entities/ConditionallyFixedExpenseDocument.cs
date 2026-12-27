@@ -16,7 +16,9 @@ public class ConditionallyFixedExpenseDocument
 
     public int CharacteristicId { get; set; }
 
-    public SubdivisionCharacteristic Characteristic { get; set; } = null!;
+    public string CharacteristicName { get; set; } = string.Empty;
+
+    public string? CharacteristicUnit { get; set; }
 
     public decimal TotalAmount { get; set; }
 

@@ -88,13 +88,10 @@ public class EconomistDbContext : DbContext
             entity.Property(x => x.Id).HasColumnType("numeric(20,0)");
             entity.Property(x => x.TypeId).HasConversion<int>();
             entity.Property(x => x.DocumentNumber).IsRequired().HasMaxLength(12);
+            entity.Property(x => x.SubdivisionName).IsRequired().HasMaxLength(200);
             entity.Property(x => x.CreatedBy).HasMaxLength(200);
             entity.Property(x => x.UpdatedBy).HasMaxLength(200);
             entity.Property(x => x.OperationDate).HasColumnType("date");
-            entity.HasOne(x => x.Subdivision)
-                .WithMany()
-                .HasForeignKey(x => x.SubdivisionId)
-                .OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(x => x.OperationDate);
             entity.HasIndex(x => new { x.TypeId, x.OperationDate });
             entity.HasIndex(x => new { x.SubdivisionId, x.OperationDate });
@@ -136,6 +133,7 @@ public class EconomistDbContext : DbContext
             entity.Property(x => x.Amount).HasPrecision(18, 2);
             entity.Property(x => x.OperationDate).HasColumnType("date");
             entity.Property(x => x.TypeId).HasConversion<int>();
+            entity.Property(x => x.SubdivisionName).IsRequired().HasMaxLength(200);
             entity.HasOne(x => x.InputLine)
                 .WithOne(x => x.RegisterEntry)
                 .HasForeignKey<IncomeExpensesRegisterEntry>(x => x.InputLineId)
@@ -143,10 +141,6 @@ public class EconomistDbContext : DbContext
             entity.HasOne(x => x.ConditionallyFixedExpenseAllocation)
                 .WithOne(x => x.RegisterEntry)
                 .HasForeignKey<IncomeExpensesRegisterEntry>(x => x.ConditionallyFixedExpenseAllocationId)
-                .OnDelete(DeleteBehavior.Restrict);
-            entity.HasOne(x => x.Subdivision)
-                .WithMany()
-                .HasForeignKey(x => x.SubdivisionId)
                 .OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(x => x.Article)
                 .WithMany()
@@ -236,13 +230,10 @@ public class EconomistDbContext : DbContext
             entity.Property(x => x.Id).ValueGeneratedNever();
             entity.Property(x => x.Id).HasColumnType("numeric(20,0)");
             entity.Property(x => x.DocumentNumber).IsRequired().HasMaxLength(12);
+            entity.Property(x => x.ExecutorSubdivisionName).IsRequired().HasMaxLength(200);
             entity.Property(x => x.PeriodMonth).HasColumnType("date");
             entity.Property(x => x.CreatedBy).HasMaxLength(200);
             entity.Property(x => x.UpdatedBy).HasMaxLength(200);
-            entity.HasOne(x => x.ExecutorSubdivision)
-                .WithMany()
-                .HasForeignKey(x => x.ExecutorSubdivisionId)
-                .OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(x => x.PeriodMonth);
             entity.HasIndex(x => x.ExecutorSubdivisionId);
             entity.HasIndex(x => new { x.ExecutorSubdivisionId, x.PeriodMonth }).IsUnique();
@@ -253,14 +244,11 @@ public class EconomistDbContext : DbContext
             entity.ToTable("SubdivisionTaskPerformanceRecipients");
             entity.HasKey(x => x.Id);
             entity.Property(x => x.DocumentId).HasColumnType("numeric(20,0)");
+            entity.Property(x => x.SubdivisionName).IsRequired().HasMaxLength(200);
             entity.HasOne(x => x.Document)
                 .WithMany(x => x.Recipients)
                 .HasForeignKey(x => x.DocumentId)
                 .OnDelete(DeleteBehavior.Cascade);
-            entity.HasOne(x => x.Subdivision)
-                .WithMany()
-                .HasForeignKey(x => x.SubdivisionId)
-                .OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(x => x.DocumentId);
             entity.HasIndex(x => x.SubdivisionId);
             entity.HasIndex(x => new { x.DocumentId, x.SubdivisionId }).IsUnique();
@@ -288,15 +276,13 @@ public class EconomistDbContext : DbContext
             entity.Property(x => x.DocumentNumber).IsRequired().HasMaxLength(12);
             entity.Property(x => x.OperationDate).HasColumnType("date");
             entity.Property(x => x.TotalAmount).HasPrecision(18, 2);
+            entity.Property(x => x.CharacteristicName).IsRequired().HasMaxLength(200);
+            entity.Property(x => x.CharacteristicUnit).HasMaxLength(50);
             entity.Property(x => x.CreatedBy).HasMaxLength(200);
             entity.Property(x => x.UpdatedBy).HasMaxLength(200);
             entity.HasOne(x => x.Article)
                 .WithMany()
                 .HasForeignKey(x => x.ArticleId)
-                .OnDelete(DeleteBehavior.Restrict);
-            entity.HasOne(x => x.Characteristic)
-                .WithMany()
-                .HasForeignKey(x => x.CharacteristicId)
                 .OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(x => x.OperationDate);
             entity.HasIndex(x => x.ArticleId);
@@ -318,16 +304,13 @@ public class EconomistDbContext : DbContext
                 });
             entity.HasKey(x => x.Id);
             entity.Property(x => x.DocumentId).HasColumnType("numeric(20,0)");
+            entity.Property(x => x.SubdivisionName).IsRequired().HasMaxLength(200);
             entity.Property(x => x.CharacteristicValue).HasPrecision(28, 8);
             entity.Property(x => x.Amount).HasPrecision(18, 2);
             entity.HasOne(x => x.Document)
                 .WithMany(x => x.Allocations)
                 .HasForeignKey(x => x.DocumentId)
                 .OnDelete(DeleteBehavior.Cascade);
-            entity.HasOne(x => x.Subdivision)
-                .WithMany()
-                .HasForeignKey(x => x.SubdivisionId)
-                .OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(x => x.DocumentId);
             entity.HasIndex(x => x.SubdivisionId);
             entity.HasIndex(x => new { x.DocumentId, x.SubdivisionId }).IsUnique();
