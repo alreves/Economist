@@ -3,10 +3,12 @@ using Economist.Data.Organization;
 using Economist.Data.Register;
 using Economist.Data.FixedExpenses;
 using Economist.Data.Articles;
+using Economist.Data.UserSettings;
 using Economist.DataAccess;
 using Api.Organization;
 using Api.FixedExpenses;
 using Api.Articles;
+using Api.UserSettings;
 using Api.Messaging;
 using Api.Register;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -63,6 +65,14 @@ builder.Services
     .AddHttpClient<IIncomeExpensesItemClient, HttpIncomeExpensesItemClient>(client =>
     {
         client.BaseAddress = new Uri(articlesServiceBaseUrl);
+    })
+    .AddHttpMessageHandler<ForwardAuthorizationHandler>();
+var userSettingsServiceBaseUrl =
+    (builder.Configuration["UserSettingsService:BaseUrl"] ?? "http://localhost:5039").TrimEnd('/') + "/";
+builder.Services
+    .AddHttpClient<IUserSettingClient, HttpUserSettingClient>(client =>
+    {
+        client.BaseAddress = new Uri(userSettingsServiceBaseUrl);
     })
     .AddHttpMessageHandler<ForwardAuthorizationHandler>();
 

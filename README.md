@@ -10,6 +10,8 @@ ASP.NET Core microservices with EF Core + PostgreSQL, a separate OpenIddict auth
 - `Organization.DataAccess` — EF Core model and migrations for the organization database
 - `Articles.Api` — income/expense articles microservice backed by PostgreSQL and Redis
 - `Articles.DataAccess` — EF Core model and migrations for the articles database
+- `UserSettings.Api` — user settings microservice and internal CRUD API
+- `UserSettings.DataAccess` — EF Core model and migrations for the user settings database
 - `FixedExpenses.Api` — conditionally fixed expense document microservice
 - `FixedExpenses.DataAccess` — EF Core model and migrations for the fixed expenses database
 - `Register.Api` — income/expenses register microservice and Kafka projection consumer
@@ -20,10 +22,11 @@ ASP.NET Core microservices with EF Core + PostgreSQL, a separate OpenIddict auth
 - `Economist.DataAccess` — EF Core model (DbContext, entities, migrations)
 - `Economist.Data.Tests` — unit tests for services (xUnit + EF Core InMemory)
 - `Articles.Api.Tests` — article cache and invalidation tests (xUnit + EF Core InMemory)
+- `UserSettings.Api.Tests` — user settings isolation and validation tests
 - `Api.Tests` — controller unit tests (xUnit + Moq) and API integration tests (WebApplicationFactory)
 - `Economist.slnx` — solution file
 - `Client/` — Vue 3 + Vite web UI (subdivisions, income/expense articles and monthly records)
-- `Dockerfile`, `Auth.Dockerfile`, `Organization.Dockerfile`, `Articles.Dockerfile`, `FixedExpenses.Dockerfile`, `Register.Dockerfile`, `Client/Dockerfile` / `docker-compose.yml` — containerized run with PostgreSQL, Redis and Kafka
+- `Dockerfile`, `Auth.Dockerfile`, `Organization.Dockerfile`, `Articles.Dockerfile`, `UserSettings.Dockerfile`, `FixedExpenses.Dockerfile`, `Register.Dockerfile`, `Client/Dockerfile` / `docker-compose.yml` — containerized run with PostgreSQL, Redis and Kafka
 
 ## Authentication
 
@@ -211,6 +214,7 @@ docker build -t economist-api:dev -f Dockerfile .
 docker build -t economist-auth:dev -f Auth.Dockerfile .
 docker build -t economist-organization:dev -f Organization.Dockerfile .
 docker build -t economist-articles:dev -f Articles.Dockerfile .
+docker build -t economist-user-settings:dev -f UserSettings.Dockerfile .
 docker build -t economist-fixed-expenses:dev -f FixedExpenses.Dockerfile .
 docker build -t economist-register:dev -f Register.Dockerfile .
 docker build -t economist-client:dev -f Client/Dockerfile Client
@@ -222,10 +226,12 @@ docker compose up -d --no-build
 - Register API: http://localhost:8083
 - Fixed expenses API: http://localhost:8084
 - Articles API: http://localhost:8085
+- User settings API: http://localhost:8086
 - Kafka external bootstrap server: `localhost:9094`
 - Register database: `localhost:5435`
 - Fixed expenses database: `localhost:5436`
 - Articles database: `localhost:5437`
+- User settings database: `localhost:5438`
 - Auth: http://localhost:8090
 - UI: http://localhost:8081 (nginx serves the SPA and proxies `/api`, `/connect` and `/api/account`)
 
@@ -240,6 +246,9 @@ cd Server/Organization.Api && dotnet run
 
 # Articles microservice (http://localhost:5038)
 cd Server/Articles.Api && dotnet run
+
+# User settings microservice (http://localhost:5039)
+cd Server/UserSettings.Api && dotnet run
 
 # Register microservice (http://localhost:5036)
 cd Server/Register.Api && dotnet run
@@ -285,6 +294,20 @@ The Vite dev server also checks `/api/account/me` before serving the UI, proxies
 - Income/expense inputs, fixed-expense documents and register entries keep
   snapshot data, so no database foreign keys cross the service boundary. The
   legacy article table remains in the main database for rollback compatibility.
+
+## User settings microservice
+
+- `UserSettings.Api` owns per-user key/value settings in the separate
+  `user_settings` PostgreSQL database.
+- The service identifies the user from the validated JWT and exposes internal
+  CRUD endpoints under `/api/user-settings`. Clients cannot select another
+  user's settings through request parameters.
+- The main BFF keeps the public `/api/user-settings` contract unchanged and
+  forwards authenticated requests through `IUserSettingClient`.
+- Settings remain isolated by user; values are JSON, capped at 100 KB, and
+  keyed by a trimmed string up to 200 characters.
+- The legacy `UserSettings` table remains in the main database for rollback
+  compatibility.
 
 ## UI workspaces (BFF)
 

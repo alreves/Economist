@@ -1,6 +1,6 @@
 using System.Text.Json;
 using Api.Extensions;
-using Economist.Data.Services;
+using Economist.Data.UserSettings;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Api.Controllers;
@@ -9,9 +9,9 @@ namespace Api.Controllers;
 [Route("api/user-settings")]
 public class UserSettingsController : ControllerBase
 {
-    private readonly IUserSettingService _service;
+    private readonly IUserSettingClient _service;
 
-    public UserSettingsController(IUserSettingService service)
+    public UserSettingsController(IUserSettingClient service)
     {
         _service = service;
     }
