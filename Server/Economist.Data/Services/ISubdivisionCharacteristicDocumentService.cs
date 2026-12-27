@@ -11,6 +11,13 @@ public interface ISubdivisionCharacteristicDocumentService
         DateOnly? toDate = null,
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<SubdivisionCharacteristicDocumentListItemDto>> GetListAsync(
+        int? subdivisionId = null,
+        int? characteristicId = null,
+        DateOnly? fromDate = null,
+        DateOnly? toDate = null,
+        CancellationToken cancellationToken = default);
+
     Task<SubdivisionCharacteristicDocumentDto?> GetByIdAsync(
         ulong id,
         CancellationToken cancellationToken = default);

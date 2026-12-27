@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Economist.Data.Models;
 
 namespace Api.Tests.Integration;
@@ -55,10 +56,30 @@ public class SubdivisionTaskPerformanceEndpointsTests : IClassFixture<ApiTestFac
             });
         Assert.Equal(HttpStatusCode.Conflict, duplicateResponse.StatusCode);
 
-        var monthDocuments = await _client.GetFromJsonAsync<List<SubdivisionTaskPerformanceDocumentDto>>(
+        var monthDocuments = await _client.GetFromJsonAsync<List<SubdivisionTaskPerformanceDocumentListItemDto>>(
             "/api/subdivision-task-performance-documents?year=2026&month=12");
         Assert.NotNull(monthDocuments);
         Assert.Contains(monthDocuments!, x => x.Id == created.Id);
+        Assert.Equal(2, monthDocuments!.Single(x => x.Id == created.Id).RecipientCount);
+
+        var taskWorkspace = await _client.GetAsync(
+            "/api/workspaces/subdivision-task-performance?year=2026&month=12");
+        taskWorkspace.EnsureSuccessStatusCode();
+        using (var json = JsonDocument.Parse(await taskWorkspace.Content.ReadAsStringAsync()))
+        {
+            Assert.True(json.RootElement.TryGetProperty("documents", out _));
+            Assert.False(json.RootElement.TryGetProperty("subdivisions", out _));
+            Assert.False(json.RootElement.TryGetProperty("recentSubdivisions", out _));
+        }
+
+        var taskForm = await _client.GetAsync(
+            $"/api/workspaces/subdivision-task-performance/form?id={created.Id}");
+        taskForm.EnsureSuccessStatusCode();
+        using (var json = JsonDocument.Parse(await taskForm.Content.ReadAsStringAsync()))
+        {
+            Assert.Equal(2, json.RootElement.GetProperty("recipients").GetArrayLength());
+            Assert.True(json.RootElement.GetProperty("subdivisions").GetArrayLength() > 0);
+        }
 
         var updateResponse = await _client.PutAsJsonAsync(
             $"/api/subdivision-task-performance-documents/{created.Id}",

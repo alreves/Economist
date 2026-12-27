@@ -9,7 +9,16 @@ public interface ISubdivisionTaskPerformanceDocumentService
         int month,
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<SubdivisionTaskPerformanceDocumentListItemDto>> GetListByMonthAsync(
+        int year,
+        int month,
+        CancellationToken cancellationToken = default);
+
     Task<SubdivisionTaskPerformanceDocumentDto?> GetByIdAsync(
+        ulong id,
+        CancellationToken cancellationToken = default);
+
+    Task<SubdivisionTaskPerformanceDocumentDto?> GetDetailsByIdAsync(
         ulong id,
         CancellationToken cancellationToken = default);
 

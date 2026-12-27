@@ -79,6 +79,55 @@ public class SubdivisionCharacteristicDocumentService
         return document is null ? null : MapToDto(document);
     }
 
+    public async Task<IReadOnlyList<SubdivisionCharacteristicDocumentListItemDto>> GetListAsync(
+        int? subdivisionId = null,
+        int? characteristicId = null,
+        DateOnly? fromDate = null,
+        DateOnly? toDate = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (fromDate > toDate)
+        {
+            throw new ArgumentException(
+                "Начальная дата не может быть позже конечной даты.");
+        }
+
+        var query = _dbContext.SubdivisionCharacteristicDocuments.AsNoTracking().AsQueryable();
+        if (fromDate is DateOnly from)
+        {
+            query = query.Where(x => x.EffectiveDate >= from);
+        }
+
+        if (toDate is DateOnly to)
+        {
+            query = query.Where(x => x.EffectiveDate <= to);
+        }
+
+        if (subdivisionId is int subdivision)
+        {
+            query = query.Where(x => x.Lines.Any(line => line.SubdivisionId == subdivision));
+        }
+
+        if (characteristicId is int characteristic)
+        {
+            query = query.Where(x => x.Lines.Any(line => line.CharacteristicId == characteristic));
+        }
+
+        return await query
+            .OrderByDescending(x => x.EffectiveDate)
+            .ThenByDescending(x => x.Id)
+            .Select(x => new SubdivisionCharacteristicDocumentListItemDto
+            {
+                Id = x.Id,
+                EffectiveDate = x.EffectiveDate,
+                DocumentNumber = x.DocumentNumber,
+                DocumentNumberYear = x.DocumentNumberYear,
+                CreatedBy = x.CreatedBy,
+                UpdatedBy = x.UpdatedBy
+            })
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<SubdivisionCharacteristicDocumentDto> CreateAsync(
         SaveSubdivisionCharacteristicDocumentDto model,
         CancellationToken cancellationToken = default,

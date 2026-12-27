@@ -24,11 +24,11 @@ function currentMonth() {
 }
 
 const inputs = ref([])
-const subdivisions = ref([])
-const articles = ref([])
+const formOptions = ref({ articles: [], subdivisions: [] })
 const loading = ref(false)
 const error = ref('')
 const formError = ref('')
+const formLoading = ref(false)
 const saving = ref(false)
 const showForm = ref(false)
 const editingId = ref(null)
@@ -42,10 +42,8 @@ const form = reactive({
   typeId: 1,
   lines: [],
 })
+let formRequestId = 0
 
-const leafArticles = computed(() => articles.value.filter((x) => !x.isFolder && x.typeId))
-const incomeArticles = computed(() => leafArticles.value.filter((x) => x.typeId === 1))
-const expenseArticles = computed(() => leafArticles.value.filter((x) => x.typeId === 2))
 const incomeInputs = computed(() => inputs.value.filter((input) => input.typeId === 1))
 const expenseInputs = computed(() => inputs.value.filter((input) => input.typeId === 2))
 const documentSections = computed(() => [
@@ -55,7 +53,6 @@ const documentSections = computed(() => [
     items: incomeInputs.value,
     totalClass: 'amount-income',
     emptyMessage: 'За выбранный месяц вводов доходов нет.',
-    canCreate: incomeArticles.value.length > 0,
   },
   {
     typeId: 2,
@@ -63,7 +60,6 @@ const documentSections = computed(() => [
     items: expenseInputs.value,
     totalClass: 'amount-expense',
     emptyMessage: 'За выбранный месяц вводов расходов нет.',
-    canCreate: expenseArticles.value.length > 0,
   },
 ])
 const activeDocumentSection = computed(() =>
@@ -71,10 +67,10 @@ const activeDocumentSection = computed(() =>
     ?? documentSections.value[0],
 )
 const subdivisionSelectOptions = computed(() =>
-  subdivisions.value.map((item) => ({ value: item.id, label: item.name })),
+  formOptions.value.subdivisions.map((item) => ({ value: item.id, label: item.name })),
 )
 const articleSelectOptions = computed(() =>
-  articlesForType(form.typeId).map((item) => ({ value: item.id, label: item.name })),
+  formOptions.value.articles.map((item) => ({ value: item.id, label: item.name })),
 )
 const formTitle = computed(() =>
   editingId.value === null
@@ -109,16 +105,12 @@ function documentTypeName(typeId) {
   return typeId === 1 ? 'доходов' : 'расходов'
 }
 
-function articlesForType(typeId) {
-  return typeId === 1 ? incomeArticles.value : expenseArticles.value
-}
-
-function createLine() {
+function createLine(articleId = null, amount = '') {
   return {
     key: nextLineKey++,
     id: null,
-    articleId: articlesForType(form.typeId)[0]?.id || '',
-    amount: '',
+    articleId: articleId ?? formOptions.value.articles[0]?.id ?? '',
+    amount,
   }
 }
 
@@ -139,8 +131,6 @@ async function initialize() {
   try {
     const { year, month } = monthParts()
     const workspace = await uiWorkspacesApi.getIncomeExpenses(year, month)
-    subdivisions.value = workspace.subdivisions
-    articles.value = [...workspace.incomeArticles, ...workspace.expenseArticles]
     inputs.value = workspace.inputs
   } catch (e) {
     error.value = e.message
@@ -170,46 +160,73 @@ async function loadData() {
 
 function openCreate(typeId) {
   const today = localDateString(new Date())
-
-  editingId.value = null
-  editingNumber.value = ''
-  form.typeId = typeId
-  form.operationDate = today.startsWith(selectedMonth.value)
+  const operationDate = today.startsWith(selectedMonth.value)
     ? today
     : `${selectedMonth.value}-01`
-  form.subdivisionId =
-    selectedSubdivisionId.value || subdivisions.value[0]?.id || ''
-  form.lines = [createLine()]
-  formError.value = ''
-  showForm.value = true
+  return openForm(null, typeId, operationDate)
 }
 
 function openEdit(input) {
-  editingId.value = input.id
-  editingNumber.value = input.documentNumber
   activeDocumentType.value = input.typeId
-  form.typeId = input.typeId
-  form.operationDate = input.operationDate
-  form.subdivisionId = input.subdivisionId
-  form.lines = input.lines.map((line) => ({
-    key: nextLineKey++,
-    id: line.id,
-    articleId: line.articleId,
-    amount: line.amount,
-  }))
+  return openForm(input.id, input.typeId)
+}
+
+async function openForm(inputId, typeId, operationDate = null) {
+  const requestId = ++formRequestId
+  editingId.value = inputId
+  editingNumber.value = ''
   formError.value = ''
+  formLoading.value = true
   showForm.value = true
+
+  try {
+    const data = await uiWorkspacesApi.getIncomeExpensesForm(
+      inputId,
+      typeId,
+      operationDate,
+    )
+    if (requestId !== formRequestId) return
+    formOptions.value = {
+      articles: data.articles,
+      subdivisions: data.subdivisions,
+    }
+    editingId.value = data.id
+    editingNumber.value = data.documentNumber || ''
+    form.typeId = data.typeId
+    form.operationDate = data.operationDate
+    form.subdivisionId = data.subdivisionId ?? ''
+    form.lines = data.lines.length
+      ? data.lines.map((line) => ({
+          key: nextLineKey++,
+          id: line.id,
+          articleId: line.articleId ?? '',
+          amount: line.amount ?? '',
+        }))
+      : []
+  } catch (e) {
+    if (requestId === formRequestId) {
+      formError.value = e.message
+    }
+  } finally {
+    if (requestId === formRequestId) {
+      formLoading.value = false
+    }
+  }
 }
 
 function closeForm() {
+  formRequestId += 1
   showForm.value = false
   editingId.value = null
   editingNumber.value = ''
   formError.value = ''
+  formLoading.value = false
   form.lines = []
+  formOptions.value = { articles: [], subdivisions: [] }
 }
 
 async function save() {
+  if (formLoading.value) return
   if (!form.operationDate || !form.subdivisionId) {
     formError.value = 'Укажите дату и подразделение.'
     return
@@ -343,13 +360,14 @@ onMounted(initialize)
           </div>
 
           <p v-if="formError" class="error">{{ formError }}</p>
-      <p v-if="!articlesForType(form.typeId).length" class="error">
+      <p v-if="formLoading" class="muted">Загрузка документа…</p>
+      <p v-if="!formLoading && !articleSelectOptions.length" class="error">
         Сначала создайте хотя бы одну статью для ввода {{ documentTypeName(form.typeId) }}.
       </p>
-      <p v-if="!subdivisions.length" class="error">
+      <p v-if="!formLoading && !subdivisionSelectOptions.length" class="error">
         Сначала создайте хотя бы одно подразделение.
       </p>
-      <form @submit.prevent="save">
+      <form v-if="!formLoading" @submit.prevent="save">
         <div class="input-header-grid">
           <div class="form-field">
             <label for="input-date">Дата операций</label>
@@ -374,7 +392,7 @@ onMounted(initialize)
             type="button"
             title="Добавить строку"
             aria-label="Добавить строку"
-            :disabled="!articlesForType(form.typeId).length || form.lines.length >= 100"
+            :disabled="!articleSelectOptions.length || form.lines.length >= 100"
             @click="addLine"
           >
             ➕
@@ -441,7 +459,7 @@ onMounted(initialize)
             <button
               type="submit"
               class="primary"
-              :disabled="saving || !articlesForType(form.typeId).length || !subdivisions.length"
+              :disabled="saving || !articleSelectOptions.length || !subdivisionSelectOptions.length"
             >
               {{ saving ? 'Сохранение…' : 'Ок' }}
             </button>
@@ -484,16 +502,13 @@ onMounted(initialize)
           type="button"
           :title="`Создать ввод ${documentTypeName(activeDocumentSection.typeId)}`"
           :aria-label="`Создать ввод ${documentTypeName(activeDocumentSection.typeId)}`"
-          :disabled="!activeDocumentSection.canCreate || !subdivisions.length"
+          :disabled="loading"
           @click="openCreate(activeDocumentSection.typeId)"
         >
           ➕
         </button>
       </div>
 
-      <p v-if="!activeDocumentSection.canCreate" class="muted document-note">
-        Нет доступных статей для ввода {{ documentTypeName(activeDocumentSection.typeId) }}.
-      </p>
       <p v-if="loading" class="muted">Загрузка…</p>
       <table v-else-if="activeDocumentSection.items.length">
         <thead>
@@ -520,7 +535,7 @@ onMounted(initialize)
             <td>{{ input.subdivisionName }}</td>
             <td>{{ input.createdBy || '—' }}</td>
             <td>{{ input.updatedBy || '—' }}</td>
-            <td>{{ input.lines.length }}</td>
+            <td>{{ input.lineCount }}</td>
             <td :class="activeDocumentSection.totalClass">{{ formatAmount(input.total) }}</td>
             <td>
               <div class="actions" @dblclick.stop>

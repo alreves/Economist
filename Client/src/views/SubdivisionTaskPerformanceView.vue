@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import SearchableSubdivisionSelect from '../components/SearchableSubdivisionSelect.vue'
 import { subdivisionTaskPerformanceApi } from '../api/subdivisionTaskPerformance'
 import { uiWorkspacesApi } from '../api/uiWorkspaces'
@@ -27,12 +27,12 @@ function monthParts() {
 }
 
 const documents = ref([])
-const subdivisions = ref([])
-const recentSubdivisionIds = ref([])
+const formOptions = ref({ subdivisions: [], recentSubdivisionIds: [] })
 const loading = ref(false)
 const error = ref('')
 const saving = ref(false)
 const formError = ref('')
+const formLoading = ref(false)
 const selectedMonth = ref(currentMonth())
 const showForm = ref(false)
 const editingId = ref(null)
@@ -42,8 +42,7 @@ const form = reactive({
   executorId: '',
   recipients: [],
 })
-
-const canCreate = computed(() => subdivisions.value.length >= 2)
+let formRequestId = 0
 
 async function initialize() {
   loading.value = true
@@ -62,8 +61,6 @@ async function initialize() {
 async function loadWorkspace(year = null, month = null) {
   const period = year === null ? monthParts() : { year, month }
   const workspace = await uiWorkspacesApi.getSubdivisionTaskPerformance(period.year, period.month)
-  subdivisions.value = workspace.subdivisions
-  recentSubdivisionIds.value = workspace.recentSubdivisions.map((item) => item.id)
   documents.value = workspace.documents
 }
 
@@ -85,18 +82,18 @@ function formatPeriod(value) {
 }
 
 function recipientNames(document) {
-  return document.recipients.map((item) => item.subdivisionName).join(', ')
+  return document.recipientNames.join(', ')
 }
 
 function preferredSubdivisionId(excludeId = null) {
-  for (const subdivisionId of recentSubdivisionIds.value) {
+  for (const subdivisionId of formOptions.value.recentSubdivisionIds) {
     if (subdivisionId === Number(excludeId)) continue
-    if (subdivisions.value.some((item) => item.id === subdivisionId)) {
+    if (formOptions.value.subdivisions.some((item) => item.id === subdivisionId)) {
       return subdivisionId
     }
   }
 
-  return subdivisions.value.find((item) => item.id !== Number(excludeId))?.id ?? ''
+  return formOptions.value.subdivisions.find((item) => item.id !== Number(excludeId))?.id ?? ''
 }
 
 function createRecipientRow(subdivisionId = null) {
@@ -108,33 +105,56 @@ function createRecipientRow(subdivisionId = null) {
 }
 
 function openCreate() {
-  editingId.value = null
-  editingNumber.value = ''
-  form.periodMonth = selectedMonth.value
-  form.executorId = preferredSubdivisionId()
-  form.recipients = [createRecipientRow()]
-  formError.value = ''
-  showForm.value = true
+  return openForm(null, `${selectedMonth.value}-01`)
 }
 
 function openEdit(document) {
-  editingId.value = document.id
-  editingNumber.value = document.documentNumber
-  form.periodMonth = document.periodMonth.slice(0, 7)
-  form.executorId = document.executorSubdivisionId
-  form.recipients = document.recipients.map((item) =>
-    createRecipientRow(item.subdivisionId),
-  )
+  return openForm(document.id)
+}
+
+async function openForm(documentId, periodMonth = null) {
+  const requestId = ++formRequestId
+  editingId.value = documentId
+  editingNumber.value = ''
   formError.value = ''
+  formLoading.value = true
   showForm.value = true
+
+  try {
+    const data = await uiWorkspacesApi.getSubdivisionTaskPerformanceForm(documentId, periodMonth)
+    if (requestId !== formRequestId) return
+    formOptions.value = {
+      subdivisions: data.subdivisions,
+      recentSubdivisionIds: data.recentSubdivisionIds,
+    }
+    editingId.value = data.id
+    editingNumber.value = data.documentNumber || ''
+    form.periodMonth = data.periodMonth.slice(0, 7)
+    form.executorId = data.executorSubdivisionId ?? ''
+    form.recipients = data.recipients.map((item) => ({
+      key: nextRecipientKey++,
+      subdivisionId: item.subdivisionId,
+    }))
+  } catch (e) {
+    if (requestId === formRequestId) {
+      formError.value = e.message
+    }
+  } finally {
+    if (requestId === formRequestId) {
+      formLoading.value = false
+    }
+  }
 }
 
 function closeForm() {
+  formRequestId += 1
   showForm.value = false
   editingId.value = null
   editingNumber.value = ''
   form.recipients = []
   formError.value = ''
+  formLoading.value = false
+  formOptions.value = { subdivisions: [], recentSubdivisionIds: [] }
 }
 
 function onExecutorChange() {
@@ -158,6 +178,7 @@ function removeRecipient(index) {
 }
 
 async function save() {
+  if (formLoading.value) return
   if (!form.periodMonth || !form.executorId || !form.recipients.length) {
     formError.value = 'Укажите месяц, исполнителя и хотя бы одного получателя.'
     return
@@ -222,7 +243,7 @@ onMounted(initialize)
         type="button"
         title="Создать документ выполнения задач"
         aria-label="Создать документ выполнения задач"
-        :disabled="!canCreate"
+        :disabled="loading"
         @click="openCreate"
       >
         ➕
@@ -233,9 +254,6 @@ onMounted(initialize)
       Документ фиксирует, что одно подразделение в течение месяца выполняло задачи для других подразделений.
     </p>
     <p v-if="error" class="error">{{ error }}</p>
-    <p v-if="!canCreate" class="muted">
-      Для создания документа нужны как минимум два подразделения.
-    </p>
 
     <div class="period-controls card">
       <div class="form-field">
@@ -275,7 +293,7 @@ onMounted(initialize)
             <td class="nowrap period-cell">{{ formatPeriod(document.periodMonth) }}</td>
             <td>{{ document.executorSubdivisionName }}</td>
             <td class="count-cell" :title="recipientNames(document)">
-              {{ document.recipients.length }}
+              {{ document.recipientCount }}
             </td>
             <td>{{ document.createdBy || '—' }}</td>
             <td>{{ document.updatedBy || '—' }}</td>
@@ -339,7 +357,8 @@ onMounted(initialize)
             </button>
           </div>
 
-          <form @submit.prevent="save">
+          <p v-if="formLoading" class="muted">Загрузка документа…</p>
+          <form v-if="!formLoading" @submit.prevent="save">
             <p v-if="formError" class="error modal-error">{{ formError }}</p>
 
             <div class="document-fields">
@@ -357,8 +376,8 @@ onMounted(initialize)
                 <SearchableSubdivisionSelect
                   id="task-document-executor"
                   v-model.number="form.executorId"
-                  :subdivisions="subdivisions"
-                  :recent-ids="recentSubdivisionIds"
+                  :subdivisions="formOptions.subdivisions"
+                  :recent-ids="formOptions.recentSubdivisionIds"
                   placeholder="Найдите подразделение по названию"
                   aria-label="Подразделение-исполнитель"
                   @change="onExecutorChange"
@@ -398,8 +417,8 @@ onMounted(initialize)
                     <td>
                       <SearchableSubdivisionSelect
                         v-model="row.subdivisionId"
-                        :subdivisions="subdivisions"
-                        :recent-ids="recentSubdivisionIds"
+                        :subdivisions="formOptions.subdivisions"
+                        :recent-ids="formOptions.recentSubdivisionIds"
                         :disabled-ids="[Number(form.executorId)]"
                         placeholder="Найдите подразделение по названию"
                         :aria-label="`Подразделение в строке ${index + 1}`"

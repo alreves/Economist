@@ -56,6 +56,40 @@ public class SubdivisionTaskPerformanceDocumentService
         return document is null ? null : MapToDto(document);
     }
 
+    public async Task<IReadOnlyList<SubdivisionTaskPerformanceDocumentListItemDto>> GetListByMonthAsync(
+        int year,
+        int month,
+        CancellationToken cancellationToken = default)
+    {
+        ValidateMonth(year, month);
+        var periodMonth = new DateOnly(year, month, 1);
+        return await _dbContext.SubdivisionTaskPerformanceDocuments
+            .AsNoTracking()
+            .Where(x => x.PeriodMonth == periodMonth)
+            .OrderByDescending(x => x.Id)
+            .Select(x => new SubdivisionTaskPerformanceDocumentListItemDto
+            {
+                Id = x.Id,
+                ExecutorSubdivisionId = x.ExecutorSubdivisionId,
+                ExecutorSubdivisionName = x.ExecutorSubdivisionName,
+                PeriodMonth = x.PeriodMonth,
+                DocumentNumber = x.DocumentNumber,
+                RecipientCount = x.Recipients.Count(),
+                RecipientNames = x.Recipients
+                    .OrderBy(recipient => recipient.SubdivisionName)
+                    .Select(recipient => recipient.SubdivisionName)
+                    .ToList(),
+                CreatedBy = x.CreatedBy,
+                UpdatedBy = x.UpdatedBy
+            })
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<SubdivisionTaskPerformanceDocumentDto?> GetDetailsByIdAsync(
+        ulong id,
+        CancellationToken cancellationToken = default) =>
+        await GetByIdAsync(id, cancellationToken);
+
     public async Task<IReadOnlyList<SubdivisionDto>> GetRecentSubdivisionsAsync(
         int limit = 5,
         CancellationToken cancellationToken = default)

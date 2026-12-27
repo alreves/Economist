@@ -106,20 +106,40 @@ public class LocalOrganizationDirectoryClient : IOrganizationDirectoryClient
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<IReadOnlyList<OrganizationCharacteristicDocument>> GetCharacteristicDocumentsAsync(
+    public async Task<IReadOnlyList<OrganizationCharacteristicDocumentListItem>> GetCharacteristicDocumentsAsync(
         CancellationToken cancellationToken = default)
     {
-        var documents = await _dbContext.SubdivisionCharacteristicDocuments
+        return await _dbContext.SubdivisionCharacteristicDocuments
+            .AsNoTracking()
+            .OrderByDescending(x => x.EffectiveDate)
+            .ThenByDescending(x => x.Id)
+            .Select(document => new OrganizationCharacteristicDocumentListItem(
+                document.Id,
+                document.DocumentNumber,
+                document.DocumentNumberYear,
+                document.EffectiveDate,
+                document.CreatedBy,
+                document.UpdatedBy))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<OrganizationCharacteristicDocument?> GetCharacteristicDocumentAsync(
+        ulong id,
+        CancellationToken cancellationToken = default)
+    {
+        var document = await _dbContext.SubdivisionCharacteristicDocuments
             .AsNoTracking()
             .Include(x => x.Lines)
             .ThenInclude(x => x.Subdivision)
             .Include(x => x.Lines)
             .ThenInclude(x => x.Characteristic)
-            .OrderByDescending(x => x.EffectiveDate)
-            .ThenByDescending(x => x.Id)
-            .ToListAsync(cancellationToken);
+            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+        if (document is null)
+        {
+            return null;
+        }
 
-        return documents.Select(document => new OrganizationCharacteristicDocument(
+        return new OrganizationCharacteristicDocument(
             document.Id,
             document.DocumentNumber,
             document.DocumentNumberYear,
@@ -139,7 +159,7 @@ public class LocalOrganizationDirectoryClient : IOrganizationDirectoryClient
             document.CreatedAt,
             document.CreatedBy,
             document.UpdatedAt,
-            document.UpdatedBy)).ToList();
+            document.UpdatedBy);
     }
 
     public async Task<IReadOnlyList<OrganizationCharacteristicRegisterEntry>> GetCharacteristicRegisterAsync(

@@ -53,6 +53,9 @@ const editingDocumentNumber = ref('')
 const savingDocument = ref(false)
 const registerLoading = ref(false)
 const documentForm = reactive({ effectiveDate: localDateString(), lines: [] })
+const documentFormOptions = ref({ subdivisions: [], characteristics: [] })
+const documentFormLoading = ref(false)
+let documentFormRequestId = 0
 
 const registerAsOfDate = ref(localDateString())
 const registerShowHistory = ref(false)
@@ -63,6 +66,15 @@ const subdivisionSelectOptions = computed(() =>
 )
 const characteristicSelectOptions = computed(() =>
   characteristics.value.map((item) => ({
+    value: item.id,
+    label: `${item.name}${item.unit ? ` (${item.unit})` : ''}`,
+  })),
+)
+const documentSubdivisionSelectOptions = computed(() =>
+  documentFormOptions.value.subdivisions.map((item) => ({ value: item.id, label: item.name })),
+)
+const documentCharacteristicSelectOptions = computed(() =>
+  documentFormOptions.value.characteristics.map((item) => ({
     value: item.id,
     label: `${item.name}${item.unit ? ` (${item.unit})` : ''}`,
   })),
@@ -166,15 +178,15 @@ function createDefaultLine() {
     documentForm.lines.map((line) => `${line.subdivisionId}:${line.characteristicId}`),
   )
   const subdivision =
-    subdivisions.value.find((item) =>
-      characteristics.value.some(
+    documentFormOptions.value.subdivisions.find((item) =>
+      documentFormOptions.value.characteristics.some(
         (characteristic) => !used.has(`${item.id}:${characteristic.id}`),
       ),
-    ) ?? subdivisions.value[0]
+    ) ?? documentFormOptions.value.subdivisions[0]
   const characteristic =
-    characteristics.value.find(
+    documentFormOptions.value.characteristics.find(
       (item) => !used.has(`${subdivision?.id}:${item.id}`),
-    ) ?? characteristics.value[0]
+    ) ?? documentFormOptions.value.characteristics[0]
 
   return {
     id: null,
@@ -185,45 +197,62 @@ function createDefaultLine() {
 }
 
 function openCreateDocument() {
-  if (!subdivisions.value.length) {
-    error.value = 'Сначала создайте хотя бы одно подразделение.'
-    return
-  }
-  if (!characteristics.value.length) {
-    error.value = 'Сначала создайте хотя бы одну характеристику в справочнике.'
-    return
-  }
-
-  error.value = ''
-  editingDocumentId.value = null
-  editingDocumentNumber.value = ''
-  documentForm.effectiveDate = localDateString()
-  documentForm.lines.splice(0, documentForm.lines.length, createDefaultLine())
-  showDocumentForm.value = true
+  return openDocumentForm(null, localDateString())
 }
 
 function openEditDocument(document) {
+  return openDocumentForm(document.id)
+}
+
+async function openDocumentForm(documentId, effectiveDate = null) {
+  const requestId = ++documentFormRequestId
   error.value = ''
-  editingDocumentId.value = document.id
-  editingDocumentNumber.value = document.documentNumber
-  documentForm.effectiveDate = document.effectiveDate
-  documentForm.lines.splice(
-    0,
-    documentForm.lines.length,
-    ...document.lines.map((line) => ({
-      id: line.id,
-      subdivisionId: line.subdivisionId,
-      characteristicId: line.characteristicId,
-      value: Number(line.value),
-    })),
-  )
+  editingDocumentId.value = documentId
+  editingDocumentNumber.value = ''
+  documentFormLoading.value = true
   showDocumentForm.value = true
+
+  try {
+    const data = await uiWorkspacesApi.getSubdivisionCharacteristicDocumentForm(
+      documentId,
+      effectiveDate,
+    )
+    if (requestId !== documentFormRequestId) return
+    documentFormOptions.value = {
+      subdivisions: data.subdivisions,
+      characteristics: data.characteristics,
+    }
+    editingDocumentId.value = data.id
+    editingDocumentNumber.value = data.documentNumber || ''
+    documentForm.effectiveDate = data.effectiveDate
+    documentForm.lines.splice(
+      0,
+      documentForm.lines.length,
+      ...data.lines.map((line) => ({
+        id: line.id,
+        subdivisionId: line.subdivisionId ?? '',
+        characteristicId: line.characteristicId ?? '',
+        value: line.value ?? '',
+      })),
+    )
+  } catch (e) {
+    if (requestId === documentFormRequestId) {
+      error.value = e.message
+    }
+  } finally {
+    if (requestId === documentFormRequestId) {
+      documentFormLoading.value = false
+    }
+  }
 }
 
 function closeDocumentForm() {
+  documentFormRequestId += 1
   showDocumentForm.value = false
   editingDocumentId.value = null
   editingDocumentNumber.value = ''
+  documentFormLoading.value = false
+  documentFormOptions.value = { subdivisions: [], characteristics: [] }
 }
 
 function addDocumentLine() {
@@ -235,6 +264,7 @@ function removeDocumentLine(index) {
 }
 
 async function saveDocument() {
+  if (documentFormLoading.value) return
   if (
     !documentForm.effectiveDate
     || !documentForm.lines.length
@@ -650,7 +680,8 @@ onMounted(initialize)
             </button>
           </div>
 
-          <form @submit.prevent="saveDocument">
+          <p v-if="documentFormLoading" class="muted">Загрузка документа…</p>
+          <form v-if="!documentFormLoading" @submit.prevent="saveDocument">
             <p v-if="error" class="error modal-error">{{ error }}</p>
 
             <div class="document-date-field">
@@ -672,7 +703,7 @@ onMounted(initialize)
                 type="button"
                 title="Добавить строку"
                 aria-label="Добавить строку"
-                :disabled="documentForm.lines.length >= 100"
+                :disabled="!documentSubdivisionSelectOptions.length || !documentCharacteristicSelectOptions.length || documentForm.lines.length >= 100"
                 @click="addDocumentLine"
               >
                 ➕
@@ -694,7 +725,7 @@ onMounted(initialize)
                     <td>
                       <AppSelect
                         v-model="line.subdivisionId"
-                        :options="subdivisionSelectOptions"
+                        :options="documentSubdivisionSelectOptions"
                         placeholder="Выберите подразделение"
                         aria-label="Подразделение"
                       />
@@ -702,7 +733,7 @@ onMounted(initialize)
                     <td>
                       <AppSelect
                         v-model="line.characteristicId"
-                        :options="characteristicSelectOptions"
+                        :options="documentCharacteristicSelectOptions"
                         placeholder="Выберите характеристику"
                         aria-label="Характеристика"
                       />

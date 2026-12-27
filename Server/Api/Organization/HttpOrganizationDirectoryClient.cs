@@ -106,31 +106,60 @@ public class HttpOrganizationDirectoryClient : IOrganizationDirectoryClient
             .ToList();
     }
 
-    public async Task<IReadOnlyList<OrganizationCharacteristicDocument>> GetCharacteristicDocumentsAsync(
+    public async Task<IReadOnlyList<OrganizationCharacteristicDocumentListItem>> GetCharacteristicDocumentsAsync(
         CancellationToken cancellationToken = default)
     {
-        var documents = await _httpClient.GetFromJsonAsync<List<CharacteristicDocumentContract>>(
+        var documents = await _httpClient.GetFromJsonAsync<List<CharacteristicDocumentListContract>>(
             "api/subdivision-characteristic-documents",
             cancellationToken);
         return (documents ?? [])
-            .Select(document => new OrganizationCharacteristicDocument(
+            .Select(document => new OrganizationCharacteristicDocumentListItem(
                 ulong.Parse(document.Id),
                 document.DocumentNumber,
                 document.DocumentNumberYear,
                 document.EffectiveDate,
-                document.Lines.Select(line => new OrganizationCharacteristicDocumentLine(
-                    line.Id,
-                    line.SubdivisionId,
-                    line.SubdivisionName,
-                    line.CharacteristicId,
-                    line.CharacteristicName,
-                    line.Unit,
-                    line.Value)).ToList(),
-                document.CreatedAt,
                 document.CreatedBy,
-                document.UpdatedAt,
                 document.UpdatedBy))
             .ToList();
+    }
+
+    public async Task<OrganizationCharacteristicDocument?> GetCharacteristicDocumentAsync(
+        ulong id,
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await _httpClient.GetAsync(
+            $"api/subdivision-characteristic-documents/{id}",
+            cancellationToken);
+        if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+
+        response.EnsureSuccessStatusCode();
+        var document = await response.Content.ReadFromJsonAsync<CharacteristicDocumentContract>(
+            cancellationToken);
+        if (document is null)
+        {
+            return null;
+        }
+
+        return new OrganizationCharacteristicDocument(
+            ulong.Parse(document.Id),
+            document.DocumentNumber,
+            document.DocumentNumberYear,
+            document.EffectiveDate,
+            document.Lines.Select(line => new OrganizationCharacteristicDocumentLine(
+                line.Id,
+                line.SubdivisionId,
+                line.SubdivisionName,
+                line.CharacteristicId,
+                line.CharacteristicName,
+                line.Unit,
+                line.Value)).ToList(),
+            document.CreatedAt,
+            document.CreatedBy,
+            document.UpdatedAt,
+            document.UpdatedBy);
     }
 
     public async Task<IReadOnlyList<OrganizationCharacteristicRegisterEntry>> GetCharacteristicRegisterAsync(
@@ -231,6 +260,16 @@ public class HttpOrganizationDirectoryClient : IOrganizationDirectoryClient
         public DateTime CreatedAt { get; set; }
         public string? CreatedBy { get; set; }
         public DateTime? UpdatedAt { get; set; }
+        public string? UpdatedBy { get; set; }
+    }
+
+    private sealed class CharacteristicDocumentListContract
+    {
+        public string Id { get; set; } = "0";
+        public string DocumentNumber { get; set; } = string.Empty;
+        public int DocumentNumberYear { get; set; }
+        public DateOnly EffectiveDate { get; set; }
+        public string? CreatedBy { get; set; }
         public string? UpdatedBy { get; set; }
     }
 

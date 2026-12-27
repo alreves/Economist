@@ -25,6 +25,22 @@ public class SubdivisionCharacteristicDocumentDto
     public string? UpdatedBy { get; set; }
 }
 
+public class SubdivisionCharacteristicDocumentListItemDto
+{
+    [JsonConverter(typeof(UInt64StringJsonConverter))]
+    public ulong Id { get; set; }
+
+    public DateOnly EffectiveDate { get; set; }
+
+    public string DocumentNumber { get; set; } = string.Empty;
+
+    public int DocumentNumberYear { get; set; }
+
+    public string? CreatedBy { get; set; }
+
+    public string? UpdatedBy { get; set; }
+}
+
 public class SubdivisionCharacteristicDocumentLineDto
 {
     public int Id { get; set; }

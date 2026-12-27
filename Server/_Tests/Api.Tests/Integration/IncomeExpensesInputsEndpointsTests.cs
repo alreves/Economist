@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Economist.Data.Models;
 using Economist.DataAccess.Entities;
 
@@ -79,10 +80,32 @@ public class IncomeExpensesInputsEndpointsTests : IClassFixture<ApiTestFactory>
         var inputsResponse = await _client.GetAsync(
             $"/api/income-expenses-inputs?year=2026&month=12&subdivisionId={subdivision.Id}");
         Assert.Equal(HttpStatusCode.OK, inputsResponse.StatusCode);
-        var inputs = await inputsResponse.Content.ReadFromJsonAsync<List<IncomeExpensesInputDto>>();
+        var inputs = await inputsResponse.Content.ReadFromJsonAsync<List<IncomeExpensesInputListItemDto>>();
         Assert.Equal(2, inputs!.Count);
         Assert.Contains(inputs, x => x.Id == createdIncome.Id && x.TypeId == IncomeExpensesTypes.Income);
         Assert.Contains(inputs, x => x.Id == createdExpense.Id && x.TypeId == IncomeExpensesTypes.Expenses);
+        Assert.All(inputs, x => Assert.True(x.LineCount > 0));
+
+        var incomeWorkspace = await _client.GetAsync(
+            "/api/workspaces/income-expenses?year=2026&month=12");
+        incomeWorkspace.EnsureSuccessStatusCode();
+        using (var json = JsonDocument.Parse(await incomeWorkspace.Content.ReadAsStringAsync()))
+        {
+            Assert.True(json.RootElement.TryGetProperty("inputs", out _));
+            Assert.False(json.RootElement.TryGetProperty("subdivisions", out _));
+            Assert.False(json.RootElement.TryGetProperty("incomeArticles", out _));
+            Assert.False(json.RootElement.TryGetProperty("expenseArticles", out _));
+        }
+
+        var inputForm = await _client.GetAsync(
+            $"/api/workspaces/income-expenses/form?id={createdIncome.Id}");
+        inputForm.EnsureSuccessStatusCode();
+        using (var json = JsonDocument.Parse(await inputForm.Content.ReadAsStringAsync()))
+        {
+            Assert.Equal(1, json.RootElement.GetProperty("lines").GetArrayLength());
+            Assert.True(json.RootElement.GetProperty("articles").GetArrayLength() > 0);
+            Assert.True(json.RootElement.GetProperty("subdivisions").GetArrayLength() > 0);
+        }
 
         var registerResponse = await _client.GetAsync(
             $"/api/income-expenses-register?year=2026&month=12&subdivisionId={subdivision.Id}");

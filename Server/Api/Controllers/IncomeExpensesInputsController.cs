@@ -18,7 +18,7 @@ public class IncomeExpensesInputsController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<ActionResult<IReadOnlyList<IncomeExpensesInputDto>>> GetByMonth(
+    public async Task<ActionResult<IReadOnlyList<IncomeExpensesInputListItemDto>>> GetByMonth(
         [FromQuery] int year,
         [FromQuery] int month,
         [FromQuery] int? subdivisionId,
@@ -27,7 +27,7 @@ public class IncomeExpensesInputsController : ControllerBase
     {
         try
         {
-            var inputs = await _inputService.GetByMonthAsync(
+            var inputs = await _inputService.GetListByMonthAsync(
                 year,
                 month,
                 subdivisionId,
@@ -42,16 +42,16 @@ public class IncomeExpensesInputsController : ControllerBase
     }
 
     [HttpGet("{id:long}")]
-    public async Task<ActionResult<IncomeExpensesInputDto>> GetById(
+    public async Task<ActionResult<IncomeExpensesInputDetailsDto>> GetById(
         ulong id,
         CancellationToken cancellationToken)
     {
-        var input = await _inputService.GetByIdAsync(id, cancellationToken);
+        var input = await _inputService.GetDetailsByIdAsync(id, cancellationToken);
         return input is null ? NotFound() : Ok(input);
     }
 
     [HttpPost]
-    public async Task<ActionResult<IncomeExpensesInputDto>> Create(
+    public async Task<ActionResult<IncomeExpensesInputDetailsDto>> Create(
         SaveIncomeExpensesInputDto model,
         CancellationToken cancellationToken)
     {
@@ -66,7 +66,9 @@ public class IncomeExpensesInputsController : ControllerBase
                 model,
                 cancellationToken,
                 User.GetAuditUserName());
-            return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
+            var details = await _inputService.GetDetailsByIdAsync(created.Id, cancellationToken)
+                ?? throw new InvalidOperationException("Созданный документ не найден.");
+            return CreatedAtAction(nameof(GetById), new { id = created.Id }, details);
         }
         catch (ArgumentException ex)
         {
@@ -75,7 +77,7 @@ public class IncomeExpensesInputsController : ControllerBase
     }
 
     [HttpPut("{id:long}")]
-    public async Task<ActionResult<IncomeExpensesInputDto>> Update(
+    public async Task<ActionResult<IncomeExpensesInputDetailsDto>> Update(
         ulong id,
         SaveIncomeExpensesInputDto model,
         CancellationToken cancellationToken)
@@ -92,7 +94,13 @@ public class IncomeExpensesInputsController : ControllerBase
                 model,
                 cancellationToken,
                 User.GetAuditUserName());
-            return updated is null ? NotFound() : Ok(updated);
+            if (updated is null)
+            {
+                return NotFound();
+            }
+
+            var details = await _inputService.GetDetailsByIdAsync(updated.Id, cancellationToken);
+            return details is null ? NotFound() : Ok(details);
         }
         catch (ArgumentException ex)
         {

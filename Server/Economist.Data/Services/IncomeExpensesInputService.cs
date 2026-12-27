@@ -76,6 +76,63 @@ public class IncomeExpensesInputService : IIncomeExpensesInputService
         return input is null ? null : MapToDto(input);
     }
 
+    public async Task<IReadOnlyList<IncomeExpensesInputListItemDto>> GetListByMonthAsync(
+        int year,
+        int month,
+        int? subdivisionId = null,
+        IncomeExpensesTypes? typeId = null,
+        CancellationToken cancellationToken = default)
+    {
+        ValidateMonth(year, month);
+        if (typeId is IncomeExpensesTypes type && !Enum.IsDefined(type))
+        {
+            throw new ArgumentException("Вид документа ввода указан неверно.", nameof(typeId));
+        }
+
+        var start = new DateOnly(year, month, 1);
+        var end = start.AddMonths(1);
+        var query = _dbContext.IncomeExpensesInputs
+            .AsNoTracking()
+            .Where(x => x.OperationDate >= start && x.OperationDate < end);
+        if (subdivisionId is int id)
+        {
+            query = query.Where(x => x.SubdivisionId == id);
+        }
+
+        if (typeId is not null)
+        {
+            query = query.Where(x => x.TypeId == typeId);
+        }
+
+        return await query
+            .OrderByDescending(x => x.OperationDate)
+            .ThenByDescending(x => x.Id)
+            .Select(x => new IncomeExpensesInputListItemDto
+            {
+                Id = x.Id,
+                SubdivisionId = x.SubdivisionId,
+                SubdivisionName = x.SubdivisionName,
+                TypeId = x.TypeId,
+                OperationDate = x.OperationDate,
+                DocumentNumber = x.DocumentNumber,
+                LineCount = x.Lines.Count,
+                Total = x.Lines.Sum(line => line.Amount),
+                CreatedBy = x.CreatedBy,
+                UpdatedBy = x.UpdatedBy
+            })
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IncomeExpensesInputDetailsDto?> GetDetailsByIdAsync(
+        ulong id,
+        CancellationToken cancellationToken = default)
+    {
+        var input = await InputDetailsQuery().FirstOrDefaultAsync(
+            x => x.Id == id,
+            cancellationToken);
+        return input is null ? null : MapToDetailsDto(input);
+    }
+
     public async Task<IncomeExpensesInputDto> CreateAsync(
         SaveIncomeExpensesInputDto model,
         CancellationToken cancellationToken = default,
@@ -349,6 +406,36 @@ public class IncomeExpensesInputService : IIncomeExpensesInputService
             .ToList();
 
         return new IncomeExpensesInputDto
+        {
+            Id = input.Id,
+            SubdivisionId = input.SubdivisionId,
+            SubdivisionName = input.SubdivisionName,
+            TypeId = input.TypeId,
+            OperationDate = input.OperationDate,
+            DocumentNumber = input.DocumentNumber,
+            DocumentNumberYear = input.DocumentNumberYear,
+            Lines = lines,
+            Total = lines.Sum(x => x.Amount),
+            CreatedAt = input.CreatedAt,
+            CreatedBy = input.CreatedBy,
+            UpdatedAt = input.UpdatedAt,
+            UpdatedBy = input.UpdatedBy
+        };
+    }
+
+    private static IncomeExpensesInputDetailsDto MapToDetailsDto(IncomeExpensesInput input)
+    {
+        var lines = input.Lines
+            .OrderBy(x => x.Id)
+            .Select(x => new IncomeExpensesInputLineDto
+            {
+                Id = x.Id,
+                ArticleId = x.ArticleId,
+                ArticleName = x.Article.Name,
+                Amount = x.Amount
+            })
+            .ToList();
+        return new IncomeExpensesInputDetailsDto
         {
             Id = input.Id,
             SubdivisionId = input.SubdivisionId,

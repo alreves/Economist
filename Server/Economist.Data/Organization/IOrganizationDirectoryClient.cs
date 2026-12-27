@@ -25,6 +25,14 @@ public sealed record OrganizationCharacteristicDocument(
     DateTime? UpdatedAt,
     string? UpdatedBy);
 
+public sealed record OrganizationCharacteristicDocumentListItem(
+    ulong Id,
+    string DocumentNumber,
+    int DocumentNumberYear,
+    DateOnly EffectiveDate,
+    string? CreatedBy,
+    string? UpdatedBy);
+
 public sealed record OrganizationCharacteristicDocumentLine(
     int Id,
     int SubdivisionId,
@@ -75,7 +83,11 @@ public interface IOrganizationDirectoryClient
     Task<IReadOnlyList<OrganizationCharacteristic>> GetCharacteristicsAsync(
         CancellationToken cancellationToken = default);
 
-    Task<IReadOnlyList<OrganizationCharacteristicDocument>> GetCharacteristicDocumentsAsync(
+    Task<IReadOnlyList<OrganizationCharacteristicDocumentListItem>> GetCharacteristicDocumentsAsync(
+        CancellationToken cancellationToken = default);
+
+    Task<OrganizationCharacteristicDocument?> GetCharacteristicDocumentAsync(
+        ulong id,
         CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<OrganizationCharacteristicRegisterEntry>> GetCharacteristicRegisterAsync(

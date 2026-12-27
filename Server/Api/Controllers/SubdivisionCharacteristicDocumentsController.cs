@@ -18,7 +18,7 @@ public class SubdivisionCharacteristicDocumentsController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<ActionResult<IReadOnlyList<SubdivisionCharacteristicDocumentDto>>> GetAll(
+    public async Task<ActionResult<IReadOnlyList<SubdivisionCharacteristicDocumentListItemDto>>> GetAll(
         [FromQuery] int? subdivisionId,
         [FromQuery] int? characteristicId,
         [FromQuery] DateOnly? fromDate,
@@ -27,7 +27,7 @@ public class SubdivisionCharacteristicDocumentsController : ControllerBase
     {
         try
         {
-            var documents = await _service.GetAllAsync(
+            var documents = await _service.GetListAsync(
                 subdivisionId,
                 characteristicId,
                 fromDate,

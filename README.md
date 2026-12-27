@@ -261,6 +261,9 @@ The Vite dev server also checks `/api/account/me` before serving the UI, proxies
 ## UI workspaces (BFF)
 
 - Each page loads its screen model with one request under `/api/workspaces/...`.
+- Document list workspaces return only ready-to-render summary rows and do not
+  include document lines or complete reference directories. Editing uses a
+  dedicated form endpoint and DTO, while `GetById` supplies the full details.
 - The main API is the only service called by these loaders. It obtains organization data through `IOrganizationDirectoryClient`, combines it with local articles, documents and registers, and returns a ready-to-render response.
 - Income/expenses, the income/expenses register, articles hierarchy, subdivisions hierarchy, characteristics, internal task performance and conditionally fixed expenses have dedicated workspace endpoints.
 - Save, update and delete operations remain explicit commands; JavaScript no longer assembles reference data from multiple services before opening a screen.

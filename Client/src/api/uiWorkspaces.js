@@ -51,6 +51,10 @@ export const uiWorkspacesApi = {
     return get('income-expenses', { year, month, subdivisionId })
   },
 
+  getIncomeExpensesForm(id = null, typeId = null, operationDate = null) {
+    return get('income-expenses/form', { id, typeId, operationDate })
+  },
+
   getIncomeExpensesRegister(year, month, subdivisionId = null) {
     return get('income-expenses-register', { year, month, subdivisionId })
   },
@@ -64,8 +68,16 @@ export const uiWorkspacesApi = {
     })
   },
 
+  getSubdivisionCharacteristicDocumentForm(id = null, effectiveDate = null) {
+    return get('subdivision-characteristics/documents/form', { id, effectiveDate })
+  },
+
   getSubdivisionTaskPerformance(year, month) {
     return get('subdivision-task-performance', { year, month })
+  },
+
+  getSubdivisionTaskPerformanceForm(id = null, periodMonth = null) {
+    return get('subdivision-task-performance/form', { id, periodMonth })
   },
 
   getConditionallyFixedExpenses(year, month) {

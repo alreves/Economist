@@ -75,20 +75,95 @@ public class UiWorkspacesController : ControllerBase
         [FromQuery] int? subdivisionId,
         CancellationToken cancellationToken)
     {
-        var subdivisions = await GetElementSubdivisionsAsync(cancellationToken);
-        var articles = await _itemService.GetAllAsync(cancellationToken);
-        var inputs = await _inputService.GetByMonthAsync(
+        var inputs = await _inputService.GetListByMonthAsync(
             year,
             month,
             subdivisionId,
             null,
             cancellationToken);
-        return Ok(new
+        return Ok(new { inputs });
+    }
+
+    [HttpGet("income-expenses/form")]
+    public async Task<IActionResult> GetIncomeExpensesForm(
+        [FromQuery] ulong? id,
+        [FromQuery] IncomeExpensesTypes? typeId,
+        [FromQuery] DateOnly? operationDate,
+        CancellationToken cancellationToken)
+    {
+        var details = id is null
+            ? null
+            : await _inputService.GetDetailsByIdAsync(id.Value, cancellationToken);
+        if (id is not null && details is null)
         {
-            subdivisions,
-            incomeArticles = articles.Where(x => !x.IsFolder && x.TypeId == IncomeExpensesTypes.Income),
-            expenseArticles = articles.Where(x => !x.IsFolder && x.TypeId == IncomeExpensesTypes.Expenses),
-            inputs
+            return NotFound();
+        }
+
+        var resolvedType = details?.TypeId ?? typeId ?? IncomeExpensesTypes.Income;
+        if (!Enum.IsDefined(resolvedType))
+        {
+            return BadRequest(new { error = "Вид документа ввода указан неверно." });
+        }
+
+        var subdivisions = await GetElementSubdivisionsAsync(cancellationToken);
+        var items = await _itemService.GetAllAsync(cancellationToken);
+        var subdivisionOptions = subdivisions
+            .OrderBy(x => x.Name)
+            .Select(x => new IncomeExpensesInputFormOptionDto
+            {
+                Id = x.Id,
+                Name = x.Name
+            })
+            .ToList();
+        var articleOptions = items
+            .Where(x => !x.IsFolder && x.TypeId == resolvedType)
+            .OrderBy(x => x.Name)
+            .Select(x => new IncomeExpensesInputFormOptionDto
+            {
+                Id = x.Id,
+                Name = x.Name
+            })
+            .ToList();
+        var lines = details?.Lines
+            .Select(x => new IncomeExpensesInputFormLineDto
+            {
+                Id = x.Id,
+                ArticleId = x.ArticleId,
+                ArticleName = x.ArticleName,
+                Amount = x.Amount
+            })
+            .ToList() ?? [];
+
+        if (details is not null)
+        {
+            EnsureInputOption(articleOptions, details.Lines.Select(x => (x.ArticleId, x.ArticleName)));
+            EnsureInputOption(subdivisionOptions, [(details.SubdivisionId, details.SubdivisionName)]);
+        }
+        else
+        {
+            var firstArticle = articleOptions.FirstOrDefault();
+            if (firstArticle is not null)
+            {
+                lines.Add(new IncomeExpensesInputFormLineDto
+                {
+                    ArticleId = firstArticle.Id,
+                    ArticleName = firstArticle.Name
+                });
+            }
+        }
+
+        return Ok(new IncomeExpensesInputFormDto
+        {
+            Id = details?.Id,
+            DocumentNumber = details?.DocumentNumber,
+            TypeId = resolvedType,
+            OperationDate = details?.OperationDate
+                ?? operationDate
+                ?? DateOnly.FromDateTime(DateTime.UtcNow),
+            SubdivisionId = details?.SubdivisionId ?? subdivisionOptions.FirstOrDefault()?.Id,
+            Lines = lines,
+            Articles = articleOptions,
+            Subdivisions = subdivisionOptions
         });
     }
 
@@ -140,16 +215,182 @@ public class UiWorkspacesController : ControllerBase
         });
     }
 
+    [HttpGet("subdivision-characteristics/documents/form")]
+    public async Task<IActionResult> GetSubdivisionCharacteristicDocumentForm(
+        [FromQuery] ulong? id,
+        [FromQuery] DateOnly? effectiveDate,
+        CancellationToken cancellationToken)
+    {
+        var details = id is null
+            ? null
+            : await _organizationDirectory.GetCharacteristicDocumentAsync(id.Value, cancellationToken);
+        if (id is not null && details is null)
+        {
+            return NotFound();
+        }
+
+        var subdivisionOptions = (await GetElementSubdivisionsAsync(cancellationToken))
+            .OrderBy(x => x.Name)
+            .Select(x => new SubdivisionCharacteristicDocumentFormOptionDto
+            {
+                Id = x.Id,
+                Name = x.Name
+            })
+            .ToList();
+        var characteristicOptions = (await _organizationDirectory.GetCharacteristicsAsync(cancellationToken))
+            .OrderBy(x => x.Name)
+            .Select(x => new SubdivisionCharacteristicDocumentFormOptionDto
+            {
+                Id = x.Id,
+                Name = x.Name,
+                Unit = x.Unit
+            })
+            .ToList();
+        var lines = details?.Lines
+            .OrderBy(x => x.SubdivisionName)
+            .ThenBy(x => x.CharacteristicName)
+            .Select(x => new SubdivisionCharacteristicDocumentFormLineDto
+            {
+                Id = x.Id,
+                SubdivisionId = x.SubdivisionId,
+                SubdivisionName = x.SubdivisionName,
+                CharacteristicId = x.CharacteristicId,
+                CharacteristicName = x.CharacteristicName,
+                Unit = x.Unit,
+                Value = x.Value
+            })
+            .ToList() ?? [];
+
+        if (details is not null)
+        {
+            foreach (var line in details.Lines)
+            {
+                EnsureCharacteristicDocumentOption(
+                    subdivisionOptions,
+                    line.SubdivisionId,
+                    line.SubdivisionName);
+                EnsureCharacteristicDocumentOption(
+                    characteristicOptions,
+                    line.CharacteristicId,
+                    line.CharacteristicName,
+                    line.Unit);
+            }
+        }
+        else
+        {
+            var firstSubdivision = subdivisionOptions.FirstOrDefault();
+            var firstCharacteristic = characteristicOptions.FirstOrDefault();
+            if (firstSubdivision is not null && firstCharacteristic is not null)
+            {
+                lines.Add(new SubdivisionCharacteristicDocumentFormLineDto
+                {
+                    SubdivisionId = firstSubdivision.Id,
+                    SubdivisionName = firstSubdivision.Name,
+                    CharacteristicId = firstCharacteristic.Id,
+                    CharacteristicName = firstCharacteristic.Name,
+                    Unit = firstCharacteristic.Unit,
+                    Value = 0
+                });
+            }
+        }
+
+        return Ok(new SubdivisionCharacteristicDocumentFormDto
+        {
+            Id = details?.Id,
+            DocumentNumber = details?.DocumentNumber,
+            EffectiveDate = details?.EffectiveDate
+                ?? effectiveDate
+                ?? DateOnly.FromDateTime(DateTime.UtcNow),
+            Lines = lines,
+            Subdivisions = subdivisionOptions,
+            Characteristics = characteristicOptions
+        });
+    }
+
     [HttpGet("subdivision-task-performance")]
     public async Task<IActionResult> GetSubdivisionTaskPerformance(
         [FromQuery] int year,
         [FromQuery] int month,
         CancellationToken cancellationToken)
     {
-        var subdivisions = await GetElementSubdivisionsAsync(cancellationToken);
-        var recentSubdivisions = await _taskService.GetRecentSubdivisionsAsync(5, cancellationToken);
-        var documents = await _taskService.GetByMonthAsync(year, month, cancellationToken);
-        return Ok(new { subdivisions, recentSubdivisions, documents });
+        var documents = await _taskService.GetListByMonthAsync(year, month, cancellationToken);
+        return Ok(new { documents });
+    }
+
+    [HttpGet("subdivision-task-performance/form")]
+    public async Task<IActionResult> GetSubdivisionTaskPerformanceForm(
+        [FromQuery] ulong? id,
+        [FromQuery] DateOnly? periodMonth,
+        CancellationToken cancellationToken)
+    {
+        var details = id is null
+            ? null
+            : await _taskService.GetDetailsByIdAsync(id.Value, cancellationToken);
+        if (id is not null && details is null)
+        {
+            return NotFound();
+        }
+
+        var subdivisions = (await GetElementSubdivisionsAsync(cancellationToken))
+            .OrderBy(x => x.Name)
+            .Select(x => new SubdivisionDto
+            {
+                Id = x.Id,
+                Name = x.Name,
+                IsFolder = false
+            })
+            .ToList();
+        var recent = await _taskService.GetRecentSubdivisionsAsync(5, cancellationToken);
+        var recipients = details?.Recipients
+            .OrderBy(x => x.SubdivisionName)
+            .Select(x => new SubdivisionTaskPerformanceFormLineDto
+            {
+                SubdivisionId = x.SubdivisionId,
+                SubdivisionName = x.SubdivisionName
+            })
+            .ToList() ?? [];
+
+        if (details is not null)
+        {
+            EnsureTaskSubdivision(subdivisions, details.ExecutorSubdivisionId, details.ExecutorSubdivisionName);
+            foreach (var recipient in details.Recipients)
+            {
+                EnsureTaskSubdivision(subdivisions, recipient.SubdivisionId, recipient.SubdivisionName);
+            }
+        }
+        else
+        {
+            var executor = subdivisions.FirstOrDefault();
+            var recipient = subdivisions.FirstOrDefault(x => x.Id != executor?.Id);
+            if (recipient is not null)
+            {
+                recipients.Add(new SubdivisionTaskPerformanceFormLineDto
+                {
+                    SubdivisionId = recipient.Id,
+                    SubdivisionName = recipient.Name
+                });
+            }
+
+            return Ok(new SubdivisionTaskPerformanceDocumentFormDto
+            {
+                PeriodMonth = periodMonth ?? new DateOnly(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1),
+                ExecutorSubdivisionId = executor?.Id,
+                Recipients = recipients,
+                Subdivisions = subdivisions,
+                RecentSubdivisionIds = recent.Select(x => x.Id).ToList()
+            });
+        }
+
+        return Ok(new SubdivisionTaskPerformanceDocumentFormDto
+        {
+            Id = details.Id,
+            DocumentNumber = details.DocumentNumber,
+            PeriodMonth = details.PeriodMonth,
+            ExecutorSubdivisionId = details.ExecutorSubdivisionId,
+            Recipients = recipients,
+            Subdivisions = subdivisions,
+            RecentSubdivisionIds = recent.Select(x => x.Id).ToList()
+        });
     }
 
     [HttpGet("conditionally-fixed-expenses")]
@@ -284,6 +525,56 @@ public class UiWorkspacesController : ControllerBase
         if (options.All(x => x.Id != id))
         {
             options.Add(new ConditionallyFixedExpenseFormOptionDto
+            {
+                Id = id,
+                Name = name,
+                Unit = unit
+            });
+        }
+    }
+
+    private static void EnsureInputOption(
+        List<IncomeExpensesInputFormOptionDto> options,
+        IEnumerable<(int Id, string Name)> required)
+    {
+        foreach (var item in required)
+        {
+            if (options.All(x => x.Id != item.Id))
+            {
+                options.Add(new IncomeExpensesInputFormOptionDto
+                {
+                    Id = item.Id,
+                    Name = item.Name
+                });
+            }
+        }
+    }
+
+    private static void EnsureTaskSubdivision(
+        List<SubdivisionDto> subdivisions,
+        int id,
+        string name)
+    {
+        if (subdivisions.All(x => x.Id != id))
+        {
+            subdivisions.Add(new SubdivisionDto
+            {
+                Id = id,
+                Name = name,
+                IsFolder = false
+            });
+        }
+    }
+
+    private static void EnsureCharacteristicDocumentOption(
+        List<SubdivisionCharacteristicDocumentFormOptionDto> options,
+        int id,
+        string name,
+        string? unit = null)
+    {
+        if (options.All(x => x.Id != id))
+        {
+            options.Add(new SubdivisionCharacteristicDocumentFormOptionDto
             {
                 Id = id,
                 Name = name,

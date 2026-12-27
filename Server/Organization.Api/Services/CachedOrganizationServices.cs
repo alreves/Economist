@@ -155,6 +155,22 @@ public sealed class CachedSubdivisionCharacteristicDocumentService
             token => _inner.GetByIdAsync(id, token),
             cancellationToken);
 
+    public Task<IReadOnlyList<SubdivisionCharacteristicDocumentListItemDto>> GetListAsync(
+        int? subdivisionId = null,
+        int? characteristicId = null,
+        DateOnly? fromDate = null,
+        DateOnly? toDate = null,
+        CancellationToken cancellationToken = default) =>
+        _cache.GetOrCreateAsync(
+            $"characteristic-documents:list:{subdivisionId}:{characteristicId}:{fromDate}:{toDate}",
+            token => _inner.GetListAsync(
+                subdivisionId,
+                characteristicId,
+                fromDate,
+                toDate,
+                token),
+            cancellationToken);
+
     public async Task<SubdivisionCharacteristicDocumentDto> CreateAsync(
         SaveSubdivisionCharacteristicDocumentDto model,
         CancellationToken cancellationToken = default,

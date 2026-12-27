@@ -18,14 +18,14 @@ public class SubdivisionTaskPerformanceDocumentsController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<ActionResult<IReadOnlyList<SubdivisionTaskPerformanceDocumentDto>>> GetByMonth(
+    public async Task<ActionResult<IReadOnlyList<SubdivisionTaskPerformanceDocumentListItemDto>>> GetByMonth(
         [FromQuery] int year,
         [FromQuery] int month,
         CancellationToken cancellationToken)
     {
         try
         {
-            var documents = await _service.GetByMonthAsync(year, month, cancellationToken);
+            var documents = await _service.GetListByMonthAsync(year, month, cancellationToken);
             return Ok(documents);
         }
         catch (ArgumentException ex)
@@ -39,7 +39,7 @@ public class SubdivisionTaskPerformanceDocumentsController : ControllerBase
         ulong id,
         CancellationToken cancellationToken)
     {
-        var document = await _service.GetByIdAsync(id, cancellationToken);
+        var document = await _service.GetDetailsByIdAsync(id, cancellationToken);
         return document is null ? NotFound() : Ok(document);
     }
 

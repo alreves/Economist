@@ -12,7 +12,18 @@ public interface IIncomeExpensesInputService
         IncomeExpensesTypes? typeId = null,
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<IncomeExpensesInputListItemDto>> GetListByMonthAsync(
+        int year,
+        int month,
+        int? subdivisionId = null,
+        IncomeExpensesTypes? typeId = null,
+        CancellationToken cancellationToken = default);
+
     Task<IncomeExpensesInputDto?> GetByIdAsync(ulong id, CancellationToken cancellationToken = default);
+
+    Task<IncomeExpensesInputDetailsDto?> GetDetailsByIdAsync(
+        ulong id,
+        CancellationToken cancellationToken = default);
 
     Task<IncomeExpensesInputDto> CreateAsync(
         SaveIncomeExpensesInputDto model,

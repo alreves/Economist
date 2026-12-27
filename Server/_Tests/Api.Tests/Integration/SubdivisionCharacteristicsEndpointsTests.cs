@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Economist.Data.Models;
 
 namespace Api.Tests.Integration;
@@ -61,6 +62,21 @@ public class SubdivisionCharacteristicsEndpointsTests : IClassFixture<ApiTestFac
         var marchDocument = await marchResponse.Content
             .ReadFromJsonAsync<SubdivisionCharacteristicDocumentDto>();
         Assert.NotNull(marchDocument);
+
+        var documentList = await _client.GetFromJsonAsync<List<SubdivisionCharacteristicDocumentListItemDto>>(
+            $"/api/subdivision-characteristic-documents?subdivisionId={subdivision.Id}");
+        Assert.NotNull(documentList);
+        Assert.Contains(documentList!, x => x.Id == januaryDocument.Id);
+
+        var characteristicDocumentForm = await _client.GetAsync(
+            $"/api/workspaces/subdivision-characteristics/documents/form?id={januaryDocument.Id}");
+        characteristicDocumentForm.EnsureSuccessStatusCode();
+        using (var json = JsonDocument.Parse(await characteristicDocumentForm.Content.ReadAsStringAsync()))
+        {
+            Assert.Equal(1, json.RootElement.GetProperty("lines").GetArrayLength());
+            Assert.True(json.RootElement.GetProperty("subdivisions").GetArrayLength() > 0);
+            Assert.True(json.RootElement.GetProperty("characteristics").GetArrayLength() > 0);
+        }
 
         var characteristicUpdateResponse = await _client.PutAsJsonAsync(
             $"/api/subdivision-characteristics/{area.Id}",

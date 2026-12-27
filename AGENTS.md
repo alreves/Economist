@@ -12,6 +12,8 @@
 
 - Use the Backend-for-Frontend (BFF) approach for the main API and every microservice. The web interface calls the main API only; it must not call internal microservices directly.
 - Load each page or form workspace with one API request that returns a ready-to-render aggregate. Do not orchestrate service calls or assemble reference data across services in JavaScript.
+- For document lists, list endpoints and workspaces must return only the fields required to display the list. Do not include full document contents, line items, or complete reference directories; resolve names and other display substitutions on the server into ready-to-render fields.
+- A document edit form must load its complete editing data through a dedicated API endpoint and form DTO independent from the list contract. Do not reuse a list item as the full source for the edit form.
 - The main BFF API performs the required internal calls to microservices, combines their responses with local data, and exposes the resulting page model.
 - Keep save, update and delete actions as explicit commands. Workspace aggregation rules apply to data loading and screen/form models.
 - Open every create and edit form in a modal popup; do not place editing forms inline on the page. Keep multi-row data-entry forms compact, make rows easy to scan and edit, and show validation or save errors inside the popup.
