@@ -131,17 +131,28 @@ The `Auth` server is a standalone OpenIddict authorization server:
   a tombstone event.
 - Document services never write to the register database. They insert the
   document change and an `OutboxMessages` row in one PostgreSQL transaction.
-- `OutboxRelay` publishes pending rows with `acks=all` and idempotent producer
-  settings, and marks a row processed only after Kafka confirms persistence.
+- Kafka access goes through KafkaFlow 4.2 (`KafkaFlow`, Microsoft DI, hosting
+  and logging adapters) while KafkaFlow itself continues to use
+  `Confluent.Kafka 2.8.0` and the native `librdkafka` client.
+- KafkaFlow manages producer and consumer lifecycles. `OutboxRelay` publishes
+  pending rows with an idempotent KafkaFlow producer configured for
+  `acks=all`, and marks a row processed only after Kafka confirms persistence.
   A crash or failed database update can cause a duplicate publish; it cannot
   lose an event.
-- `RegisterProjectionConsumer` uses manual offset commits. It commits the Kafka
-  offset only after the projection transaction succeeds. Duplicate and stale
-  events are ignored using the per-document `LastVersion` stored in
-  `RegisterProjectionStates`.
+- The register consumer is a KafkaFlow middleware pipeline with
+  `JsonCoreDeserializer` and the typed
+  `RegisterProjectionHandler : IMessageHandler<RegisterDocumentChangedEvent>`.
+  The handler keeps processing the message until the projection transaction
+  commits; KafkaFlow completes the message and stores its offset only after
+  the handler pipeline returns. Duplicate and stale events are ignored using
+  the per-document `LastVersion` stored in `RegisterProjectionStates`.
+- An outer KafkaFlow middleware handles deserialization failures and moves
+  invalid raw payloads to the dead-letter topic before the message can be
+  completed.
 - Malformed or invalid events are moved to
-  `economist.income-expenses-register.v1.dlq`; the source offset is committed
-  only after the dead-letter record is persisted.
+  `economist.income-expenses-register.v1.dlq` through a KafkaFlow producer;
+  the source message is completed only after the dead-letter record is
+  persisted.
 - On the first Kafka-enabled startup, the main API queues outbox snapshots for
   existing income/expense inputs and conditionally fixed expense documents that
   have no outbox message yet. This provides an idempotent backfill without

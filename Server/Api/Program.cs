@@ -18,7 +18,12 @@ builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
 builder.Services.AddEconomistData(builder.Configuration);
-builder.Services.AddHostedService<OutboxRelay>();
+builder.Services.AddRegisterDocumentKafkaFlow(builder.Configuration);
+if (builder.Configuration.GetValue("Kafka:Enabled", false))
+{
+    builder.Services.AddHostedService<OutboxRelay>();
+}
+
 builder.Services.AddHostedService<LegacyRegisterOutboxBackfillHostedService>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddTransient<ForwardAuthorizationHandler>();

@@ -1,41 +1,32 @@
-using Confluent.Kafka;
 using System.Text;
+using Confluent.Kafka;
 using Economist.DataAccess;
+using KafkaFlow;
+using KafkaFlow.Producers;
 using Microsoft.EntityFrameworkCore;
 
 namespace Api.Messaging;
 
 public class OutboxRelay : BackgroundService
 {
-    private readonly IConfiguration _configuration;
+    private readonly IProducerAccessor _producerAccessor;
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<OutboxRelay> _logger;
 
     public OutboxRelay(
-        IConfiguration configuration,
+        IProducerAccessor producerAccessor,
         IServiceScopeFactory scopeFactory,
         ILogger<OutboxRelay> logger)
     {
-        _configuration = configuration;
+        _producerAccessor = producerAccessor;
         _scopeFactory = scopeFactory;
         _logger = logger;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (!_configuration.GetValue("Kafka:Enabled", false))
-        {
-            return;
-        }
-
-        var bootstrapServers = _configuration["Kafka:BootstrapServers"]
-            ?? throw new InvalidOperationException("Kafka:BootstrapServers is not configured.");
-        using var producer = new ProducerBuilder<string, string>(new ProducerConfig
-        {
-            BootstrapServers = bootstrapServers,
-            Acks = Acks.All,
-            EnableIdempotence = true
-        }).Build();
+        var producer = _producerAccessor.GetProducer(
+            KafkaFlowRegistration.RegisterDocumentProducerName);
 
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -53,7 +44,7 @@ public class OutboxRelay : BackgroundService
     }
 
     private async Task PublishBatchAsync(
-        IProducer<string, string> producer,
+        IMessageProducer producer,
         CancellationToken cancellationToken)
     {
         using var scope = _scopeFactory.CreateScope();
@@ -68,20 +59,15 @@ public class OutboxRelay : BackgroundService
         {
             try
             {
-                var kafkaMessage = new Message<string, string>
-                {
-                    Key = message.MessageKey,
-                    Value = message.Payload
-                };
-                kafkaMessage.Headers = new Headers
-                {
-                    { "message-id", Encoding.UTF8.GetBytes(message.Id.ToString()) },
-                    { "message-type", Encoding.UTF8.GetBytes(message.MessageType) }
-                };
+                var headers = new MessageHeaders();
+                headers.SetString("message-id", message.Id.ToString());
+                headers.SetString("message-type", message.MessageType);
+
                 var delivery = await producer.ProduceAsync(
                     message.Topic,
-                    kafkaMessage,
-                    cancellationToken);
+                    message.MessageKey,
+                    Encoding.UTF8.GetBytes(message.Payload),
+                    headers);
                 if (delivery.Status != PersistenceStatus.Persisted)
                 {
                     throw new InvalidOperationException(

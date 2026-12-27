@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using Register.Api.Messaging;
 using Register.Api.Services;
 using Register.DataAccess;
 
@@ -12,7 +13,7 @@ var connectionString = builder.Configuration.GetConnectionString("RegisterDb")
 builder.Services.AddDbContext<RegisterDbContext>(options => options.UseNpgsql(connectionString));
 builder.Services.AddScoped<RegisterQueryService>();
 builder.Services.AddScoped<RegisterProjectionApplier>();
-builder.Services.AddHostedService<RegisterProjectionConsumer>();
+builder.Services.AddRegisterConsumerKafkaFlow(builder.Configuration);
 
 var authAuthority = builder.Configuration["Auth:Authority"] ?? "http://localhost:5034";
 var authAudience = builder.Configuration["Auth:Audience"] ?? "economist-api";
