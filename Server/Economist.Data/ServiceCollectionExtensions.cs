@@ -1,9 +1,6 @@
 using Economist.Data.Services;
 using Economist.Data.Organization;
-using Economist.Data.Register;
-using Economist.Data.FixedExpenses;
 using Economist.Data.Articles;
-using Economist.Data.UserSettings;
 using Economist.DataAccess;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -31,15 +28,10 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ISubdivisionCharacteristicRegisterService, SubdivisionCharacteristicRegisterService>();
         services.AddScoped<ISubdivisionTaskPerformanceDocumentService, SubdivisionTaskPerformanceDocumentService>();
         services.AddScoped<IUserSettingService, UserSettingService>();
-        services.AddScoped<IUserSettingClient, LocalUserSettingClient>();
         services.AddScoped<IConditionallyFixedExpenseDocumentService, ConditionallyFixedExpenseDocumentService>();
         services.AddScoped<IDocumentIdService, DocumentIdService>();
         services.AddScoped<IDocumentNumberService, DocumentNumberService>();
         services.AddScoped<IOrganizationDirectoryClient, LocalOrganizationDirectoryClient>();
-        services.AddScoped<IIncomeExpensesRegisterClient, LocalIncomeExpensesRegisterClient>();
-        services.AddScoped<
-            IConditionallyFixedExpenseDocumentClient,
-            LocalConditionallyFixedExpenseDocumentClient>();
         services.AddScoped<LegacyRegisterOutboxBackfillService>();
 
         return services;

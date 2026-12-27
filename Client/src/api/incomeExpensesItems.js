@@ -1,6 +1,6 @@
 import { authStore, invalidateSession } from '../auth/authStore'
 
-const BASE_URL = '/api/income-expenses-items'
+const BASE_URL = '/articles-api/api/income-expenses-items'
 
 async function request(url, options = {}) {
   const token = authStore.accessToken

@@ -8,6 +8,9 @@ public sealed record ArticleInfo(
 
 public interface IIncomeExpensesArticleClient
 {
+    Task<IReadOnlyList<ArticleInfo>> GetAllAsync(
+        CancellationToken cancellationToken = default);
+
     Task<ArticleInfo?> GetByIdAsync(
         int id,
         CancellationToken cancellationToken = default);

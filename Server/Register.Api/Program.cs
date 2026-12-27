@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Register.Api.Messaging;
+using Register.Api.Organization;
 using Register.Api.Services;
 using Register.DataAccess;
 
@@ -12,7 +13,18 @@ var connectionString = builder.Configuration.GetConnectionString("RegisterDb")
     ?? throw new InvalidOperationException("Connection string 'RegisterDb' is not configured.");
 builder.Services.AddDbContext<RegisterDbContext>(options => options.UseNpgsql(connectionString));
 builder.Services.AddScoped<RegisterQueryService>();
+builder.Services.AddScoped<RegisterWorkspaceService>();
 builder.Services.AddScoped<RegisterProjectionApplier>();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddTransient<ForwardAuthorizationHandler>();
+var organizationServiceBaseUrl =
+    (builder.Configuration["OrganizationService:BaseUrl"] ?? "http://localhost:5035").TrimEnd('/') + "/";
+builder.Services
+    .AddHttpClient<IOrganizationDirectoryClient, HttpOrganizationDirectoryClient>(client =>
+    {
+        client.BaseAddress = new Uri(organizationServiceBaseUrl);
+    })
+    .AddHttpMessageHandler<ForwardAuthorizationHandler>();
 builder.Services.AddRegisterConsumerKafkaFlow(builder.Configuration);
 
 var authAuthority = builder.Configuration["Auth:Authority"] ?? "http://localhost:5034";

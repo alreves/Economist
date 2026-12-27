@@ -159,11 +159,14 @@ services:
     depends_on:
       register-db:
         condition: service_healthy
+      organization:
+        condition: service_started
       kafka:
         condition: service_healthy
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__RegisterDb: "Host=register-db;Port=5432;Database=registers;Username=postgres;Password=postgres"
+      OrganizationService__BaseUrl: "http://organization:8080/"
       Kafka__Enabled: "true"
       Kafka__BootstrapServers: "kafka:9092"
       Kafka__Topic: "economist.income-expenses-register.v1"
@@ -282,13 +285,7 @@ services:
         condition: service_healthy
       organization:
         condition: service_started
-      register:
-        condition: service_started
-      fixed-expenses:
-        condition: service_started
       articles:
-        condition: service_started
-      user-settings:
         condition: service_started
       kafka:
         condition: service_healthy
@@ -304,10 +301,7 @@ services:
       Kafka__Enabled: "true"
       Kafka__BootstrapServers: "kafka:9092"
       Kafka__BackfillLegacyRegister: "true"
-      RegisterService__BaseUrl: "http://register:8080/"
-      FixedExpensesService__BaseUrl: "http://fixed-expenses:8080/"
       ArticlesService__BaseUrl: "http://articles:8080/"
-      UserSettingsService__BaseUrl: "http://user-settings:8080/"
     ports:
       - "8080:8080"
 
@@ -345,6 +339,10 @@ services:
       - api
       - auth
       - organization
+      - articles
+      - fixed-expenses
+      - register
+      - user-settings
     ports:
       - "8081:80"
 volumes:

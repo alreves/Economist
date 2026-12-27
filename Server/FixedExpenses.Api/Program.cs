@@ -36,6 +36,9 @@ builder.Services.AddScoped<IDocumentNumberService, DocumentNumberService>();
 builder.Services.AddScoped<
     IConditionallyFixedExpenseDocumentService,
     ConditionallyFixedExpenseDocumentService>();
+builder.Services.AddScoped<
+    IConditionallyFixedExpenseWorkspaceService,
+    ConditionallyFixedExpenseWorkspaceService>();
 builder.Services.AddFixedExpenseKafkaFlow(builder.Configuration);
 if (builder.Configuration.GetValue("Kafka:Enabled", false))
 {

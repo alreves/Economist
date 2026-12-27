@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace Economist.Data.Models;
+namespace Organization.Api.Models;
 
 public class SubdivisionCharacteristicDocumentFormDto
 {

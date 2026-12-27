@@ -18,12 +18,22 @@ public sealed class UserSettingsController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<ActionResult<IReadOnlyList<UserSettingDto>>> GetAll(
-        CancellationToken cancellationToken) =>
-        Ok(await _service.GetAllAsync(User.GetUserId(), cancellationToken));
+    public async Task<ActionResult<IReadOnlyDictionary<string, JsonElement>>> GetAll(
+        CancellationToken cancellationToken)
+    {
+        var settings = await _service.GetAllAsync(User.GetUserId(), cancellationToken);
+        var result = new Dictionary<string, JsonElement>();
+        foreach (var setting in settings)
+        {
+            using var document = JsonDocument.Parse(setting.Value);
+            result[setting.Key] = document.RootElement.Clone();
+        }
+
+        return Ok(result);
+    }
 
     [HttpGet("{key}")]
-    public async Task<ActionResult<UserSettingDto>> Get(
+    public async Task<IActionResult> Get(
         string key,
         CancellationToken cancellationToken)
     {
@@ -33,7 +43,9 @@ public sealed class UserSettingsController : ControllerBase
                 User.GetUserId(),
                 key,
                 cancellationToken);
-            return setting is null ? NotFound() : Ok(setting);
+            return setting is null
+                ? NotFound()
+                : Content(setting.Value, "application/json");
         }
         catch (ArgumentException ex)
         {
@@ -42,18 +54,19 @@ public sealed class UserSettingsController : ControllerBase
     }
 
     [HttpPut("{key}")]
-    public async Task<ActionResult<UserSettingDto>> Set(
+    public async Task<IActionResult> Set(
         string key,
         [FromBody] JsonElement value,
         CancellationToken cancellationToken)
     {
         try
         {
-            return Ok(await _service.SetAsync(
+            var setting = await _service.SetAsync(
                 User.GetUserId(),
                 key,
                 value.GetRawText(),
-                cancellationToken));
+                cancellationToken);
+            return Content(setting.Value, "application/json");
         }
         catch (ArgumentException ex)
         {

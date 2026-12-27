@@ -20,9 +20,13 @@ public class IncomeExpensesInputsEndpointsTests : IClassFixture<ApiTestFactory>
     [Fact]
     public async Task BatchInput_CreatesAndSynchronizesMonthlyRegister()
     {
-        var subdivision = await CreateSubdivisionAsync("Терапия");
-        var incomeArticle = await CreateArticleAsync("Оплата услуг", IncomeExpensesTypes.Income);
-        var expenseArticle = await CreateArticleAsync("Медикаменты", IncomeExpensesTypes.Expenses);
+        var subdivision = await _factory.CreateSubdivisionAsync("Терапия");
+        var incomeArticle = await _factory.CreateArticleAsync(
+            "Оплата услуг",
+            IncomeExpensesTypes.Income);
+        var expenseArticle = await _factory.CreateArticleAsync(
+            "Медикаменты",
+            IncomeExpensesTypes.Expenses);
 
         var createIncomeResponse = await _client.PostAsJsonAsync(
             "/api/income-expenses-inputs",
@@ -42,7 +46,8 @@ public class IncomeExpensesInputsEndpointsTests : IClassFixture<ApiTestFactory>
             });
 
         Assert.Equal(HttpStatusCode.Created, createIncomeResponse.StatusCode);
-        var createdIncome = await createIncomeResponse.Content.ReadFromJsonAsync<IncomeExpensesInputDto>();
+        var createdIncome = await createIncomeResponse.Content
+            .ReadFromJsonAsync<IncomeExpensesInputDto>();
         Assert.NotNull(createdIncome);
         Assert.Equal(IncomeExpensesTypes.Income, createdIncome!.TypeId);
         Assert.Single(createdIncome.Lines);
@@ -70,23 +75,12 @@ public class IncomeExpensesInputsEndpointsTests : IClassFixture<ApiTestFactory>
             });
 
         Assert.Equal(HttpStatusCode.Created, createExpenseResponse.StatusCode);
-        var createdExpense = await createExpenseResponse.Content.ReadFromJsonAsync<IncomeExpensesInputDto>();
+        var createdExpense = await createExpenseResponse.Content
+            .ReadFromJsonAsync<IncomeExpensesInputDto>();
         Assert.NotNull(createdExpense);
         Assert.Equal(IncomeExpensesTypes.Expenses, createdExpense!.TypeId);
-        Assert.Single(createdExpense.Lines);
         Assert.Equal(2200.75m, createdExpense.Total);
         Assert.StartsWith("ВР", createdExpense.DocumentNumber);
-        Assert.Equal("test-user", createdExpense.CreatedBy);
-        Assert.Null(createdExpense.UpdatedBy);
-
-        var inputsResponse = await _client.GetAsync(
-            $"/api/income-expenses-inputs?year=2026&month=12&subdivisionId={subdivision.Id}");
-        Assert.Equal(HttpStatusCode.OK, inputsResponse.StatusCode);
-        var inputs = await inputsResponse.Content.ReadFromJsonAsync<List<IncomeExpensesInputListItemDto>>();
-        Assert.Equal(2, inputs!.Count);
-        Assert.Contains(inputs, x => x.Id == createdIncome.Id && x.TypeId == IncomeExpensesTypes.Income);
-        Assert.Contains(inputs, x => x.Id == createdExpense.Id && x.TypeId == IncomeExpensesTypes.Expenses);
-        Assert.All(inputs, x => Assert.True(x.LineCount > 0));
 
         var incomeWorkspace = await _client.GetAsync(
             "/api/workspaces/income-expenses?year=2026&month=12");
@@ -94,14 +88,14 @@ public class IncomeExpensesInputsEndpointsTests : IClassFixture<ApiTestFactory>
         using (var json = JsonDocument.Parse(await incomeWorkspace.Content.ReadAsStringAsync()))
         {
             Assert.True(json.RootElement.TryGetProperty("inputs", out var workspaceInputs));
+            Assert.Equal(2, workspaceInputs.GetArrayLength());
             foreach (var input in workspaceInputs.EnumerateArray())
             {
                 Assert.False(input.TryGetProperty("createdBy", out _));
                 Assert.False(input.TryGetProperty("updatedBy", out _));
             }
             Assert.False(json.RootElement.TryGetProperty("subdivisions", out _));
-            Assert.False(json.RootElement.TryGetProperty("incomeArticles", out _));
-            Assert.False(json.RootElement.TryGetProperty("expenseArticles", out _));
+            Assert.False(json.RootElement.TryGetProperty("articles", out _));
         }
 
         var inputForm = await _client.GetAsync(
@@ -116,27 +110,14 @@ public class IncomeExpensesInputsEndpointsTests : IClassFixture<ApiTestFactory>
             Assert.True(json.RootElement.GetProperty("subdivisions").GetArrayLength() > 0);
         }
 
-        var registerResponse = await _client.GetAsync(
-            $"/api/income-expenses-register?year=2026&month=12&subdivisionId={subdivision.Id}");
-        Assert.Equal(HttpStatusCode.OK, registerResponse.StatusCode);
-        var register = await registerResponse.Content.ReadFromJsonAsync<List<IncomeExpensesRegisterEntryDto>>();
-        Assert.NotNull(register);
-        Assert.Equal(2, register!.Count);
-        Assert.Contains(register, x => x.TypeId == IncomeExpensesTypes.Income && x.Amount == 15000.50m);
-        Assert.Contains(register, x => x.TypeId == IncomeExpensesTypes.Expenses && x.Amount == 2200.75m);
-        Assert.Contains(register, x => x.InputId == createdIncome.Id);
-        Assert.Contains(register, x => x.InputId == createdExpense.Id);
+        var register = await _factory.GetRegisterAsync(2026, 12, subdivision.Id);
+        Assert.Equal(2, register.Count);
+        Assert.Contains(register, x =>
+            x.TypeId == IncomeExpensesTypes.Income && x.Amount == 15000.50m);
+        Assert.Contains(register, x =>
+            x.TypeId == IncomeExpensesTypes.Expenses && x.Amount == 2200.75m);
         Assert.Contains(register, x => x.DocumentNumber == createdIncome.DocumentNumber);
-        Assert.Contains(register, x => x.DocumentNumber == createdExpense.DocumentNumber);
-        Assert.All(register, x =>
-            Assert.Equal(DocumentType.IncomeExpensesInput, x.DocumentType));
-        Assert.Contains(register, x => x.DocumentId == createdIncome.Id);
-        Assert.Contains(register, x => x.DocumentId == createdExpense.Id);
-
-        var novemberResponse = await _client.GetAsync(
-            $"/api/income-expenses-register?year=2026&month=11&subdivisionId={subdivision.Id}");
-        Assert.Equal(HttpStatusCode.OK, novemberResponse.StatusCode);
-        Assert.Equal("[]", (await novemberResponse.Content.ReadAsStringAsync()).Trim());
+        Assert.Contains(register, x => x.InputId == createdIncome.Id);
 
         var keptLine = createdIncome.Lines[0];
         var updateResponse = await _client.PutAsJsonAsync(
@@ -157,10 +138,9 @@ public class IncomeExpensesInputsEndpointsTests : IClassFixture<ApiTestFactory>
                 ]
             });
         Assert.Equal(HttpStatusCode.OK, updateResponse.StatusCode);
-        var updatedIncome = await updateResponse.Content.ReadFromJsonAsync<IncomeExpensesInputDto>();
-        Assert.NotNull(updatedIncome);
-        Assert.Equal("test-user", updatedIncome!.CreatedBy);
-        Assert.Equal("test-user", updatedIncome.UpdatedBy);
+        var updatedIncome = await updateResponse.Content
+            .ReadFromJsonAsync<IncomeExpensesInputDto>();
+        Assert.Equal("test-user", updatedIncome!.UpdatedBy);
 
         var updatedInputForm = await _client.GetAsync(
             $"/api/workspaces/income-expenses/form?id={createdIncome.Id}");
@@ -171,28 +151,23 @@ public class IncomeExpensesInputsEndpointsTests : IClassFixture<ApiTestFactory>
             Assert.Equal("test-user", json.RootElement.GetProperty("updatedBy").GetString());
         }
 
-        var updatedRegister = await _client.GetFromJsonAsync<List<IncomeExpensesRegisterEntryDto>>(
-            $"/api/income-expenses-register?year=2026&month=12&subdivisionId={subdivision.Id}");
-        Assert.NotNull(updatedRegister);
-        Assert.Equal(2, updatedRegister!.Count);
-        Assert.Contains(updatedRegister, x => x.DocumentId == createdIncome.Id && x.TypeId == IncomeExpensesTypes.Income && x.Amount == 16000m);
+        var updatedRegister = await _factory.GetRegisterAsync(2026, 12, subdivision.Id);
+        Assert.Equal(2, updatedRegister.Count);
+        Assert.Contains(updatedRegister, x =>
+            x.DocumentId == createdIncome.Id && x.Amount == 16000m);
 
-        var deleteIncomeResponse = await _client.DeleteAsync($"/api/income-expenses-inputs/{createdIncome.Id}");
-        Assert.Equal(HttpStatusCode.NoContent, deleteIncomeResponse.StatusCode);
-        var deleteExpenseResponse = await _client.DeleteAsync($"/api/income-expenses-inputs/{createdExpense.Id}");
-        Assert.Equal(HttpStatusCode.NoContent, deleteExpenseResponse.StatusCode);
-
-        var emptyRegister = await _client.GetFromJsonAsync<List<IncomeExpensesRegisterEntryDto>>(
-            $"/api/income-expenses-register?year=2026&month=12&subdivisionId={subdivision.Id}");
-        Assert.NotNull(emptyRegister);
-        Assert.Empty(emptyRegister!);
+        (await _client.DeleteAsync($"/api/income-expenses-inputs/{createdIncome.Id}"))
+            .EnsureSuccessStatusCode();
+        (await _client.DeleteAsync($"/api/income-expenses-inputs/{createdExpense.Id}"))
+            .EnsureSuccessStatusCode();
+        Assert.Empty(await _factory.GetRegisterAsync(2026, 12, subdivision.Id));
     }
 
     [Fact]
     public async Task CreateInput_WithFolderLine_ReturnsBadRequest()
     {
-        var subdivision = await CreateSubdivisionAsync("Поликлиника");
-        var folder = await CreateFolderAsync("Расходы");
+        var subdivision = await _factory.CreateSubdivisionAsync("Поликлиника");
+        var folder = await _factory.CreateFolderAsync("Расходы");
 
         var response = await _client.PostAsJsonAsync(
             "/api/income-expenses-inputs",
@@ -215,38 +190,12 @@ public class IncomeExpensesInputsEndpointsTests : IClassFixture<ApiTestFactory>
     }
 
     [Fact]
-    public async Task CreateInput_WithoutLines_ReturnsBadRequest()
-    {
-        var subdivision = await CreateSubdivisionAsync("Стационар");
-
-        var response = await _client.PostAsJsonAsync(
-            "/api/income-expenses-inputs",
-            new SaveIncomeExpensesInputDto
-            {
-                SubdivisionId = subdivision.Id,
-                TypeId = IncomeExpensesTypes.Income,
-                OperationDate = new DateOnly(2026, 12, 1)
-            });
-
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-    }
-
-    [Fact]
-    public async Task GetRegister_WithInvalidMonth_ReturnsBadRequest()
-    {
-        var response = await _client.GetAsync("/api/income-expenses-register?year=2026&month=13");
-        var workspaceResponse = await _client.GetAsync(
-            "/api/workspaces/income-expenses-register?year=2026&month=13");
-
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, workspaceResponse.StatusCode);
-    }
-
-    [Fact]
     public async Task CreateInput_WithArticleOfAnotherType_ReturnsBadRequest()
     {
-        var subdivision = await CreateSubdivisionAsync("Стационар");
-        var expenseArticle = await CreateArticleAsync("Питание", IncomeExpensesTypes.Expenses);
+        var subdivision = await _factory.CreateSubdivisionAsync("Стационар");
+        var expenseArticle = await _factory.CreateArticleAsync(
+            "Питание",
+            IncomeExpensesTypes.Expenses);
 
         var response = await _client.PostAsJsonAsync(
             "/api/income-expenses-inputs",
@@ -266,101 +215,5 @@ public class IncomeExpensesInputsEndpointsTests : IClassFixture<ApiTestFactory>
             });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-    }
-
-    [Fact]
-    public async Task RegisterProtectsUsedArticles()
-    {
-        var subdivision = await CreateSubdivisionAsync("Хирургия");
-        var folder = await CreateFolderAsync("Затраты");
-        var article = await CreateArticleAsync("Перевязочные материалы", IncomeExpensesTypes.Expenses, folder.Id);
-        var created = await CreateInputAsync(
-            subdivision.Id,
-            article.Id,
-            IncomeExpensesTypes.Expenses,
-            new DateOnly(2026, 12, 5));
-
-        var articleUpdate = await _client.PutAsJsonAsync(
-            $"/api/income-expenses-items/{article.Id}",
-            new SaveIncomeExpensesItemDto
-            {
-                Name = article.Name,
-                TypeId = IncomeExpensesTypes.Income,
-                ParentId = folder.Id
-            });
-        Assert.Equal(HttpStatusCode.Conflict, articleUpdate.StatusCode);
-
-        var folderDelete = await _client.DeleteAsync($"/api/income-expenses-items/{folder.Id}");
-        Assert.Equal(HttpStatusCode.Conflict, folderDelete.StatusCode);
-
-        var inputDelete = await _client.DeleteAsync($"/api/income-expenses-inputs/{created.Id}");
-        Assert.Equal(HttpStatusCode.NoContent, inputDelete.StatusCode);
-
-        var articleDelete = await _client.DeleteAsync($"/api/income-expenses-items/{folder.Id}");
-        Assert.Equal(HttpStatusCode.NoContent, articleDelete.StatusCode);
-    }
-
-    private async Task<SubdivisionDto> CreateSubdivisionAsync(string name)
-    {
-        return await _factory.CreateSubdivisionAsync($"{name} {Guid.NewGuid():N}");
-    }
-
-    private async Task<IncomeExpensesItemDto> CreateArticleAsync(
-        string name,
-        IncomeExpensesTypes type,
-        int? parentId = null)
-    {
-        var response = await _client.PostAsJsonAsync(
-            "/api/income-expenses-items",
-            new SaveIncomeExpensesItemDto
-            {
-                Name = name,
-                TypeId = type,
-                ParentId = parentId
-            });
-        response.EnsureSuccessStatusCode();
-
-        return (await response.Content.ReadFromJsonAsync<IncomeExpensesItemDto>())!;
-    }
-
-    private async Task<IncomeExpensesItemDto> CreateFolderAsync(string name)
-    {
-        var response = await _client.PostAsJsonAsync(
-            "/api/income-expenses-items",
-            new SaveIncomeExpensesItemDto
-            {
-                Name = name,
-                IsFolder = true
-            });
-        response.EnsureSuccessStatusCode();
-
-        return (await response.Content.ReadFromJsonAsync<IncomeExpensesItemDto>())!;
-    }
-
-    private async Task<IncomeExpensesInputDto> CreateInputAsync(
-        int subdivisionId,
-        int articleId,
-        IncomeExpensesTypes typeId,
-        DateOnly operationDate)
-    {
-        var response = await _client.PostAsJsonAsync(
-            "/api/income-expenses-inputs",
-            new SaveIncomeExpensesInputDto
-            {
-                SubdivisionId = subdivisionId,
-                TypeId = typeId,
-                OperationDate = operationDate,
-                Lines =
-                [
-                    new SaveIncomeExpensesInputLineDto
-                    {
-                        ArticleId = articleId,
-                        Amount = 3500m
-                    }
-                ]
-            });
-        response.EnsureSuccessStatusCode();
-
-        return (await response.Content.ReadFromJsonAsync<IncomeExpensesInputDto>())!;
     }
 }

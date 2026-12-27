@@ -5,7 +5,7 @@ ASP.NET Core microservices with EF Core + PostgreSQL, a separate OpenIddict auth
 ## Structure
 
 - `Server/` — .NET solution and projects
-- `Api` — main BFF API (income/expenses, internal tasks, user settings and proxying fixed expenses)
+- `Api` — service owning income/expense input documents and task-performance documents
 - `Organization.Api` — organization microservice API (subdivisions, characteristics, their documents and register)
 - `Organization.DataAccess` — EF Core model and migrations for the organization database
 - `Articles.Api` — income/expense articles microservice backed by PostgreSQL and Redis
@@ -71,9 +71,8 @@ The `Auth` server is a standalone OpenIddict authorization server:
   The UI distinguishes income inputs, expense inputs, and conditionally fixed
   expenses even when their numeric IDs are equal.
 - `GET /api/income-expenses-inputs?year=2026&month=12` returns editable input
-  documents; `GET /api/income-expenses-register?year=2026&month=12` returns the
-  projected register within strict calendar-month boundaries through the main
-  BFF API.
+  documents owned by `Api`; the projected register is read directly from
+  `Register.Api` through `/register-api/api/workspaces/income-expenses-register`.
 - The UI edits input documents in a modal on the main income/expenses page. The
   read-only register, monthly totals and month/subdivision filters live on a
   separate page linked from the expenses menu group.
@@ -124,8 +123,8 @@ The `Auth` server is a standalone OpenIddict authorization server:
   so their sum always equals the document total.
 - Documents and allocations are owned by `FixedExpenses.Api` in the separate
   `fixed_expenses` PostgreSQL database. `FixedExpenses.Api` resolves and validates
-  the expense article through the internal Articles API, and the main API proxies
-  all UI commands to this microservice.
+  the expense article through the internal Articles API. The UI calls this
+  microservice directly through `/fixed-expenses-api`.
 - The microservice resolves organization characteristics through the internal
   organization API using the forwarded user token. It snapshots the article,
   characteristic and subdivision names used in the allocation.
@@ -133,9 +132,9 @@ The `Auth` server is a standalone OpenIddict authorization server:
   subdivision count and names. Full allocations are loaded only by the
   independent `GetById` endpoint when the edit popup opens.
 - The fixed-expense list workspace returns only prepared document rows; it
-  does not include organization or article directories. A separate BFF form
-  endpoint resolves names and returns a self-contained create/edit contract
-  with prepared lines and minimal id/name selection options.
+  does not include organization or article directories. `FixedExpenses.Api`
+  calls Organization and Articles internal APIs when opening the form and
+  returns a self-contained create/edit contract.
 - Each allocation is published as an expense register line in the same
   document snapshot through the microservice's transactional outbox and
   KafkaFlow producer.
@@ -143,7 +142,7 @@ The `Auth` server is a standalone OpenIddict authorization server:
   the register consumer replaces or removes all projection lines for that
   source document atomically.
 - Legacy fixed-expense tables and code remain in the main database for
-  rollback compatibility; active BFF and UI workflows use `FixedExpenses.Api`.
+  rollback compatibility; active UI workflows use `FixedExpenses.Api` directly.
 
 ## Kafka and transactional outbox
 
@@ -184,9 +183,9 @@ The `Auth` server is a standalone OpenIddict authorization server:
   no outbox message yet. New fixed expense documents use the outbox owned by
   `FixedExpenses.Api`. Both paths provide an idempotent backfill without writing
   directly to the register database.
-- The main API accesses the register only through
-  `IIncomeExpensesRegisterClient`; production uses the internal HTTP API of
-  `Register.Api`, preserving the BFF rule for the web client.
+- The UI reads the register from `Register.Api` through `/register-api`.
+  `Register.Api` calls the internal Organization API and returns the complete
+  screen DTO with entries and subdivision options.
 
 ## Document identifiers
 
@@ -233,7 +232,7 @@ docker compose up -d --no-build
 - Articles database: `localhost:5437`
 - User settings database: `localhost:5438`
 - Auth: http://localhost:8090
-- UI: http://localhost:8081 (nginx serves the SPA and proxies `/api`, `/connect` and `/api/account`)
+- UI: http://localhost:8081 (nginx serves the SPA and proxies main API, Auth and all microservice prefixes)
 
 ## Run locally
 
@@ -267,8 +266,8 @@ Kafka and the transactional outbox are enabled by the Compose environment. For a
 local Kafka-backed register, start Kafka on `localhost:9094` and set
 `Kafka__Enabled=true` for `Api`, `Register.Api` and `FixedExpenses.Api`.
 
-The Vite dev server also checks `/api/account/me` before serving the UI, proxies
-`/connect` and `/api/account` to the Auth server, and proxies `/api` to the API.
+The Vite dev server also checks `/api/account/me` before serving the UI and
+proxies each frontend API prefix to its owning service.
 
 ## Organization microservice
 
@@ -283,9 +282,9 @@ The Vite dev server also checks `/api/account/me` before serving the UI, proxies
 - `Articles.Api` owns the `IncomeExpensesItems` hierarchy in the separate
   `articles` PostgreSQL database. The internal CRUD API is available at
   `/api/income-expenses-items`.
-- `Api` and `FixedExpenses.Api` read and validate articles through
-  typed HTTP clients, forward the current user's authorization header and never
-  query the articles database directly.
+- The UI calls `Articles.Api` directly through `/articles-api`. `Api` and
+  `FixedExpenses.Api` also use its internal API when their documents need
+  current article names and validation.
 - Article reads use the shared Redis instance with a 10-minute TTL. Keys are
   versioned as `articles:{version}:{query}` below the shared `economist:` prefix.
 - Every create, update or delete rotates `articles:cache:version`. Existing
@@ -302,22 +301,34 @@ The Vite dev server also checks `/api/account/me` before serving the UI, proxies
 - The service identifies the user from the validated JWT and exposes internal
   CRUD endpoints under `/api/user-settings`. Clients cannot select another
   user's settings through request parameters.
-- The main BFF keeps the public `/api/user-settings` contract unchanged and
-  forwards authenticated requests through `IUserSettingClient`.
+- The UI calls the service directly through `/user-settings-api/api/user-settings`.
 - Settings remain isolated by user; values are JSON, capped at 100 KB, and
   keyed by a trimmed string up to 200 characters.
 - The legacy `UserSettings` table remains in the main database for rollback
   compatibility.
 
-## UI workspaces (BFF)
+## UI screen contracts
 
-- Each page loads its screen model with one request under `/api/workspaces/...`.
-- Document list workspaces return only ready-to-render summary rows and do not
-  include document lines or complete reference directories. Editing uses a
-  dedicated form endpoint and DTO, while `GetById` supplies the full details.
-- The main API is the only service called by these loaders. It obtains organization data through `IOrganizationDirectoryClient`, obtains articles through `IIncomeExpensesItemClient`, combines them with document and register data, and returns a ready-to-render response.
-- Income/expenses, the income/expenses register, articles hierarchy, subdivisions hierarchy, characteristics, internal task performance and conditionally fixed expenses have dedicated workspace endpoints.
-- Save, update and delete operations remain explicit commands; JavaScript no longer assembles reference data from multiple services before opening a screen.
+- The web client calls the API of the microservice that owns the entity. Nginx
+  and Vite expose dedicated prefixes such as `/organization-api`,
+  `/articles-api`, `/fixed-expenses-api`, `/register-api` and
+  `/user-settings-api`.
+- Each screen uses a ready workspace DTO from its owning service. JavaScript
+  does not merge directories from multiple services.
+- When a service needs data owned elsewhere, it calls the other service's
+  internal API with the forwarded user JWT and combines the data on the backend.
+- `Organization.Api` owns hierarchy, characteristics, their documents and form
+  contracts. `Articles.Api` owns the article hierarchy workspace.
+- `FixedExpenses.Api` owns fixed-expense commands and ready list/form contracts,
+  resolving organizations and articles internally.
+- `Register.Api` owns register queries and aggregates subdivision options from
+  the internal Organization API.
+- `Api` owns only income/expense input documents and subdivision task-performance
+  documents. Its workspace endpoints call Organization and Articles internally
+  when those documents need reference data.
+- Save, update and delete operations remain explicit commands to the owning
+  service; document list workspaces remain lightweight and edit forms use
+  dedicated self-contained endpoints.
 
 ## Organization cache
 

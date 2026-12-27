@@ -110,6 +110,28 @@ public class ConditionallyFixedExpenseDocumentServiceTests : IDisposable
         Assert.Empty(events[2].Lines);
     }
 
+    [Fact]
+    public async Task Workspace_ReturnsReadyListAndEditForm()
+    {
+        var created = await _service.CreateAsync(CreateRequest(1000m), createdBy: "Анна Смирнова");
+        var workspaceService = new ConditionallyFixedExpenseWorkspaceService(
+            _service,
+            _organization,
+            new FakeArticleClient());
+
+        var workspace = await workspaceService.GetByMonthAsync(2026, 1);
+        var form = await workspaceService.GetFormAsync(created.Id, null);
+
+        Assert.Equal(created.Id, Assert.Single(workspace.Documents).Id);
+        Assert.NotNull(form);
+        Assert.Equal(created.Id, form!.Id);
+        Assert.Equal("Анна Смирнова", form.CreatedBy);
+        Assert.Equal(5, Assert.Single(form.Articles).Id);
+        Assert.Equal(5, Assert.Single(form.Characteristics).Id);
+        Assert.Equal(3, form.Subdivisions.Count);
+        Assert.Equal(3, form.Lines.Count);
+    }
+
     private static SaveConditionallyFixedExpenseDocumentRequest CreateRequest(decimal amount) => new()
     {
         OperationDate = new DateOnly(2026, 1, 15),
@@ -134,6 +156,11 @@ public class ConditionallyFixedExpenseDocumentServiceTests : IDisposable
         public void SetValue(int subdivisionId, int characteristicId, DateOnly date, decimal value) =>
             _values.Add((subdivisionId, characteristicId, date, value));
 
+        public Task<IReadOnlyList<OrganizationSubdivision>> GetAllSubdivisionsAsync(
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<OrganizationSubdivision>>(
+                _subdivisions.Values.OrderBy(x => x.Name).ToList());
+
         public Task<OrganizationSubdivision?> GetSubdivisionAsync(
             int id,
             CancellationToken cancellationToken = default) =>
@@ -149,6 +176,11 @@ public class ConditionallyFixedExpenseDocumentServiceTests : IDisposable
             int id,
             CancellationToken cancellationToken = default) =>
             Task.FromResult(_characteristics.GetValueOrDefault(id));
+
+        public Task<IReadOnlyList<OrganizationCharacteristic>> GetCharacteristicsAsync(
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<OrganizationCharacteristic>>(
+                _characteristics.Values.OrderBy(x => x.Name).ToList());
 
         public Task<IReadOnlyDictionary<int, decimal>> GetCharacteristicValuesAsync(
             IReadOnlyCollection<int> subdivisionIds,
@@ -168,6 +200,11 @@ public class ConditionallyFixedExpenseDocumentServiceTests : IDisposable
 
     private sealed class FakeArticleClient : IIncomeExpensesArticleClient
     {
+        public Task<IReadOnlyList<ArticleInfo>> GetAllAsync(
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<ArticleInfo>>(
+                [new ArticleInfo(5, "Аренда", false, 2)]);
+
         public Task<ArticleInfo?> GetByIdAsync(
             int id,
             CancellationToken cancellationToken = default) =>

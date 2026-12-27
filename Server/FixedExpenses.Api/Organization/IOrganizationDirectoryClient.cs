@@ -6,6 +6,9 @@ public sealed record OrganizationCharacteristic(int Id, string Name, string? Uni
 
 public interface IOrganizationDirectoryClient
 {
+    Task<IReadOnlyList<OrganizationSubdivision>> GetAllSubdivisionsAsync(
+        CancellationToken cancellationToken = default);
+
     Task<OrganizationSubdivision?> GetSubdivisionAsync(
         int id,
         CancellationToken cancellationToken = default);
@@ -16,6 +19,9 @@ public interface IOrganizationDirectoryClient
 
     Task<OrganizationCharacteristic?> GetCharacteristicAsync(
         int id,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<OrganizationCharacteristic>> GetCharacteristicsAsync(
         CancellationToken cancellationToken = default);
 
     Task<IReadOnlyDictionary<int, decimal>> GetCharacteristicValuesAsync(

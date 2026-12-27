@@ -32,3 +32,12 @@ public class SaveIncomeExpensesItemDto
 
     public int? ParentId { get; set; }
 }
+
+public class IncomeExpensesItemsWorkspaceDto
+{
+    public IReadOnlyList<IncomeExpensesItemDto> Children { get; set; } = [];
+
+    public IReadOnlyList<IncomeExpensesItemDto> Path { get; set; } = [];
+
+    public IReadOnlyList<IncomeExpensesItemDto> All { get; set; } = [];
+}

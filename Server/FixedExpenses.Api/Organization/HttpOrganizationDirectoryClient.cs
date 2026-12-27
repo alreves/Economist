@@ -12,6 +12,18 @@ public sealed class HttpOrganizationDirectoryClient : IOrganizationDirectoryClie
         _httpClient = httpClient;
     }
 
+    public async Task<IReadOnlyList<OrganizationSubdivision>> GetAllSubdivisionsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var subdivisions = await _httpClient.GetFromJsonAsync<List<SubdivisionContract>>(
+            "api/subdivision",
+            cancellationToken);
+        return (subdivisions ?? [])
+            .OrderBy(x => x.Name)
+            .Select(x => new OrganizationSubdivision(x.Id, x.Name, x.IsFolder))
+            .ToList();
+    }
+
     public async Task<OrganizationSubdivision?> GetSubdivisionAsync(
         int id,
         CancellationToken cancellationToken = default)
@@ -64,6 +76,18 @@ public sealed class HttpOrganizationDirectoryClient : IOrganizationDirectoryClie
                 characteristic.Id,
                 characteristic.Name,
                 characteristic.Unit);
+    }
+
+    public async Task<IReadOnlyList<OrganizationCharacteristic>> GetCharacteristicsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var characteristics = await _httpClient.GetFromJsonAsync<List<CharacteristicContract>>(
+            "api/subdivision-characteristics",
+            cancellationToken);
+        return (characteristics ?? [])
+            .OrderBy(x => x.Name)
+            .Select(x => new OrganizationCharacteristic(x.Id, x.Name, x.Unit))
+            .ToList();
     }
 
     public async Task<IReadOnlyDictionary<int, decimal>> GetCharacteristicValuesAsync(

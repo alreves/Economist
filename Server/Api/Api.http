@@ -5,12 +5,12 @@ Accept: application/json
 
 ###
 
-GET {{Api_HostAddress}}/api/workspaces/subdivision-hierarchy
+GET {{Api_HostAddress}}/api/workspaces/income-expenses?year=2026&month=12
 Accept: application/json
 
 ###
 
-GET {{Api_HostAddress}}/api/workspaces/subdivision-characteristics
+GET {{Api_HostAddress}}/api/workspaces/subdivision-task-performance?year=2026&month=12
 Accept: application/json
 
 ###

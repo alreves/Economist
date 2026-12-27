@@ -18,6 +18,7 @@
   <Project Path="_Tests/Articles.Api.Tests/Articles.Api.Tests.csproj" />
   <Project Path="_Tests/Economist.Data.Tests/Economist.Data.Tests.csproj" />
   <Project Path="_Tests/FixedExpenses.Api.Tests/FixedExpenses.Api.Tests.csproj" />
+  <Project Path="_Tests/Organization.Api.Tests/Organization.Api.Tests.csproj" />
   <Project Path="_Tests/Register.Api.Tests/Register.Api.Tests.csproj" />
   <Project Path="_Tests/UserSettings.Api.Tests/UserSettings.Api.Tests.csproj" />
 </Solution>

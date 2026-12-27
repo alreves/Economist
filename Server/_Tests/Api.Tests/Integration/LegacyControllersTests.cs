@@ -16,7 +16,18 @@ public class LegacyControllersTests : IClassFixture<ApiTestFactory>
     [InlineData("/api/subdivision-characteristics")]
     [InlineData("/api/subdivision-characteristic-documents")]
     [InlineData("/api/subdivision-characteristic-register")]
-    public async Task RemovedOrganizationControllerRoute_ReturnsNotFound(string route)
+    [InlineData("/api/income-expenses-items")]
+    [InlineData("/api/conditionally-fixed-expense-documents")]
+    [InlineData("/api/income-expenses-register")]
+    [InlineData("/api/user-settings")]
+    [InlineData("/api/workspaces/subdivision-hierarchy")]
+    [InlineData("/api/workspaces/income-expenses-items")]
+    [InlineData("/api/workspaces/income-expenses-register")]
+    [InlineData("/api/workspaces/subdivision-characteristics")]
+    [InlineData("/api/workspaces/subdivision-characteristics/documents/form")]
+    [InlineData("/api/workspaces/conditionally-fixed-expenses")]
+    [InlineData("/api/workspaces/conditionally-fixed-expenses/form")]
+    public async Task RemovedFacadeRoute_ReturnsNotFound(string route)
     {
         var response = await _client.GetAsync(route);
 

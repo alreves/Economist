@@ -12,6 +12,21 @@ public sealed class HttpIncomeExpensesArticleClient : IIncomeExpensesArticleClie
         _httpClient = httpClient;
     }
 
+    public async Task<IReadOnlyList<ArticleInfo>> GetAllAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var articles = await _httpClient.GetFromJsonAsync<List<ArticleContract>>(
+            "api/income-expenses-items",
+            cancellationToken);
+        return (articles ?? [])
+            .Select(article => new ArticleInfo(
+                article.Id,
+                article.Name,
+                article.IsFolder,
+                article.TypeId))
+            .ToList();
+    }
+
     public async Task<ArticleInfo?> GetByIdAsync(
         int id,
         CancellationToken cancellationToken = default)

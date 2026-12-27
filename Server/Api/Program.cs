@@ -1,16 +1,10 @@
 using Economist.Data;
 using Economist.Data.Organization;
-using Economist.Data.Register;
-using Economist.Data.FixedExpenses;
 using Economist.Data.Articles;
-using Economist.Data.UserSettings;
 using Economist.DataAccess;
 using Api.Organization;
-using Api.FixedExpenses;
 using Api.Articles;
-using Api.UserSettings;
 using Api.Messaging;
-using Api.Register;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -41,38 +35,12 @@ builder.Services
         client.BaseAddress = new Uri(organizationServiceBaseUrl);
     })
     .AddHttpMessageHandler<ForwardAuthorizationHandler>();
-var registerServiceBaseUrl =
-    (builder.Configuration["RegisterService:BaseUrl"] ?? "http://localhost:5036").TrimEnd('/') + "/";
-builder.Services
-    .AddHttpClient<IIncomeExpensesRegisterClient, HttpIncomeExpensesRegisterClient>(client =>
-    {
-        client.BaseAddress = new Uri(registerServiceBaseUrl);
-    })
-    .AddHttpMessageHandler<ForwardAuthorizationHandler>();
-var fixedExpensesServiceBaseUrl =
-    (builder.Configuration["FixedExpensesService:BaseUrl"] ?? "http://localhost:5037").TrimEnd('/') + "/";
-builder.Services
-    .AddHttpClient<
-        IConditionallyFixedExpenseDocumentClient,
-        HttpConditionallyFixedExpenseDocumentClient>(client =>
-    {
-        client.BaseAddress = new Uri(fixedExpensesServiceBaseUrl);
-    })
-    .AddHttpMessageHandler<ForwardAuthorizationHandler>();
 var articlesServiceBaseUrl =
     (builder.Configuration["ArticlesService:BaseUrl"] ?? "http://localhost:5038").TrimEnd('/') + "/";
 builder.Services
     .AddHttpClient<IIncomeExpensesItemClient, HttpIncomeExpensesItemClient>(client =>
     {
         client.BaseAddress = new Uri(articlesServiceBaseUrl);
-    })
-    .AddHttpMessageHandler<ForwardAuthorizationHandler>();
-var userSettingsServiceBaseUrl =
-    (builder.Configuration["UserSettingsService:BaseUrl"] ?? "http://localhost:5039").TrimEnd('/') + "/";
-builder.Services
-    .AddHttpClient<IUserSettingClient, HttpUserSettingClient>(client =>
-    {
-        client.BaseAddress = new Uri(userSettingsServiceBaseUrl);
     })
     .AddHttpMessageHandler<ForwardAuthorizationHandler>();
 

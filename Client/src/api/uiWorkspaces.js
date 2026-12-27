@@ -1,8 +1,12 @@
 import { authStore, invalidateSession } from '../auth/authStore'
 
-const BASE_URL = '/api/workspaces'
+const MAIN_WORKSPACES = '/api/workspaces'
+const ORGANIZATION_WORKSPACES = '/organization-api/api/workspaces'
+const ARTICLES_WORKSPACES = '/articles-api/api/workspaces'
+const FIXED_EXPENSES_WORKSPACES = '/fixed-expenses-api/api/workspaces'
+const REGISTER_WORKSPACES = '/register-api/api/workspaces'
 
-async function get(path, params = {}) {
+async function get(baseUrl, path, params = {}) {
   const query = new URLSearchParams()
   for (const [key, value] of Object.entries(params)) {
     if (value !== null && value !== undefined && value !== '') {
@@ -11,7 +15,7 @@ async function get(path, params = {}) {
   }
   const suffix = query.toString() ? `?${query.toString()}` : ''
   const token = authStore.accessToken
-  const response = await fetch(`${BASE_URL}/${path}${suffix}`, {
+  const response = await fetch(`${baseUrl}/${path}${suffix}`, {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   })
 
@@ -40,27 +44,31 @@ async function get(path, params = {}) {
 
 export const uiWorkspacesApi = {
   getSubdivisionHierarchy(parentId = null) {
-    return get('subdivision-hierarchy', { parentId })
+    return get(ORGANIZATION_WORKSPACES, 'subdivision-hierarchy', { parentId })
   },
 
   getIncomeExpensesItems(parentId = null) {
-    return get('income-expenses-items', { parentId })
+    return get(ARTICLES_WORKSPACES, 'income-expenses-items', { parentId })
   },
 
   getIncomeExpenses(year, month, subdivisionId = null) {
-    return get('income-expenses', { year, month, subdivisionId })
+    return get(MAIN_WORKSPACES, 'income-expenses', { year, month, subdivisionId })
   },
 
   getIncomeExpensesForm(id = null, typeId = null, operationDate = null) {
-    return get('income-expenses/form', { id, typeId, operationDate })
+    return get(MAIN_WORKSPACES, 'income-expenses/form', { id, typeId, operationDate })
   },
 
   getIncomeExpensesRegister(year, month, subdivisionId = null) {
-    return get('income-expenses-register', { year, month, subdivisionId })
+    return get(REGISTER_WORKSPACES, 'income-expenses-register', {
+      year,
+      month,
+      subdivisionId,
+    })
   },
 
   getSubdivisionCharacteristics(asOfDate, subdivisionId = null, characteristicId = null, history = false) {
-    return get('subdivision-characteristics', {
+    return get(ORGANIZATION_WORKSPACES, 'subdivision-characteristics', {
       asOfDate,
       subdivisionId,
       characteristicId,
@@ -69,22 +77,28 @@ export const uiWorkspacesApi = {
   },
 
   getSubdivisionCharacteristicDocumentForm(id = null, effectiveDate = null) {
-    return get('subdivision-characteristics/documents/form', { id, effectiveDate })
+    return get(ORGANIZATION_WORKSPACES, 'subdivision-characteristics/documents/form', {
+      id,
+      effectiveDate,
+    })
   },
 
   getSubdivisionTaskPerformance(year, month) {
-    return get('subdivision-task-performance', { year, month })
+    return get(MAIN_WORKSPACES, 'subdivision-task-performance', { year, month })
   },
 
   getSubdivisionTaskPerformanceForm(id = null, periodMonth = null) {
-    return get('subdivision-task-performance/form', { id, periodMonth })
+    return get(MAIN_WORKSPACES, 'subdivision-task-performance/form', { id, periodMonth })
   },
 
   getConditionallyFixedExpenses(year, month) {
-    return get('conditionally-fixed-expenses', { year, month })
+    return get(FIXED_EXPENSES_WORKSPACES, 'conditionally-fixed-expenses', { year, month })
   },
 
   getConditionallyFixedExpenseForm(id = null, operationDate = null) {
-    return get('conditionally-fixed-expenses/form', { id, operationDate })
+    return get(FIXED_EXPENSES_WORKSPACES, 'conditionally-fixed-expenses/form', {
+      id,
+      operationDate,
+    })
   },
 }

@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Economist.Data.Models;
-using Economist.Data.Register;
 using Economist.DataAccess;
 using Economist.DataAccess.Entities;
 using Economist.Messaging;
@@ -8,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Api.Tests.Integration;
 
-public sealed class OutboxRegisterProjectionClient : IIncomeExpensesRegisterClient
+public sealed class OutboxRegisterProjectionClient
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly EconomistDbContext _dbContext;

@@ -32,6 +32,10 @@ function authGate() {
           pathname === '/login' ||
           pathname === '/health' ||
           pathname.startsWith('/organization-api/') ||
+          pathname.startsWith('/articles-api/') ||
+          pathname.startsWith('/fixed-expenses-api/') ||
+          pathname.startsWith('/register-api/') ||
+          pathname.startsWith('/user-settings-api/') ||
           pathname.startsWith('/api/') ||
           pathname.startsWith('/connect/')
         ) {
@@ -84,6 +88,26 @@ export default defineConfig({
         target: 'http://localhost:5035',
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/organization-api/, ''),
+      },
+      '/articles-api': {
+        target: 'http://localhost:5038',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/articles-api/, ''),
+      },
+      '/fixed-expenses-api': {
+        target: 'http://localhost:5037',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/fixed-expenses-api/, ''),
+      },
+      '/register-api': {
+        target: 'http://localhost:5036',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/register-api/, ''),
+      },
+      '/user-settings-api': {
+        target: 'http://localhost:5039',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/user-settings-api/, ''),
       },
       '/api': {
         target: 'http://localhost:5033',
