@@ -1,0 +1,462 @@
+using System.Text.Json;
+using Economist.Messaging;
+using FixedExpenses.Api.Models;
+using FixedExpenses.Api.Organization;
+using FixedExpenses.DataAccess;
+using FixedExpenses.DataAccess.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace FixedExpenses.Api.Services;
+
+public sealed class ConditionallyFixedExpenseDocumentService
+    : IConditionallyFixedExpenseDocumentService
+{
+    private const decimal MaxTotalAmount = 999_999_999_999.99m;
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private readonly FixedExpensesDbContext _dbContext;
+    private readonly IDocumentIdService _documentIdService;
+    private readonly IDocumentNumberService _documentNumberService;
+    private readonly IOrganizationDirectoryClient _organizationDirectoryClient;
+
+    public ConditionallyFixedExpenseDocumentService(
+        FixedExpensesDbContext dbContext,
+        IDocumentIdService documentIdService,
+        IDocumentNumberService documentNumberService,
+        IOrganizationDirectoryClient organizationDirectoryClient)
+    {
+        _dbContext = dbContext;
+        _documentIdService = documentIdService;
+        _documentNumberService = documentNumberService;
+        _organizationDirectoryClient = organizationDirectoryClient;
+    }
+
+    public async Task<IReadOnlyList<ConditionallyFixedExpenseDocumentListItemDto>> GetByMonthAsync(
+        int year,
+        int month,
+        CancellationToken cancellationToken = default)
+    {
+        ValidateMonth(year, month);
+        var start = new DateOnly(year, month, 1);
+        var end = start.AddMonths(1);
+        var documents = await _dbContext.ConditionallyFixedExpenseDocuments
+            .AsNoTracking()
+            .Where(x => x.OperationDate >= start && x.OperationDate < end)
+            .OrderByDescending(x => x.OperationDate)
+            .ThenByDescending(x => x.Id)
+            .Select(x => new ConditionallyFixedExpenseDocumentListItemDto
+            {
+                Id = x.Id,
+                OperationDate = x.OperationDate,
+                DocumentNumber = x.DocumentNumber,
+                ArticleId = x.ArticleId,
+                ArticleName = x.ArticleName,
+                CharacteristicId = x.CharacteristicId,
+                CharacteristicName = x.CharacteristicName,
+                CharacteristicUnit = x.CharacteristicUnit,
+                TotalAmount = x.TotalAmount,
+                SubdivisionCount = x.Allocations.Count,
+                SubdivisionNames = x.Allocations
+                    .OrderBy(allocation => allocation.SubdivisionName)
+                    .Select(allocation => allocation.SubdivisionName)
+                    .ToList(),
+                CreatedBy = x.CreatedBy,
+                UpdatedBy = x.UpdatedBy
+            })
+            .ToListAsync(cancellationToken);
+        return documents;
+    }
+
+    public async Task<ConditionallyFixedExpenseDocumentDetailsDto?> GetByIdAsync(
+        ulong id,
+        CancellationToken cancellationToken = default)
+    {
+        var document = await DetailsQuery().FirstOrDefaultAsync(
+            x => x.Id == id,
+            cancellationToken);
+        return document is null ? null : MapToDetailsDto(document);
+    }
+
+    public async Task<ConditionallyFixedExpenseDocumentDetailsDto> CreateAsync(
+        SaveConditionallyFixedExpenseDocumentRequest model,
+        CancellationToken cancellationToken = default,
+        string? createdBy = null)
+    {
+        ValidateModel(model);
+        var characteristic = await ResolveCharacteristicAsync(
+            model.CharacteristicId,
+            cancellationToken);
+        var subdivisions = await ResolveSubdivisionsAsync(model, cancellationToken);
+        var characteristicValues = await ResolveCharacteristicValuesAsync(
+            model,
+            subdivisions,
+            cancellationToken);
+        var shares = CalculateShares(model, characteristicValues);
+        var documentId = await _documentIdService.CreateDocumentIdAsync(
+            DocumentType.ConditionallyFixedExpense,
+            cancellationToken);
+        var documentNumber = await _documentNumberService.CreateDocumentNumberAsync(
+            documentId,
+            DocumentType.ConditionallyFixedExpense,
+            cancellationToken);
+        var now = DateTime.UtcNow;
+        var document = new ConditionallyFixedExpenseDocument
+        {
+            Id = documentId,
+            OperationDate = model.OperationDate,
+            DocumentNumber = documentNumber.Number,
+            DocumentNumberYear = documentNumber.Year,
+            ArticleId = model.ArticleId,
+            ArticleName = model.ArticleName.Trim(),
+            CharacteristicId = characteristic.Id,
+            CharacteristicName = characteristic.Name,
+            CharacteristicUnit = characteristic.Unit,
+            TotalAmount = model.TotalAmount,
+            CreatedAt = now,
+            CreatedBy = NormalizeActor(createdBy)
+        };
+
+        foreach (var share in shares)
+        {
+            AddAllocation(document, subdivisions[share.SubdivisionId], share);
+        }
+
+        AddRegisterOutboxMessage(document, false, now);
+        _dbContext.ConditionallyFixedExpenseDocuments.Add(document);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+        return MapToDetailsDto(document);
+    }
+
+    public async Task<ConditionallyFixedExpenseDocumentDetailsDto?> UpdateAsync(
+        ulong id,
+        SaveConditionallyFixedExpenseDocumentRequest model,
+        CancellationToken cancellationToken = default,
+        string? updatedBy = null)
+    {
+        ValidateModel(model);
+        var document = await TrackedDetailsQuery().FirstOrDefaultAsync(
+            x => x.Id == id,
+            cancellationToken);
+        if (document is null)
+        {
+            return null;
+        }
+
+        var characteristic = await ResolveCharacteristicAsync(
+            model.CharacteristicId,
+            cancellationToken);
+        var subdivisions = await ResolveSubdivisionsAsync(model, cancellationToken);
+        var characteristicValues = await ResolveCharacteristicValuesAsync(
+            model,
+            subdivisions,
+            cancellationToken);
+        var shares = CalculateShares(model, characteristicValues);
+        var now = DateTime.UtcNow;
+
+        _dbContext.ConditionallyFixedExpenseAllocations.RemoveRange(document.Allocations);
+        document.Allocations.Clear();
+        document.OperationDate = model.OperationDate;
+        document.ArticleId = model.ArticleId;
+        document.ArticleName = model.ArticleName.Trim();
+        document.CharacteristicId = characteristic.Id;
+        document.CharacteristicName = characteristic.Name;
+        document.CharacteristicUnit = characteristic.Unit;
+        document.TotalAmount = model.TotalAmount;
+        document.UpdatedAt = now;
+        document.UpdatedBy = NormalizeActor(updatedBy);
+
+        foreach (var share in shares)
+        {
+            AddAllocation(document, subdivisions[share.SubdivisionId], share);
+        }
+
+        AddRegisterOutboxMessage(document, false, now);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+        return MapToDetailsDto(document);
+    }
+
+    public async Task<bool> DeleteAsync(
+        ulong id,
+        CancellationToken cancellationToken = default)
+    {
+        var document = await TrackedDetailsQuery().FirstOrDefaultAsync(
+            x => x.Id == id,
+            cancellationToken);
+        if (document is null)
+        {
+            return false;
+        }
+
+        AddRegisterOutboxMessage(document, true, DateTime.UtcNow);
+        _dbContext.ConditionallyFixedExpenseDocuments.Remove(document);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+
+    private IQueryable<ConditionallyFixedExpenseDocument> DetailsQuery() =>
+        _dbContext.ConditionallyFixedExpenseDocuments
+            .AsNoTracking()
+            .Include(x => x.Allocations);
+
+    private IQueryable<ConditionallyFixedExpenseDocument> TrackedDetailsQuery() =>
+        _dbContext.ConditionallyFixedExpenseDocuments
+            .Include(x => x.Allocations);
+
+    private async Task<OrganizationCharacteristic> ResolveCharacteristicAsync(
+        int characteristicId,
+        CancellationToken cancellationToken)
+    {
+        return await _organizationDirectoryClient.GetCharacteristicAsync(
+                characteristicId,
+                cancellationToken)
+            ?? throw new ArgumentException(
+                "Характеристика для распределения не найдена.",
+                nameof(characteristicId));
+    }
+
+    private async Task<IReadOnlyDictionary<int, OrganizationSubdivision>> ResolveSubdivisionsAsync(
+        SaveConditionallyFixedExpenseDocumentRequest model,
+        CancellationToken cancellationToken)
+    {
+        var ids = model.SubdivisionIds.Distinct().ToList();
+        var subdivisions = await _organizationDirectoryClient.GetSubdivisionsAsync(
+            ids,
+            cancellationToken);
+        if (subdivisions.Count != ids.Count)
+        {
+            throw new ArgumentException(
+                "Одно или несколько подразделений не найдены.",
+                nameof(model));
+        }
+
+        return subdivisions;
+    }
+
+    private async Task<IReadOnlyDictionary<int, decimal>> ResolveCharacteristicValuesAsync(
+        SaveConditionallyFixedExpenseDocumentRequest model,
+        IReadOnlyDictionary<int, OrganizationSubdivision> subdivisions,
+        CancellationToken cancellationToken)
+    {
+        var latestBySubdivision = await _organizationDirectoryClient.GetCharacteristicValuesAsync(
+            model.SubdivisionIds,
+            model.CharacteristicId,
+            model.OperationDate,
+            cancellationToken);
+        var invalidSubdivisions = model.SubdivisionIds
+            .Where(id => !latestBySubdivision.TryGetValue(id, out var value) || value <= 0)
+            .Select(id => subdivisions[id].Name)
+            .ToList();
+        if (invalidSubdivisions.Count > 0)
+        {
+            throw new ArgumentException(
+                $"Не задано положительное значение характеристики на дату документа для подразделений: {string.Join(", ", invalidSubdivisions)}.",
+                nameof(model));
+        }
+
+        return latestBySubdivision;
+    }
+
+    private static List<AllocationShare> CalculateShares(
+        SaveConditionallyFixedExpenseDocumentRequest model,
+        IReadOnlyDictionary<int, decimal> characteristicValues)
+    {
+        var totalCents = decimal.ToInt64(model.TotalAmount * 100m);
+        var totalWeight = model.SubdivisionIds.Sum(id => characteristicValues[id]);
+        var parts = model.SubdivisionIds
+            .Select((subdivisionId, index) =>
+            {
+                var characteristicValue = characteristicValues[subdivisionId];
+                var rawCents = (characteristicValue / totalWeight) * totalCents;
+                var wholeCents = decimal.ToInt64(decimal.Floor(rawCents));
+                return new AllocationShare
+                {
+                    SubdivisionId = subdivisionId,
+                    CharacteristicValue = characteristicValue,
+                    Index = index,
+                    Cents = wholeCents,
+                    Fraction = rawCents - wholeCents
+                };
+            })
+            .ToList();
+        var remainder = totalCents - parts.Sum(x => x.Cents);
+        foreach (var part in parts
+            .OrderByDescending(x => x.Fraction)
+            .ThenBy(x => x.Index)
+            .Take((int)remainder))
+        {
+            part.Cents += 1;
+        }
+
+        if (parts.Any(x => x.Cents <= 0))
+        {
+            throw new ArgumentException(
+                "Сумма слишком мала для распределения на всех выбранных подразделений.",
+                nameof(model));
+        }
+
+        return parts;
+    }
+
+    private static void AddAllocation(
+        ConditionallyFixedExpenseDocument document,
+        OrganizationSubdivision subdivision,
+        AllocationShare share)
+    {
+        document.Allocations.Add(new ConditionallyFixedExpenseAllocation
+        {
+            DocumentId = document.Id,
+            Document = document,
+            SubdivisionId = subdivision.Id,
+            SubdivisionName = subdivision.Name,
+            CharacteristicValue = share.CharacteristicValue,
+            Amount = share.Cents / 100m
+        });
+    }
+
+    private void AddRegisterOutboxMessage(
+        ConditionallyFixedExpenseDocument document,
+        bool deleted,
+        DateTime occurredAtUtc)
+    {
+        IReadOnlyList<RegisterDocumentLine> lines = deleted
+            ? []
+            : document.Allocations.Select(allocation => new RegisterDocumentLine(
+                allocation.SubdivisionId,
+                allocation.SubdivisionName,
+                document.ArticleId,
+                document.ArticleName,
+                (int)IncomeExpensesLineType.Expenses,
+                allocation.Amount)).ToList();
+        var integrationEvent = new RegisterDocumentChangedEvent(
+            Guid.NewGuid(),
+            DocumentType.ConditionallyFixedExpense.ToString(),
+            document.Id,
+            document.DocumentNumber,
+            occurredAtUtc.Ticks,
+            deleted,
+            document.OperationDate,
+            lines,
+            occurredAtUtc);
+        _dbContext.OutboxMessages.Add(OutboxMessage.Create(
+            MessagingTopics.IncomeExpensesRegister,
+            $"conditionally-fixed-expense:{document.Id}",
+            integrationEvent.GetType().Name,
+            JsonSerializer.Serialize(integrationEvent, JsonOptions),
+            occurredAtUtc));
+    }
+
+    private static void ValidateModel(SaveConditionallyFixedExpenseDocumentRequest model)
+    {
+        ValidateMonth(model.OperationDate.Year, model.OperationDate.Month);
+        if (model.ArticleId <= 0 || string.IsNullOrWhiteSpace(model.ArticleName))
+        {
+            throw new ArgumentException("Выберите статью расходов.", nameof(model));
+        }
+
+        if (model.CharacteristicId <= 0)
+        {
+            throw new ArgumentException(
+                "Выберите характеристику для распределения.",
+                nameof(model));
+        }
+
+        if (model.TotalAmount is <= 0 or > MaxTotalAmount
+            || decimal.Round(model.TotalAmount, 2) != model.TotalAmount)
+        {
+            throw new ArgumentException(
+                "Укажите положительную сумму не более чем с двумя знаками после запятой.",
+                nameof(model));
+        }
+
+        if (model.SubdivisionIds is null || model.SubdivisionIds.Count == 0)
+        {
+            throw new ArgumentException("Добавьте хотя бы одно подразделение.", nameof(model));
+        }
+
+        if (model.SubdivisionIds.Count > 100)
+        {
+            throw new ArgumentException(
+                "Нельзя распределить расход более чем на 100 подразделений.",
+                nameof(model));
+        }
+
+        if (model.SubdivisionIds.Any(x => x <= 0)
+            || model.SubdivisionIds.Distinct().Count() != model.SubdivisionIds.Count)
+        {
+            throw new ArgumentException(
+                "Подразделения указаны неверно или повторяются.",
+                nameof(model));
+        }
+    }
+
+    private static void ValidateMonth(int year, int month)
+    {
+        if (year is < 2000 or > 2100)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(year),
+                "Год должен быть в диапазоне от 2000 до 2100.");
+        }
+
+        if (month is < 1 or > 12)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(month),
+                "Месяц должен быть в диапазоне от 1 до 12.");
+        }
+    }
+
+    private static string? NormalizeActor(string? actor)
+    {
+        if (string.IsNullOrWhiteSpace(actor))
+        {
+            return null;
+        }
+
+        var trimmed = actor.Trim();
+        return trimmed.Length <= 200 ? trimmed : trimmed[..200];
+    }
+
+    private static ConditionallyFixedExpenseDocumentDetailsDto MapToDetailsDto(
+        ConditionallyFixedExpenseDocument document) => new()
+    {
+        Id = document.Id,
+        OperationDate = document.OperationDate,
+        DocumentNumber = document.DocumentNumber,
+        DocumentNumberYear = document.DocumentNumberYear,
+        ArticleId = document.ArticleId,
+        ArticleName = document.ArticleName,
+        CharacteristicId = document.CharacteristicId,
+        CharacteristicName = document.CharacteristicName,
+        CharacteristicUnit = document.CharacteristicUnit,
+        TotalAmount = document.TotalAmount,
+        Allocations = document.Allocations
+            .OrderBy(x => x.SubdivisionName)
+            .Select(x => new ConditionallyFixedExpenseAllocationDto
+            {
+                Id = x.Id,
+                SubdivisionId = x.SubdivisionId,
+                SubdivisionName = x.SubdivisionName,
+                CharacteristicValue = x.CharacteristicValue,
+                Amount = x.Amount
+            })
+            .ToList(),
+        CreatedAt = document.CreatedAt,
+        CreatedBy = document.CreatedBy,
+        UpdatedAt = document.UpdatedAt,
+        UpdatedBy = document.UpdatedBy
+    };
+
+    private static class IncomeExpensesLineType
+    {
+        public const int Expenses = 2;
+    }
+
+    private sealed class AllocationShare
+    {
+        public int SubdivisionId { get; init; }
+        public decimal CharacteristicValue { get; init; }
+        public int Index { get; init; }
+        public long Cents { get; set; }
+        public decimal Fraction { get; init; }
+    }
+}

@@ -71,4 +71,8 @@ export const uiWorkspacesApi = {
   getConditionallyFixedExpenses(year, month) {
     return get('conditionally-fixed-expenses', { year, month })
   },
+
+  getConditionallyFixedExpenseForm(id = null, operationDate = null) {
+    return get('conditionally-fixed-expenses/form', { id, operationDate })
+  },
 }

@@ -1,0 +1,30 @@
+using FixedExpenses.Api.Models;
+
+namespace FixedExpenses.Api.Services;
+
+public interface IConditionallyFixedExpenseDocumentService
+{
+    Task<IReadOnlyList<ConditionallyFixedExpenseDocumentListItemDto>> GetByMonthAsync(
+        int year,
+        int month,
+        CancellationToken cancellationToken = default);
+
+    Task<ConditionallyFixedExpenseDocumentDetailsDto?> GetByIdAsync(
+        ulong id,
+        CancellationToken cancellationToken = default);
+
+    Task<ConditionallyFixedExpenseDocumentDetailsDto> CreateAsync(
+        SaveConditionallyFixedExpenseDocumentRequest model,
+        CancellationToken cancellationToken = default,
+        string? createdBy = null);
+
+    Task<ConditionallyFixedExpenseDocumentDetailsDto?> UpdateAsync(
+        ulong id,
+        SaveConditionallyFixedExpenseDocumentRequest model,
+        CancellationToken cancellationToken = default,
+        string? updatedBy = null);
+
+    Task<bool> DeleteAsync(
+        ulong id,
+        CancellationToken cancellationToken = default);
+}

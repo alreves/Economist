@@ -5,9 +5,11 @@ ASP.NET Core microservices with EF Core + PostgreSQL, a separate OpenIddict auth
 ## Structure
 
 - `Server/` — .NET solution and projects
-- `Api` — main application API (income/expenses, internal tasks, fixed expenses, user settings and JWT validation)
+- `Api` — main BFF API (income/expenses, internal tasks, user settings and proxying fixed expenses)
 - `Organization.Api` — organization microservice API (subdivisions, characteristics, their documents and register)
 - `Organization.DataAccess` — EF Core model and migrations for the organization database
+- `FixedExpenses.Api` — conditionally fixed expense document microservice
+- `FixedExpenses.DataAccess` — EF Core model and migrations for the fixed expenses database
 - `Register.Api` — income/expenses register microservice and Kafka projection consumer
 - `Register.DataAccess` — EF Core model and migrations for the register database
 - `Economist.Messaging` — shared integration-event contracts and Kafka topic names
@@ -18,7 +20,7 @@ ASP.NET Core microservices with EF Core + PostgreSQL, a separate OpenIddict auth
 - `Api.Tests` — controller unit tests (xUnit + Moq) and API integration tests (WebApplicationFactory)
 - `Economist.slnx` — solution file
 - `Client/` — Vue 3 + Vite web UI (subdivisions, income/expense articles and monthly records)
-- `Dockerfile`, `Auth.Dockerfile`, `Organization.Dockerfile`, `Register.Dockerfile`, `Client/Dockerfile` / `docker-compose.yml` — containerized run with PostgreSQL, Redis and Kafka
+- `Dockerfile`, `Auth.Dockerfile`, `Organization.Dockerfile`, `FixedExpenses.Dockerfile`, `Register.Dockerfile`, `Client/Dockerfile` / `docker-compose.yml` — containerized run with PostgreSQL, Redis and Kafka
 
 ## Authentication
 
@@ -113,11 +115,27 @@ The `Auth` server is a standalone OpenIddict authorization server:
   effective on the document date and distributes the total proportionally.
   Amounts are rounded to kopecks with the remainder assigned deterministically
   so their sum always equals the document total.
+- Documents and allocations are owned by `FixedExpenses.Api` in the separate
+  `fixed_expenses` PostgreSQL database. The main API resolves the local expense
+  article name and proxies all UI commands to this microservice.
+- The microservice resolves organization characteristics through the internal
+  organization API using the forwarded user token. It snapshots the article,
+  characteristic and subdivision names used in the allocation.
+- The monthly list endpoint returns a separate lightweight summary DTO with
+  subdivision count and names. Full allocations are loaded only by the
+  independent `GetById` endpoint when the edit popup opens.
+- The fixed-expense list workspace returns only prepared document rows; it
+  does not include organization or article directories. A separate BFF form
+  endpoint resolves names and returns a self-contained create/edit contract
+  with prepared lines and minimal id/name selection options.
 - Each allocation is published as an expense register line in the same
-  document snapshot sent through the transactional outbox.
+  document snapshot through the microservice's transactional outbox and
+  KafkaFlow producer.
 - Editing or deleting the document emits a new snapshot or tombstone event;
   the register consumer replaces or removes all projection lines for that
   source document atomically.
+- Legacy fixed-expense tables and code remain in the main database for
+  rollback compatibility; active BFF and UI workflows use `FixedExpenses.Api`.
 
 ## Kafka and transactional outbox
 
@@ -154,9 +172,10 @@ The `Auth` server is a standalone OpenIddict authorization server:
   the source message is completed only after the dead-letter record is
   persisted.
 - On the first Kafka-enabled startup, the main API queues outbox snapshots for
-  existing income/expense inputs and conditionally fixed expense documents that
-  have no outbox message yet. This provides an idempotent backfill without
-  writing directly to the register database.
+  existing income/expense inputs and legacy fixed expense documents that have
+  no outbox message yet. New fixed expense documents use the outbox owned by
+  `FixedExpenses.Api`. Both paths provide an idempotent backfill without writing
+  directly to the register database.
 - The main API accesses the register only through
   `IIncomeExpensesRegisterClient`; production uses the internal HTTP API of
   `Register.Api`, preserving the BFF rule for the web client.
@@ -186,6 +205,7 @@ The `Auth` server is a standalone OpenIddict authorization server:
 docker build -t economist-api:dev -f Dockerfile .
 docker build -t economist-auth:dev -f Auth.Dockerfile .
 docker build -t economist-organization:dev -f Organization.Dockerfile .
+docker build -t economist-fixed-expenses:dev -f FixedExpenses.Dockerfile .
 docker build -t economist-register:dev -f Register.Dockerfile .
 docker build -t economist-client:dev -f Client/Dockerfile Client
 docker compose up -d --no-build
@@ -194,8 +214,10 @@ docker compose up -d --no-build
 - API: http://localhost:8080 (OpenAPI at http://localhost:8080/openapi/v1.json in Development)
 - Organization API: http://localhost:8082
 - Register API: http://localhost:8083
+- Fixed expenses API: http://localhost:8084
 - Kafka external bootstrap server: `localhost:9094`
 - Register database: `localhost:5435`
+- Fixed expenses database: `localhost:5436`
 - Auth: http://localhost:8090
 - UI: http://localhost:8081 (nginx serves the SPA and proxies `/api`, `/connect` and `/api/account`)
 
@@ -211,6 +233,9 @@ cd Server/Organization.Api && dotnet run
 # Register microservice (http://localhost:5036)
 cd Server/Register.Api && dotnet run
 
+# Fixed expenses microservice (http://localhost:5037)
+cd Server/FixedExpenses.Api && dotnet run
+
 # API (http://localhost:5033)
 cd Server/Api && dotnet run
 
@@ -220,7 +245,7 @@ cd Client && npm install && npm run dev
 
 Kafka and the transactional outbox are enabled by the Compose environment. For a
 local Kafka-backed register, start Kafka on `localhost:9094` and set
-`Kafka__Enabled=true` for both `Api` and `Register.Api`.
+`Kafka__Enabled=true` for `Api`, `Register.Api` and `FixedExpenses.Api`.
 
 The Vite dev server also checks `/api/account/me` before serving the UI, proxies
 `/connect` and `/api/account` to the Auth server, and proxies `/api` to the API.

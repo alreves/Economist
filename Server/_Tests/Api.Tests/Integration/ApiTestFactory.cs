@@ -2,6 +2,7 @@
 using System.Text.Encodings.Web;
 using Economist.Data.Organization;
 using Economist.Data.Register;
+using Economist.Data.FixedExpenses;
 using Economist.DataAccess;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
@@ -44,6 +45,10 @@ public class ApiTestFactory : WebApplicationFactory<Program>
             services.AddScoped<IOrganizationDirectoryClient, LocalOrganizationDirectoryClient>();
             services.RemoveAll<IIncomeExpensesRegisterClient>();
             services.AddScoped<IIncomeExpensesRegisterClient, OutboxRegisterProjectionClient>();
+            services.RemoveAll<IConditionallyFixedExpenseDocumentClient>();
+            services.AddScoped<
+                IConditionallyFixedExpenseDocumentClient,
+                LocalConditionallyFixedExpenseDocumentClient>();
 
             // Replace JWT bearer with an always-authenticated test scheme so the
             // integration tests can exercise protected endpoints without a live Auth server.

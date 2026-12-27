@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Economist.Data.Models;
 using Economist.DataAccess.Entities;
 
@@ -43,6 +44,32 @@ public class ConditionallyFixedExpenseEndpointsTests : IClassFixture<ApiTestFact
         Assert.Equal(400m, created.Allocations.Single(x => x.SubdivisionId == first.Id).Amount);
         Assert.Equal(600m, created.Allocations.Single(x => x.SubdivisionId == second.Id).Amount);
         Assert.Equal("test-user", created.CreatedBy);
+
+        var workspaceResponse = await _client.GetAsync(
+            "/api/workspaces/conditionally-fixed-expenses?year=2026&month=3");
+        workspaceResponse.EnsureSuccessStatusCode();
+        using (var workspaceJson = JsonDocument.Parse(await workspaceResponse.Content.ReadAsStringAsync()))
+        {
+            Assert.True(workspaceJson.RootElement.TryGetProperty("documents", out var documentsElement));
+            Assert.False(workspaceJson.RootElement.TryGetProperty("subdivisions", out _));
+            Assert.False(workspaceJson.RootElement.TryGetProperty("expenseArticles", out _));
+            var listed = documentsElement[0];
+            Assert.Equal(2, listed.GetProperty("subdivisionCount").GetInt32());
+            Assert.False(listed.TryGetProperty("allocations", out _));
+        }
+
+        var formResponse = await _client.GetAsync(
+            $"/api/workspaces/conditionally-fixed-expenses/form?id={created.Id}");
+        formResponse.EnsureSuccessStatusCode();
+        using (var formJson = JsonDocument.Parse(await formResponse.Content.ReadAsStringAsync()))
+        {
+            var root = formJson.RootElement;
+            Assert.Equal(created.Id.ToString(), root.GetProperty("id").GetString());
+            Assert.Equal(2, root.GetProperty("lines").GetArrayLength());
+            Assert.True(root.GetProperty("articles").GetArrayLength() > 0);
+            Assert.True(root.GetProperty("characteristics").GetArrayLength() > 0);
+            Assert.True(root.GetProperty("subdivisions").GetArrayLength() > 0);
+        }
 
         var articleTypeChange = await _client.PutAsJsonAsync(
             $"/api/income-expenses-items/{article.Id}",

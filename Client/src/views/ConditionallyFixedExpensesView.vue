@@ -23,12 +23,15 @@ function currentMonth() {
 }
 
 const documents = ref([])
-const expenseArticles = ref([])
-const characteristics = ref([])
-const subdivisions = ref([])
+const formOptions = ref({
+  articles: [],
+  characteristics: [],
+  subdivisions: [],
+})
 const loading = ref(false)
 const error = ref('')
 const formError = ref('')
+const formLoading = ref(false)
 const saving = ref(false)
 const selectedMonth = ref(currentMonth())
 const showForm = ref(false)
@@ -41,23 +44,19 @@ const form = reactive({
   totalAmount: '',
   lines: [],
 })
+let formRequestId = 0
 
-const canCreate = computed(() =>
-  expenseArticles.value.length > 0
-  && characteristics.value.length > 0
-  && subdivisions.value.length > 0,
-)
 const articleOptions = computed(() =>
-  expenseArticles.value.map((item) => ({ value: item.id, label: item.name })),
+  formOptions.value.articles.map((item) => ({ value: item.id, label: item.name })),
 )
 const characteristicOptions = computed(() =>
-  characteristics.value.map((item) => ({
+  formOptions.value.characteristics.map((item) => ({
     value: item.id,
     label: `${item.name}${item.unit ? ` (${item.unit})` : ''}`,
   })),
 )
 const subdivisionOptions = computed(() =>
-  subdivisions.value.map((item) => ({ value: item.id, label: item.name })),
+  formOptions.value.subdivisions.map((item) => ({ value: item.id, label: item.name })),
 )
 
 function monthParts() {
@@ -82,9 +81,6 @@ async function initialize() {
 async function loadWorkspace(year = null, month = null) {
   const period = year === null ? monthParts() : { year, month }
   const workspace = await uiWorkspacesApi.getConditionallyFixedExpenses(period.year, period.month)
-  subdivisions.value = workspace.subdivisions
-  characteristics.value = workspace.characteristics
-  expenseArticles.value = workspace.expenseArticles
   documents.value = workspace.documents
 }
 
@@ -114,49 +110,76 @@ function characteristicLabel(item) {
 }
 
 function documentSubdivisionNames(document) {
-  return document.allocations.map((item) => item.subdivisionName).join(', ')
+  return document.subdivisionNames.join(', ')
 }
 
 function createLine(subdivisionId = null) {
   return {
     key: nextLineKey++,
-    subdivisionId: subdivisionId ?? subdivisions.value[0]?.id ?? '',
+    subdivisionId: subdivisionId ?? formOptions.value.subdivisions[0]?.id ?? '',
   }
 }
 
 function openCreate() {
   const today = localDateString()
-  editingId.value = null
-  editingNumber.value = ''
-  form.operationDate = today.startsWith(selectedMonth.value)
+  const operationDate = today.startsWith(selectedMonth.value)
     ? today
     : `${selectedMonth.value}-01`
-  form.articleId = expenseArticles.value[0]?.id ?? ''
-  form.characteristicId = characteristics.value[0]?.id ?? ''
-  form.totalAmount = ''
-  form.lines = [createLine()]
-  formError.value = ''
-  showForm.value = true
+  return openForm(null, operationDate)
 }
 
 function openEdit(document) {
-  editingId.value = document.id
-  editingNumber.value = document.documentNumber
-  form.operationDate = document.operationDate
-  form.articleId = document.articleId
-  form.characteristicId = document.characteristicId
-  form.totalAmount = Number(document.totalAmount)
-  form.lines = document.allocations.map((item) => createLine(item.subdivisionId))
+  return openForm(document.id)
+}
+
+async function openForm(documentId, operationDate = null) {
+  const requestId = ++formRequestId
+  editingId.value = documentId
+  editingNumber.value = ''
   formError.value = ''
+  formLoading.value = true
   showForm.value = true
+
+  try {
+    const data = await uiWorkspacesApi.getConditionallyFixedExpenseForm(
+      documentId,
+      operationDate,
+    )
+    if (requestId !== formRequestId) return
+    formOptions.value = {
+      articles: data.articles,
+      characteristics: data.characteristics,
+      subdivisions: data.subdivisions,
+    }
+    editingId.value = data.id
+    editingNumber.value = data.documentNumber || ''
+    form.operationDate = data.operationDate
+    form.articleId = data.articleId ?? ''
+    form.characteristicId = data.characteristicId ?? ''
+    form.totalAmount = data.totalAmount ?? ''
+    form.lines = data.lines.length
+      ? data.lines.map((item) => createLine(item.subdivisionId))
+      : [createLine()]
+  } catch (e) {
+    if (requestId === formRequestId) {
+      formError.value = e.message
+    }
+  } finally {
+    if (requestId === formRequestId) {
+      formLoading.value = false
+    }
+  }
 }
 
 function closeForm() {
+  formRequestId += 1
   showForm.value = false
   editingId.value = null
   editingNumber.value = ''
   form.lines = []
   formError.value = ''
+  formLoading.value = false
+  formOptions.value = { articles: [], characteristics: [], subdivisions: [] }
 }
 
 function addLine() {
@@ -170,6 +193,7 @@ function removeLine(index) {
 }
 
 async function save() {
+  if (formLoading.value) return
   const subdivisionIds = form.lines.map((line) => Number(line.subdivisionId))
   const amount = Number(form.totalAmount)
   if (
@@ -239,7 +263,7 @@ onMounted(initialize)
         type="button"
         title="Создать документ условно-постоянных расходов"
         aria-label="Создать документ условно-постоянных расходов"
-        :disabled="!canCreate"
+        :disabled="loading"
         @click="openCreate"
       >
         ➕
@@ -250,10 +274,6 @@ onMounted(initialize)
       Сумма распределяется пропорционально последнему значению выбранной характеристики на дату документа и записывается в регистр расходов.
     </p>
     <p v-if="error" class="error">{{ error }}</p>
-    <p v-if="!canCreate" class="muted">
-      Для создания документа нужны статья расходов, характеристика и хотя бы одно подразделение.
-    </p>
-
     <div class="period-controls card">
       <div class="form-field">
         <label for="fixed-expense-month">Месяц</label>
@@ -296,7 +316,7 @@ onMounted(initialize)
             <td>{{ characteristicLabel({ name: document.characteristicName, unit: document.characteristicUnit }) }}</td>
             <td class="amount-cell">{{ formatAmount(document.totalAmount) }}</td>
             <td class="count-cell" :title="documentSubdivisionNames(document)">
-              {{ document.allocations.length }}
+              {{ document.subdivisionCount }}
             </td>
             <td>{{ document.createdBy || '—' }}</td>
             <td>{{ document.updatedBy || '—' }}</td>
@@ -360,7 +380,8 @@ onMounted(initialize)
             </button>
           </div>
 
-          <form @submit.prevent="save">
+          <p v-if="formLoading" class="muted">Загрузка документа…</p>
+          <form v-else @submit.prevent="save">
             <p v-if="formError" class="error modal-error">{{ formError }}</p>
 
             <div class="document-fields">

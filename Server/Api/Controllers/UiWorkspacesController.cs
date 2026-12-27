@@ -1,5 +1,7 @@
 using Economist.Data.Organization;
 using Economist.Data.Register;
+using Economist.Data.FixedExpenses;
+using Economist.Data.Models;
 using Economist.Data.Services;
 using Economist.DataAccess.Entities;
 using Microsoft.AspNetCore.Mvc;
@@ -15,7 +17,7 @@ public class UiWorkspacesController : ControllerBase
     private readonly IIncomeExpensesInputService _inputService;
     private readonly IIncomeExpensesRegisterClient _registerClient;
     private readonly ISubdivisionTaskPerformanceDocumentService _taskService;
-    private readonly IConditionallyFixedExpenseDocumentService _fixedExpenseService;
+    private readonly IConditionallyFixedExpenseDocumentClient _fixedExpenseClient;
 
     public UiWorkspacesController(
         IOrganizationDirectoryClient organizationDirectory,
@@ -23,14 +25,14 @@ public class UiWorkspacesController : ControllerBase
         IIncomeExpensesInputService inputService,
         IIncomeExpensesRegisterClient registerClient,
         ISubdivisionTaskPerformanceDocumentService taskService,
-        IConditionallyFixedExpenseDocumentService fixedExpenseService)
+        IConditionallyFixedExpenseDocumentClient fixedExpenseClient)
     {
         _organizationDirectory = organizationDirectory;
         _itemService = itemService;
         _inputService = inputService;
         _registerClient = registerClient;
         _taskService = taskService;
-        _fixedExpenseService = fixedExpenseService;
+        _fixedExpenseClient = fixedExpenseClient;
     }
 
     [HttpGet("subdivision-hierarchy")]
@@ -156,17 +158,113 @@ public class UiWorkspacesController : ControllerBase
         [FromQuery] int month,
         CancellationToken cancellationToken)
     {
+        var documents = await _fixedExpenseClient.GetByMonthAsync(year, month, cancellationToken);
+        return Ok(new { documents });
+    }
+
+    [HttpGet("conditionally-fixed-expenses/form")]
+    public async Task<IActionResult> GetConditionallyFixedExpenseForm(
+        [FromQuery] ulong? id,
+        [FromQuery] DateOnly? operationDate,
+        CancellationToken cancellationToken)
+    {
+        var details = id is null
+            ? null
+            : await _fixedExpenseClient.GetByIdAsync(id.Value, cancellationToken);
+        if (id is not null && details is null)
+        {
+            return NotFound();
+        }
+
         var subdivisions = await GetElementSubdivisionsAsync(cancellationToken);
         var characteristics = await _organizationDirectory.GetCharacteristicsAsync(cancellationToken);
-        var articles = await _itemService.GetAllAsync(cancellationToken);
-        var documents = await _fixedExpenseService.GetByMonthAsync(year, month, cancellationToken);
-        return Ok(new
+        var items = await _itemService.GetAllAsync(cancellationToken);
+        var articleOptions = items
+            .Where(x => !x.IsFolder && x.TypeId == IncomeExpensesTypes.Expenses)
+            .OrderBy(x => x.Name)
+            .Select(x => new ConditionallyFixedExpenseFormOptionDto
+            {
+                Id = x.Id,
+                Name = x.Name
+            })
+            .ToList();
+        var characteristicOptions = characteristics
+            .OrderBy(x => x.Name)
+            .Select(x => new ConditionallyFixedExpenseFormOptionDto
+            {
+                Id = x.Id,
+                Name = x.Name,
+                Unit = x.Unit
+            })
+            .ToList();
+        var subdivisionOptions = subdivisions
+            .OrderBy(x => x.Name)
+            .Select(x => new ConditionallyFixedExpenseFormOptionDto
+            {
+                Id = x.Id,
+                Name = x.Name
+            })
+            .ToList();
+        var lines = details?.Allocations
+            .OrderBy(x => x.SubdivisionName)
+            .Select(x => new ConditionallyFixedExpenseFormLineDto
+            {
+                SubdivisionId = x.SubdivisionId,
+                SubdivisionName = x.SubdivisionName
+            })
+            .ToList() ?? [];
+
+        if (details is not null)
         {
-            subdivisions,
-            characteristics,
-            expenseArticles = articles.Where(x =>
-                !x.IsFolder && x.TypeId == IncomeExpensesTypes.Expenses),
-            documents
+            EnsureOption(articleOptions, details.ArticleId, details.ArticleName);
+            EnsureOption(
+                characteristicOptions,
+                details.CharacteristicId,
+                details.CharacteristicName,
+                details.CharacteristicUnit);
+            foreach (var line in details.Allocations)
+            {
+                EnsureOption(subdivisionOptions, line.SubdivisionId, line.SubdivisionName);
+            }
+        }
+        else
+        {
+            var firstArticle = articleOptions.FirstOrDefault();
+            var firstCharacteristic = characteristicOptions.FirstOrDefault();
+            var firstSubdivision = subdivisionOptions.FirstOrDefault();
+            if (firstSubdivision is not null)
+            {
+                lines.Add(new ConditionallyFixedExpenseFormLineDto
+                {
+                    SubdivisionId = firstSubdivision.Id,
+                    SubdivisionName = firstSubdivision.Name
+                });
+            }
+
+            return Ok(new ConditionallyFixedExpenseDocumentFormDto
+            {
+                OperationDate = operationDate ?? DateOnly.FromDateTime(DateTime.UtcNow),
+                ArticleId = firstArticle?.Id,
+                CharacteristicId = firstCharacteristic?.Id,
+                Lines = lines,
+                Articles = articleOptions,
+                Characteristics = characteristicOptions,
+                Subdivisions = subdivisionOptions
+            });
+        }
+
+        return Ok(new ConditionallyFixedExpenseDocumentFormDto
+        {
+            Id = details.Id,
+            DocumentNumber = details.DocumentNumber,
+            OperationDate = details.OperationDate,
+            ArticleId = details.ArticleId,
+            CharacteristicId = details.CharacteristicId,
+            TotalAmount = details.TotalAmount,
+            Lines = lines,
+            Articles = articleOptions,
+            Characteristics = characteristicOptions,
+            Subdivisions = subdivisionOptions
         });
     }
 
@@ -175,5 +273,22 @@ public class UiWorkspacesController : ControllerBase
     {
         var subdivisions = await _organizationDirectory.GetAllSubdivisionsAsync(cancellationToken);
         return subdivisions.Where(x => !x.IsFolder).ToList();
+    }
+
+    private static void EnsureOption(
+        List<ConditionallyFixedExpenseFormOptionDto> options,
+        int id,
+        string name,
+        string? unit = null)
+    {
+        if (options.All(x => x.Id != id))
+        {
+            options.Add(new ConditionallyFixedExpenseFormOptionDto
+            {
+                Id = id,
+                Name = name,
+                Unit = unit
+            });
+        }
     }
 }

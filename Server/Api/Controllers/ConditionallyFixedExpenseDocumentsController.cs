@@ -1,6 +1,6 @@
 using Api.Extensions;
+using Economist.Data.FixedExpenses;
 using Economist.Data.Models;
-using Economist.Data.Services;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Api.Controllers;
@@ -9,23 +9,23 @@ namespace Api.Controllers;
 [Route("api/conditionally-fixed-expense-documents")]
 public class ConditionallyFixedExpenseDocumentsController : ControllerBase
 {
-    private readonly IConditionallyFixedExpenseDocumentService _service;
+    private readonly IConditionallyFixedExpenseDocumentClient _client;
 
     public ConditionallyFixedExpenseDocumentsController(
-        IConditionallyFixedExpenseDocumentService service)
+        IConditionallyFixedExpenseDocumentClient client)
     {
-        _service = service;
+        _client = client;
     }
 
     [HttpGet]
-    public async Task<ActionResult<IReadOnlyList<ConditionallyFixedExpenseDocumentDto>>> GetByMonth(
+    public async Task<ActionResult<IReadOnlyList<ConditionallyFixedExpenseDocumentListItemDto>>> GetByMonth(
         [FromQuery] int year,
         [FromQuery] int month,
         CancellationToken cancellationToken)
     {
         try
         {
-            var documents = await _service.GetByMonthAsync(year, month, cancellationToken);
+            var documents = await _client.GetByMonthAsync(year, month, cancellationToken);
             return Ok(documents);
         }
         catch (ArgumentException ex)
@@ -35,16 +35,16 @@ public class ConditionallyFixedExpenseDocumentsController : ControllerBase
     }
 
     [HttpGet("{id:long}")]
-    public async Task<ActionResult<ConditionallyFixedExpenseDocumentDto>> GetById(
+    public async Task<ActionResult<ConditionallyFixedExpenseDocumentDetailsDto>> GetById(
         ulong id,
         CancellationToken cancellationToken)
     {
-        var document = await _service.GetByIdAsync(id, cancellationToken);
+        var document = await _client.GetByIdAsync(id, cancellationToken);
         return document is null ? NotFound() : Ok(document);
     }
 
     [HttpPost]
-    public async Task<ActionResult<ConditionallyFixedExpenseDocumentDto>> Create(
+    public async Task<ActionResult<ConditionallyFixedExpenseDocumentDetailsDto>> Create(
         SaveConditionallyFixedExpenseDocumentDto model,
         CancellationToken cancellationToken)
     {
@@ -55,7 +55,7 @@ public class ConditionallyFixedExpenseDocumentsController : ControllerBase
 
         try
         {
-            var created = await _service.CreateAsync(
+            var created = await _client.CreateAsync(
                 model,
                 cancellationToken,
                 User.GetAuditUserName());
@@ -68,7 +68,7 @@ public class ConditionallyFixedExpenseDocumentsController : ControllerBase
     }
 
     [HttpPut("{id:long}")]
-    public async Task<ActionResult<ConditionallyFixedExpenseDocumentDto>> Update(
+    public async Task<ActionResult<ConditionallyFixedExpenseDocumentDetailsDto>> Update(
         ulong id,
         SaveConditionallyFixedExpenseDocumentDto model,
         CancellationToken cancellationToken)
@@ -80,7 +80,7 @@ public class ConditionallyFixedExpenseDocumentsController : ControllerBase
 
         try
         {
-            var updated = await _service.UpdateAsync(
+            var updated = await _client.UpdateAsync(
                 id,
                 model,
                 cancellationToken,
@@ -96,7 +96,7 @@ public class ConditionallyFixedExpenseDocumentsController : ControllerBase
     [HttpDelete("{id:long}")]
     public async Task<IActionResult> Delete(ulong id, CancellationToken cancellationToken)
     {
-        var deleted = await _service.DeleteAsync(id, cancellationToken);
+        var deleted = await _client.DeleteAsync(id, cancellationToken);
         return deleted ? NoContent() : NotFound();
     }
 }
