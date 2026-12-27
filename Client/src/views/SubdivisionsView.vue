@@ -272,7 +272,7 @@ onMounted(load)
           <div class="modal-header">
             <h2 id="subdivision-modal-title">{{ formTitle }}</h2>
             <button
-              class="icon-button"
+              class="icon-button modal-close"
               type="button"
               title="Закрыть"
               aria-label="Закрыть"

@@ -273,6 +273,18 @@ th {
   color: var(--muted);
 }
 
+tbody tr.editable-row {
+  cursor: pointer;
+}
+
+tbody tr.editable-row > td {
+  transition: background-color 0.12s ease;
+}
+
+tbody tr.editable-row:hover > td {
+  background: #f1f5f9;
+}
+
 button {
   font: inherit;
   cursor: pointer;
@@ -316,6 +328,32 @@ button:disabled {
 .icon-button:hover {
   border-color: #94a3b8;
   background: #f8fafc;
+}
+
+.modal-close {
+  position: relative;
+  font-size: 0 !important;
+  line-height: 0;
+}
+
+.modal-close::before,
+.modal-close::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 13px;
+  height: 1.6px;
+  border-radius: 999px;
+  background: currentColor;
+  content: "";
+}
+
+.modal-close::before {
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+.modal-close::after {
+  transform: translate(-50%, -50%) rotate(-45deg);
 }
 
 .icon-button.danger {

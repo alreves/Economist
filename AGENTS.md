@@ -4,6 +4,7 @@
 - Use icon buttons for interface actions. Every icon button must have a tooltip (`title`) and an accessible label (`aria-label`). Keep text buttons for form actions such as “Save” and “Cancel”, where that is already the established pattern.
 - Give all action icon buttons the same light background and neutral border. Variants may change only the icon color and hover tint; the frame color must stay the same across normal, primary, and danger icon buttons.
 - Style “Add” and “Create” icon buttons with an accent-colored icon on that shared light bordered button. Do not use a solid accent-colored fill for icon buttons.
+- In editable table lists, double-clicking a row is the default shortcut for opening its edit popup whenever the row has an explicit edit action. Keep the edit icon button, and do not trigger row editing from double-clicks inside the actions area or another interactive control. Mark such rows with a pointer cursor and a subtle hover highlight so the interaction is discoverable.
 - Use the shared dropdown components and global dropdown styles everywhere. Searchable dropdowns may add text search, but their field height, border, arrow, option panel, spacing, and selection check must match every other dropdown.
 - Move items between hierarchical directory groups through a parent-group selector in the edit popup. Show full group paths, allow the root level, and exclude the moved group together with all its descendants.
 

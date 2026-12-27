@@ -509,7 +509,12 @@ onMounted(initialize)
           </tr>
         </thead>
         <tbody>
-          <tr v-for="input in activeDocumentSection.items" :key="input.id">
+          <tr
+            v-for="input in activeDocumentSection.items"
+            :key="input.id"
+            class="editable-row"
+            @dblclick="openEdit(input)"
+          >
             <td class="nowrap">{{ input.documentNumber }}</td>
             <td class="nowrap">{{ formatDate(input.operationDate) }}</td>
             <td>{{ input.subdivisionName }}</td>
@@ -518,7 +523,7 @@ onMounted(initialize)
             <td>{{ input.lines.length }}</td>
             <td :class="activeDocumentSection.totalClass">{{ formatAmount(input.total) }}</td>
             <td>
-              <div class="actions">
+              <div class="actions" @dblclick.stop>
                 <button
                   class="icon-button"
                   type="button"

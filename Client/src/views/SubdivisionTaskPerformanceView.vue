@@ -265,7 +265,12 @@ onMounted(initialize)
           </tr>
         </thead>
         <tbody>
-          <tr v-for="document in documents" :key="document.id">
+          <tr
+            v-for="document in documents"
+            :key="document.id"
+            class="editable-row"
+            @dblclick="openEdit(document)"
+          >
             <td class="nowrap">{{ document.documentNumber }}</td>
             <td class="nowrap period-cell">{{ formatPeriod(document.periodMonth) }}</td>
             <td>{{ document.executorSubdivisionName }}</td>
@@ -275,7 +280,7 @@ onMounted(initialize)
             <td>{{ document.createdBy || '—' }}</td>
             <td>{{ document.updatedBy || '—' }}</td>
             <td>
-              <div class="actions">
+              <div class="actions" @dblclick.stop>
                 <button
                   class="icon-button"
                   type="button"

@@ -429,13 +429,18 @@ onMounted(initialize)
             </tr>
           </thead>
           <tbody>
-            <tr v-for="document in documents" :key="document.id">
+            <tr
+              v-for="document in documents"
+              :key="document.id"
+              class="editable-row"
+              @dblclick="openEditDocument(document)"
+            >
               <td class="nowrap">{{ document.documentNumber }}</td>
               <td class="nowrap">{{ formatDate(document.effectiveDate) }}</td>
               <td>{{ document.createdBy || '—' }}</td>
               <td>{{ document.updatedBy || '—' }}</td>
               <td>
-                <div class="actions">
+                <div class="actions" @dblclick.stop>
                   <button
                     class="icon-button"
                     type="button"
