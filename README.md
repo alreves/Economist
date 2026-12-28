@@ -1,6 +1,6 @@
 # Economist
 
-ASP.NET Core microservices with EF Core + PostgreSQL, a separate OpenIddict authentication server, and a Vue 3 web UI.
+ASP.NET Core (.NET 11) microservices with EF Core + PostgreSQL, a separate OpenIddict authentication server, and a Vue 3 web UI.
 
 ## Structure
 
