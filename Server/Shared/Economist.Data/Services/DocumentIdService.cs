@@ -6,13 +6,7 @@ namespace Economist.Data.Services;
 
 public class DocumentIdService : IDocumentIdService
 {
-    public const int TypeBitCount = 10;
-    public const int TypeShift = 64 - TypeBitCount;
-    public const ulong TypeMask = (1UL << TypeBitCount) - 1;
-    public const ulong LocalIdMask = (1UL << TypeShift) - 1;
-
     private const int MaxAllocationAttempts = 20;
-
     private readonly EconomistDbContext _dbContext;
 
     public DocumentIdService(EconomistDbContext dbContext)
@@ -24,45 +18,16 @@ public class DocumentIdService : IDocumentIdService
         DocumentType documentType,
         CancellationToken cancellationToken = default)
     {
-        EnsureDocumentType(documentType);
+        DocumentIdCodec.EnsureDocumentType(documentType);
         var localId = await CreateLocalIdAsync(documentType, cancellationToken);
-
-        return Compose(documentType, localId);
+        return DocumentIdCodec.Compose(documentType, localId);
     }
 
-    public DocumentType GetDocumentType(ulong documentId)
-    {
-        if (documentId == 0)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(documentId),
-                "Нулевой идентификатор не содержит типа документа.");
-        }
+    public DocumentType GetDocumentType(ulong documentId) =>
+        DocumentIdCodec.GetDocumentType(documentId);
 
-        var typeValue = (int)((documentId >> TypeShift) & TypeMask);
-        if (!Enum.IsDefined(typeof(DocumentType), typeValue))
-        {
-            throw new ArgumentException(
-                "Идентификатор содержит неизвестный тип документа.",
-                nameof(documentId));
-        }
-
-        return (DocumentType)typeValue;
-    }
-
-    public ulong GetLocalId(ulong documentId)
-    {
-        GetDocumentType(documentId);
-        var localId = documentId & LocalIdMask;
-        if (localId <= 0)
-        {
-            throw new ArgumentException(
-                "Идентификатор не содержит локального номера документа.",
-                nameof(documentId));
-        }
-
-        return localId;
-    }
+    public ulong GetLocalId(ulong documentId) =>
+        DocumentIdCodec.GetLocalId(documentId);
 
     private async Task<ulong> CreateLocalIdAsync(
         DocumentType documentType,
@@ -72,7 +37,6 @@ public class DocumentIdService : IDocumentIdService
         {
             var sequence = await _dbContext.DocumentIdSequences
                 .FirstOrDefaultAsync(x => x.DocumentType == documentType, cancellationToken);
-
             if (sequence is null)
             {
                 sequence = new DocumentIdSequence
@@ -84,6 +48,12 @@ public class DocumentIdService : IDocumentIdService
             }
             else
             {
+                if (sequence.LastValue >= DocumentIdCodec.LocalIdMask)
+                {
+                    throw new InvalidOperationException(
+                        "Исчерпан диапазон идентификаторов документов.");
+                }
+
                 sequence.LastValue += 1;
             }
 
@@ -100,25 +70,5 @@ public class DocumentIdService : IDocumentIdService
 
         throw new InvalidOperationException(
             "Не удалось выделить идентификатор документа. Повторите попытку.");
-    }
-
-    private static ulong Compose(DocumentType documentType, ulong localId)
-    {
-        if (localId is <= 0 or > LocalIdMask)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(localId),
-                "Локальный номер документа выходит за отведённый диапазон.");
-        }
-
-        return ((ulong)documentType << TypeShift) | localId;
-    }
-
-    private static void EnsureDocumentType(DocumentType documentType)
-    {
-        if (!Enum.IsDefined(documentType))
-        {
-            throw new ArgumentException("Тип документа указан неверно.", nameof(documentType));
-        }
     }
 }

@@ -1,3 +1,5 @@
+using Economist.Documents;
+
 namespace FixedExpenses.DataAccess.Entities;
 
 public class DocumentIdSequence

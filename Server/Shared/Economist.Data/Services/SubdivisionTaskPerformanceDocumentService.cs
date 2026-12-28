@@ -156,11 +156,11 @@ public class SubdivisionTaskPerformanceDocumentService
             null,
             cancellationToken);
         var documentId = await _documentIdService.CreateDocumentIdAsync(
-            DocumentType.SubdivisionTaskPerformanceDocument,
+            DocumentType.SubdivisionServiceProvisionDocument,
             cancellationToken);
         var documentNumber = await _documentNumberService.CreateDocumentNumberAsync(
             documentId,
-            DocumentType.SubdivisionTaskPerformanceDocument,
+            DocumentType.SubdivisionServiceProvisionDocument,
             cancellationToken: cancellationToken);
         var now = DateTime.UtcNow;
 

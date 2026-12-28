@@ -32,28 +32,60 @@ public class DocumentIdServiceTests : IDisposable
         var fixedFirst = await _service.CreateDocumentIdAsync(DocumentType.ConditionallyFixedExpense);
         var characteristic = await _service.CreateDocumentIdAsync(
             DocumentType.SubdivisionCharacteristicDocument);
-        var task = await _service.CreateDocumentIdAsync(
-            DocumentType.SubdivisionTaskPerformanceDocument);
+        var serviceProvision = await _service.CreateDocumentIdAsync(
+            DocumentType.SubdivisionServiceProvisionDocument);
+        var actualServiceQuantity = await _service.CreateDocumentIdAsync(
+            DocumentType.ActualServiceQuantityDocument);
         var incomeSecond = await _service.CreateDocumentIdAsync(DocumentType.IncomeExpensesInput);
 
         Assert.Equal(DocumentType.IncomeExpensesInput, _service.GetDocumentType(incomeFirst));
         Assert.Equal(DocumentType.ConditionallyFixedExpense, _service.GetDocumentType(fixedFirst));
         Assert.Equal(DocumentType.SubdivisionCharacteristicDocument, _service.GetDocumentType(characteristic));
-        Assert.Equal(DocumentType.SubdivisionTaskPerformanceDocument, _service.GetDocumentType(task));
+        Assert.Equal(
+            DocumentType.SubdivisionServiceProvisionDocument,
+            _service.GetDocumentType(serviceProvision));
+        Assert.Equal(
+            DocumentType.ActualServiceQuantityDocument,
+            _service.GetDocumentType(actualServiceQuantity));
         Assert.Equal(1UL, _service.GetLocalId(incomeFirst));
         Assert.Equal(1UL, _service.GetLocalId(fixedFirst));
         Assert.Equal(2UL, _service.GetLocalId(incomeSecond));
-        Assert.All(new[] { incomeFirst, fixedFirst, characteristic, task, incomeSecond }, id =>
+        Assert.All(
+            new[]
+            {
+                incomeFirst,
+                fixedFirst,
+                characteristic,
+                serviceProvision,
+                actualServiceQuantity,
+                incomeSecond
+            },
+            id =>
             Assert.True(id > 0));
         Assert.Equal(
             (int)DocumentType.ConditionallyFixedExpense,
-            (int)((fixedFirst >> DocumentIdService.TypeShift) & DocumentIdService.TypeMask));
+            (int)((fixedFirst >> DocumentIdCodec.TypeShift) & DocumentIdCodec.TypeMask));
+    }
+
+    [Fact]
+    public void DocumentTypeValues_AreUniquePositiveSystemCodes()
+    {
+        var values = Enum.GetValues<DocumentType>();
+
+        Assert.NotEmpty(values);
+        Assert.All(values, value => Assert.True((int)value > 0));
+        Assert.Equal(values.Length, values.Select(value => (int)value).Distinct().Count());
+        Assert.Equal(1, (int)DocumentType.IncomeExpensesInput);
+        Assert.Equal(2, (int)DocumentType.ConditionallyFixedExpense);
+        Assert.Equal(3, (int)DocumentType.SubdivisionCharacteristicDocument);
+        Assert.Equal(4, (int)DocumentType.SubdivisionServiceProvisionDocument);
+        Assert.Equal(5, (int)DocumentType.ActualServiceQuantityDocument);
     }
 
     [Fact]
     public void GetDocumentType_Throws_WhenTypeBitsAreUnknown()
     {
-        var invalidId = 500UL << DocumentIdService.TypeShift;
+        var invalidId = 500UL << DocumentIdCodec.TypeShift;
 
         Assert.Throws<ArgumentException>(() => _service.GetDocumentType(invalidId));
     }

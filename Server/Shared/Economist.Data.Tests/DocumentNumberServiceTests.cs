@@ -50,16 +50,29 @@ public class DocumentNumberServiceTests : IDisposable
             DocumentType.SubdivisionCharacteristicDocument);
         var task = await _service.CreateDocumentNumberAsync(
             6,
-            DocumentType.SubdivisionTaskPerformanceDocument);
+            DocumentType.SubdivisionServiceProvisionDocument);
+        var actualServiceQuantity = await _service.CreateDocumentNumberAsync(
+            7,
+            DocumentType.ActualServiceQuantityDocument);
 
         Assert.Equal("ВД000001", incomeFirst.Number);
         Assert.Equal("ВД000002", incomeSecond.Number);
         Assert.Equal("ВР000001", expense.Number);
         Assert.Equal("УП000001", fixedExpense.Number);
         Assert.Equal("ХР000001", characteristic.Number);
-        Assert.Equal("ЗД000001", task.Number);
+        Assert.Equal("ОУ000001", task.Number);
+        Assert.Equal("КУ000001", actualServiceQuantity.Number);
         Assert.All(
-            new[] { incomeFirst, incomeSecond, expense, fixedExpense, characteristic, task },
+            new[]
+            {
+                incomeFirst,
+                incomeSecond,
+                expense,
+                fixedExpense,
+                characteristic,
+                task,
+                actualServiceQuantity
+            },
             item => Assert.Equal(2026, item.Year));
     }
 

@@ -5,11 +5,13 @@ ENV ASPNETCORE_URLS=http://+:8080 DOTNET_RUNNING_IN_CONTAINER=true
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 COPY Server/Economist.slnx Server/
+COPY Server/Shared/Economist.Documents/Economist.Documents.csproj Server/Shared/Economist.Documents/
 COPY Server/Microservices/ServiceProvision/ServiceProvision.Api/ServiceProvision.Api.csproj Server/Microservices/ServiceProvision/ServiceProvision.Api/
 COPY Server/Microservices/ServiceProvision/ServiceProvision.DataAccess/ServiceProvision.DataAccess.csproj Server/Microservices/ServiceProvision/ServiceProvision.DataAccess/
 RUN dotnet restore Server/Microservices/ServiceProvision/ServiceProvision.Api/ServiceProvision.Api.csproj
 COPY Server/Microservices/ServiceProvision/ServiceProvision.Api Server/Microservices/ServiceProvision/ServiceProvision.Api
 COPY Server/Microservices/ServiceProvision/ServiceProvision.DataAccess Server/Microservices/ServiceProvision/ServiceProvision.DataAccess
+COPY Server/Shared/Economist.Documents Server/Shared/Economist.Documents
 RUN dotnet publish Server/Microservices/ServiceProvision/ServiceProvision.Api/ServiceProvision.Api.csproj -c Release -o /app/publish /p:UseAppHost=false
 
 FROM runtime AS final

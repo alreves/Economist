@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Economist.DataAccess\Economist.DataAccess.csproj" />
+    <ProjectReference Include="..\Economist.Documents\Economist.Documents.csproj" />
     <ProjectReference Include="..\Economist.Messaging\Economist.Messaging.csproj" />
   </ItemGroup>
 

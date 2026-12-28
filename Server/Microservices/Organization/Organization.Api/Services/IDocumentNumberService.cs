@@ -1,4 +1,5 @@
 using Organization.Api.Models;
+using Economist.Documents;
 using Organization.DataAccess.Entities;
 
 namespace Organization.Api.Services;

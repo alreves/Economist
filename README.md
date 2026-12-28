@@ -23,6 +23,7 @@ ASP.NET Core microservices with EF Core + PostgreSQL, a separate OpenIddict auth
 - `ServiceProvision.DataAccess` — EF Core model and migrations for the service-provision database
 - `ActualServiceQuantities.Api` — actual service quantities and hierarchical services directory microservice
 - `ActualServiceQuantities.DataAccess` — EF Core model and migrations for the actual service quantities database
+- `Economist.Documents` — shared system-wide `DocumentType` enum and document ID codec
 - `Economist.Messaging` — shared integration-event contracts and Kafka topic names
 - `Auth` — separate authentication server based on OpenIddict (OIDC / OAuth 2.0, authorization code + PKCE)
 - `Economist.Data` — application data layer (DTOs, services behind interfaces, DI registration)
@@ -228,15 +229,18 @@ The `Auth` server is a standalone OpenIddict authorization server:
 - The upper 10 bits (`63..54`) store `DocumentType`; bits `53..0` store the
   local document number. All 1024 type codes are available because document
   IDs are treated as a bit field rather than a positive sequential number.
-- `DocumentIdService` allocates encoded IDs and extracts the type and local
-  number. Counters are persisted per document type in `DocumentIdSequences`.
+- `Economist.Documents` owns one `DocumentType` enum with system-wide codes:
+  `1` income/expense input, `2` conditionally fixed expense, `3` subdivision
+  characteristic, `4` service provision, and `5` actual service quantity.
+  Every service reuses this enum and the shared `DocumentIdCodec` for
+  composing and parsing IDs.
+- `DocumentIdService` allocates local sequence values, while `DocumentIdCodec`
+  composes and parses the encoded IDs. Counters are persisted per document type
+  in `DocumentIdSequences`.
 - `DocumentNumberService` assigns a human-readable number consisting of a
   two-letter Russian prefix and a six-digit sequence: `ВД`, `ВР`, `УП`, `ХР`, or
   `ОУ`, `КУ`. Counters are stored per calendar year and prefix, reset on January 1,
   and issued numbers are uniquely registered in `DocumentNumberRegistries`.
-- The `DocumentType` enum currently covers income/expense inputs,
-  conditionally fixed expenses, characteristic documents, and subdivision
-  service provision and actual service quantity documents.
 - 64-bit document IDs are serialized as JSON strings so browsers do not lose
   precision after parsing JavaScript numbers.
 

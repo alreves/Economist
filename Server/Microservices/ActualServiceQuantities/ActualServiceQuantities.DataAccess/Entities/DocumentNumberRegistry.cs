@@ -1,3 +1,5 @@
+using Economist.Documents;
+
 namespace ActualServiceQuantities.DataAccess.Entities;
 
 public class DocumentNumberRegistry

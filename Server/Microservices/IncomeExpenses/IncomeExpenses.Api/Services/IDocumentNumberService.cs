@@ -1,3 +1,4 @@
+using Economist.Documents;
 using IncomeExpenses.DataAccess.Entities;
 
 namespace IncomeExpenses.Api.Services;

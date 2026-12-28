@@ -1,4 +1,4 @@
-using Organization.DataAccess.Entities;
+using Economist.Documents;
 
 namespace Organization.Api.Services;
 

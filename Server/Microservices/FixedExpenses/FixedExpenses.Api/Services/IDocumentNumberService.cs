@@ -1,5 +1,5 @@
 using FixedExpenses.Api.Models;
-using FixedExpenses.DataAccess.Entities;
+using Economist.Documents;
 
 namespace FixedExpenses.Api.Services;
 

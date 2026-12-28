@@ -5,6 +5,7 @@ ENV ASPNETCORE_URLS=http://+:8080 DOTNET_RUNNING_IN_CONTAINER=true
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 COPY Server/Economist.slnx Server/
+COPY Server/Shared/Economist.Documents/Economist.Documents.csproj Server/Shared/Economist.Documents/
 COPY Server/Microservices/FixedExpenses/FixedExpenses.Api/FixedExpenses.Api.csproj Server/Microservices/FixedExpenses/FixedExpenses.Api/
 COPY Server/Microservices/FixedExpenses/FixedExpenses.DataAccess/FixedExpenses.DataAccess.csproj Server/Microservices/FixedExpenses/FixedExpenses.DataAccess/
 COPY Server/Shared/Economist.Messaging/Economist.Messaging.csproj Server/Shared/Economist.Messaging/
@@ -12,6 +13,7 @@ RUN dotnet restore Server/Microservices/FixedExpenses/FixedExpenses.Api/FixedExp
 COPY Server/Microservices/FixedExpenses/FixedExpenses.Api Server/Microservices/FixedExpenses/FixedExpenses.Api
 COPY Server/Microservices/FixedExpenses/FixedExpenses.DataAccess Server/Microservices/FixedExpenses/FixedExpenses.DataAccess
 COPY Server/Shared/Economist.Messaging Server/Shared/Economist.Messaging
+COPY Server/Shared/Economist.Documents Server/Shared/Economist.Documents
 RUN dotnet publish Server/Microservices/FixedExpenses/FixedExpenses.Api/FixedExpenses.Api.csproj -c Release -o /app/publish /p:UseAppHost=false
 
 FROM runtime AS final

@@ -1,4 +1,4 @@
-using FixedExpenses.DataAccess.Entities;
+using Economist.Documents;
 
 namespace FixedExpenses.Api.Services;
 
