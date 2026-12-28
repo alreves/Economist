@@ -180,7 +180,7 @@ namespace IncomeExpenses.DataAccess.Migrations
                         });
                 });
 
-            modelBuilder.Entity("IncomeExpenses.DataAccess.Entities.OutboxMessage", b =>
+            modelBuilder.Entity("Economist.Outbox.OutboxMessage", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()

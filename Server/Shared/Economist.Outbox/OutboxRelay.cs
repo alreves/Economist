@@ -1,32 +1,38 @@
 using System.Text;
 using Confluent.Kafka;
-using IncomeExpenses.DataAccess;
 using KafkaFlow;
 using KafkaFlow.Producers;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
-namespace IncomeExpenses.Api.Messaging;
+namespace Economist.Outbox;
 
-public sealed class OutboxRelay : BackgroundService
+public sealed class OutboxRelay<TDbContext> : BackgroundService
+    where TDbContext : DbContext, IOutboxDbContext
 {
+    private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(500);
     private readonly IProducerAccessor _producerAccessor;
     private readonly IServiceScopeFactory _scopeFactory;
-    private readonly ILogger<OutboxRelay> _logger;
+    private readonly ILogger<OutboxRelay<TDbContext>> _logger;
+    private readonly string _producerName;
 
     public OutboxRelay(
         IProducerAccessor producerAccessor,
         IServiceScopeFactory scopeFactory,
-        ILogger<OutboxRelay> logger)
+        ILogger<OutboxRelay<TDbContext>> logger,
+        string producerName)
     {
         _producerAccessor = producerAccessor;
         _scopeFactory = scopeFactory;
         _logger = logger;
+        _producerName = producerName;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        var producer = _producerAccessor.GetProducer(
-            KafkaFlowRegistration.DocumentProducerName);
+        var producer = _producerAccessor.GetProducer(_producerName);
         while (!stoppingToken.IsCancellationRequested)
         {
             try
@@ -35,10 +41,13 @@ public sealed class OutboxRelay : BackgroundService
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                _logger.LogError(ex, "Income/expense outbox publishing cycle failed");
+                _logger.LogError(
+                    ex,
+                    "Outbox publishing cycle failed for {DbContext}",
+                    typeof(TDbContext).Name);
             }
 
-            await Task.Delay(TimeSpan.FromMilliseconds(500), stoppingToken);
+            await Task.Delay(PollInterval, stoppingToken);
         }
     }
 
@@ -47,12 +56,13 @@ public sealed class OutboxRelay : BackgroundService
         CancellationToken cancellationToken)
     {
         using var scope = _scopeFactory.CreateScope();
-        var dbContext = scope.ServiceProvider.GetRequiredService<IncomeExpensesDbContext>();
+        var dbContext = scope.ServiceProvider.GetRequiredService<TDbContext>();
         var messages = await dbContext.OutboxMessages
             .Where(x => x.ProcessedAt == null)
             .OrderBy(x => x.OccurredAt)
             .Take(100)
             .ToListAsync(cancellationToken);
+
         foreach (var message in messages)
         {
             try
@@ -80,7 +90,10 @@ public sealed class OutboxRelay : BackgroundService
                 message.LastError = ex.Message.Length > 4000
                     ? ex.Message[..4000]
                     : ex.Message;
-                _logger.LogWarning(ex, "Failed to publish outbox message {MessageId}", message.Id);
+                _logger.LogWarning(
+                    ex,
+                    "Failed to publish outbox message {MessageId}",
+                    message.Id);
             }
         }
 

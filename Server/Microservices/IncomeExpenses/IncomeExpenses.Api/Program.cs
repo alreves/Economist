@@ -38,7 +38,8 @@ builder.Services.AddScoped<IIncomeExpensesWorkspaceService, IncomeExpensesWorksp
 builder.Services.AddIncomeExpensesKafkaFlow(builder.Configuration);
 if (builder.Configuration.GetValue("Kafka:Enabled", false))
 {
-    builder.Services.AddHostedService<OutboxRelay>();
+    builder.Services.AddOutboxRelay<IncomeExpensesDbContext>(
+        KafkaFlowRegistration.DocumentProducerName);
 }
 
 var authAuthority = builder.Configuration["Auth:Authority"] ?? "http://localhost:5034";

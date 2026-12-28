@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Economist.Data\Economist.Data.csproj" />
+    <ProjectReference Include="..\Economist.Outbox\Economist.Outbox.csproj" />
   </ItemGroup>
 
 </Project>

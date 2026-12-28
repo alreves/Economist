@@ -1,4 +1,4 @@
-namespace FixedExpenses.DataAccess.Entities;
+namespace Economist.Outbox;
 
 public class OutboxMessage
 {
@@ -26,12 +26,12 @@ public class OutboxMessage
         string messageType,
         string payload,
         DateTime occurredAt) => new()
-    {
-        Id = Guid.NewGuid(),
-        Topic = topic,
-        MessageKey = messageKey,
-        MessageType = messageType,
-        Payload = payload,
-        OccurredAt = occurredAt
-    };
+        {
+            Id = Guid.NewGuid(),
+            Topic = topic,
+            MessageKey = messageKey,
+            MessageType = messageType,
+            Payload = payload,
+            OccurredAt = occurredAt
+        };
 }

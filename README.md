@@ -26,6 +26,7 @@ ASP.NET Core microservices with EF Core + PostgreSQL, a separate OpenIddict auth
 - `ServiceCostCalculations.Api` — monthly service-cost calculation document microservice
 - `ServiceCostCalculations.DataAccess` — EF Core model and migrations for the service-cost calculations database
 - `Economist.Documents` — shared system-wide `DocumentType` enum and document ID codec
+- `Economist.Outbox` — shared transactional outbox entity, EF configuration, relay and DI registration
 - `Economist.Messaging` — shared integration-event contracts and Kafka topic names
 - `Auth` — separate authentication server based on OpenIddict (OIDC / OAuth 2.0, authorization code + PKCE)
 - `Economist.Data` — application data layer (DTOs, services behind interfaces, DI registration)
@@ -227,6 +228,9 @@ The `Auth` server is a standalone OpenIddict authorization server:
 - Kafka access goes through KafkaFlow 4.2 (`KafkaFlow`, Microsoft DI, hosting
   and logging adapters) while KafkaFlow itself continues to use
   `Confluent.Kafka 2.8.0` and the native `librdkafka` client.
+- `Economist.Outbox` owns the shared `OutboxMessage` entity and generic
+  `OutboxRelay<TDbContext>`. Each service supplies only its DbContext, Kafka
+  producer name and producer registration.
 - KafkaFlow manages producer and consumer lifecycles. `OutboxRelay` publishes
   pending rows with an idempotent KafkaFlow producer configured for
   `acks=all`, and marks a row processed only after Kafka confirms persistence.

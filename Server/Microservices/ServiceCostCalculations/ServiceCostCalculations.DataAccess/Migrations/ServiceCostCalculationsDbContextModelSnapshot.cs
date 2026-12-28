@@ -90,7 +90,7 @@ namespace ServiceCostCalculations.DataAccess.Migrations
                     b.ToTable("DocumentNumberSequences", (string)null);
                 });
 
-            modelBuilder.Entity("ServiceCostCalculations.DataAccess.Entities.OutboxMessage", b =>
+            modelBuilder.Entity("Economist.Outbox.OutboxMessage", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()

@@ -42,7 +42,8 @@ builder.Services.AddScoped<
 builder.Services.AddFixedExpenseKafkaFlow(builder.Configuration);
 if (builder.Configuration.GetValue("Kafka:Enabled", false))
 {
-    builder.Services.AddHostedService<OutboxRelay>();
+    builder.Services.AddOutboxRelay<FixedExpensesDbContext>(
+        KafkaFlowRegistration.DocumentProducerName);
 }
 
 var authAuthority = builder.Configuration["Auth:Authority"] ?? "http://localhost:5034";

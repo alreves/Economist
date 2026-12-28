@@ -389,7 +389,7 @@ namespace Economist.DataAccess.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Economist.DataAccess.Entities.OutboxMessage", b =>
+            modelBuilder.Entity("Economist.Outbox.OutboxMessage", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()

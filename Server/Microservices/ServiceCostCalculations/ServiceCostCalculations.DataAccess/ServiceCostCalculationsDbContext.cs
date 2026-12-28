@@ -1,9 +1,10 @@
+using Economist.Outbox;
 using Microsoft.EntityFrameworkCore;
 using ServiceCostCalculations.DataAccess.Entities;
 
 namespace ServiceCostCalculations.DataAccess;
 
-public class ServiceCostCalculationsDbContext : DbContext
+public class ServiceCostCalculationsDbContext : DbContext, IOutboxDbContext
 {
     public ServiceCostCalculationsDbContext(
         DbContextOptions<ServiceCostCalculationsDbContext> options)
@@ -103,16 +104,6 @@ public class ServiceCostCalculationsDbContext : DbContext
             entity.HasIndex(x => new { x.Year, x.Number }).IsUnique();
         });
 
-        modelBuilder.Entity<OutboxMessage>(entity =>
-        {
-            entity.ToTable("OutboxMessages");
-            entity.HasKey(x => x.Id);
-            entity.Property(x => x.Topic).IsRequired().HasMaxLength(200);
-            entity.Property(x => x.MessageKey).IsRequired().HasMaxLength(300);
-            entity.Property(x => x.MessageType).IsRequired().HasMaxLength(300);
-            entity.Property(x => x.Payload).IsRequired().HasColumnType("jsonb");
-            entity.Property(x => x.LastError).HasMaxLength(4000);
-            entity.HasIndex(x => new { x.ProcessedAt, x.OccurredAt });
-        });
+        modelBuilder.ConfigureOutbox();
     }
 }

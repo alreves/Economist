@@ -202,7 +202,7 @@ namespace FixedExpenses.DataAccess.Migrations
                     b.ToTable("DocumentNumberSequences", (string)null);
                 });
 
-            modelBuilder.Entity("FixedExpenses.DataAccess.Entities.OutboxMessage", b =>
+            modelBuilder.Entity("Economist.Outbox.OutboxMessage", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
