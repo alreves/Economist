@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using ServiceCostCalculations.Api.Clients;
+using ServiceCostCalculations.Api.Messaging;
 using ServiceCostCalculations.Api.Services;
 using ServiceCostCalculations.DataAccess;
 
@@ -32,6 +33,14 @@ builder.Services.AddScoped<
 builder.Services.AddScoped<
     IServiceCostCalculationWorkspaceService,
     ServiceCostCalculationWorkspaceService>();
+builder.Services.AddScoped<
+    IServiceCostCalculationProcessor,
+    ServiceCostCalculationProcessor>();
+builder.Services.AddServiceCostCalculationsKafkaFlow(builder.Configuration);
+if (builder.Configuration.GetValue("Kafka:Enabled", false))
+{
+    builder.Services.AddHostedService<OutboxRelay>();
+}
 
 var authAuthority = builder.Configuration["Auth:Authority"] ?? "http://localhost:5034";
 var authAudience = builder.Configuration["Auth:Audience"] ?? "economist-api";

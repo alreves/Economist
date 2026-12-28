@@ -72,6 +72,24 @@ public sealed class ServiceCostCalculationDocumentsController : ControllerBase
         }
     }
 
+    [HttpPost("{id:long}/processing")]
+    public async Task<ActionResult<ServiceCostCalculationProcessingResultDto>> StartProcessing(
+        ulong id,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var result = await _service.RequestProcessingAsync(id, cancellationToken);
+            return result is null
+                ? NotFound()
+                : AcceptedAtAction(nameof(GetById), new { id = result.Id }, result);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { error = ex.Message });
+        }
+    }
+
     [HttpPut("{id:long}")]
     public async Task<ActionResult<ServiceCostCalculationDocumentDto>> Update(
         ulong id,

@@ -380,10 +380,16 @@ services:
         condition: service_healthy
       actual-service-quantities:
         condition: service_started
+      kafka:
+        condition: service_healthy
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__ServiceCostCalculationsDb: "Host=service-cost-calculations-db;Port=5432;Database=service_cost_calculations;Username=postgres;Password=postgres"
       ActualServiceQuantitiesService__BaseUrl: "http://actual-service-quantities:8080/"
+      Kafka__Enabled: "true"
+      Kafka__BootstrapServers: "kafka:9092"
+      Kafka__Topic: "economist.service-cost-calculations.commands.v1"
+      Kafka__GroupId: "service-cost-calculation-processor"
       Auth__Authority: "http://auth:8080"
       Auth__Audience: "economist-api"
       Auth__Issuer: "http://localhost:8090/"

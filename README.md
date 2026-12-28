@@ -161,6 +161,13 @@ The `Auth` server is a standalone OpenIddict authorization server:
   and `3 — Обработан` are system-managed: the edit form shows the current
   status without allowing changes, and save/update commands do not accept a
   status value. The database enforces the `1..3` status range.
+- Processing starts from the play action in the document list or edit form.
+  The command atomically changes status to `2 — В обработке` and writes a
+  `ServiceCostCalculationRequestedEvent` to the transactional outbox.
+- KafkaFlow publishes and consumes
+  `economist.service-cost-calculations.commands.v1`. The processor is currently
+  a scaffold; after its placeholder work completes, it changes status to
+  `3 — Обработан`. A repeated start is blocked while status is already `2`.
 - Creating or recalculating a document snapshots the total actual quantities
   for that month, grouped by source subdivision, provided service, and recipient
   subdivision. Monetary amounts and tariff rules are intentionally not part of

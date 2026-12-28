@@ -27,4 +27,8 @@ public interface IServiceCostCalculationDocumentService
     Task<bool> DeleteAsync(
         ulong id,
         CancellationToken cancellationToken = default);
+
+    Task<ServiceCostCalculationProcessingResultDto?> RequestProcessingAsync(
+        ulong id,
+        CancellationToken cancellationToken = default);
 }

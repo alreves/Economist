@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import DocumentEditorTabs from '../components/DocumentEditorTabs.vue'
 import { serviceCostCalculationsApi } from '../api/serviceCostCalculations'
 import { uiWorkspacesApi } from '../api/uiWorkspaces'
@@ -63,17 +63,28 @@ const form = reactive({
   statusName: '',
 })
 let formRequestId = 0
+let processingPollTimer = null
 
 const createActionTitle = computed(() =>
   calculationDocument.value
     ? 'Документ за выбранный месяц уже создан'
     : 'Сформировать расчёт стоимости услуг',
 )
+const documentIsProcessing = computed(
+  () => calculationDocument.value?.statusName === 'В обработке',
+)
+const formIsProcessing = computed(() => form.statusName === 'В обработке')
+const processActionTitle = computed(() =>
+  documentIsProcessing.value
+    ? 'Обработка уже запущена'
+    : 'Запустить обработку',
+)
 async function initialize() {
   loading.value = true
   error.value = ''
   try {
     await loadWorkspace()
+    scheduleProcessingPolling()
   } catch (e) {
     error.value = e.message
   } finally {
@@ -97,6 +108,7 @@ async function reloadWorkspace() {
   } finally {
     loading.value = false
   }
+  scheduleProcessingPolling()
 }
 
 function openCreate() {
@@ -189,7 +201,55 @@ async function remove(document) {
   }
 }
 
+async function startProcessing(documentId) {
+  error.value = ''
+  if (showForm.value) formError.value = ''
+  try {
+    const result = await serviceCostCalculationsApi.startProcessing(documentId)
+    if (showForm.value && String(editingId.value) === String(documentId)) {
+      form.statusName = result.statusName
+    }
+    await reloadWorkspace()
+  } catch (e) {
+    if (showForm.value) formError.value = e.message
+    else error.value = e.message
+    await reloadWorkspace()
+  }
+}
+
+function stopProcessingPolling() {
+  if (processingPollTimer !== null) {
+    clearTimeout(processingPollTimer)
+    processingPollTimer = null
+  }
+}
+
+function scheduleProcessingPolling() {
+  stopProcessingPolling()
+  if (!documentIsProcessing.value) return
+  processingPollTimer = setTimeout(refreshProcessingState, 2000)
+}
+
+async function refreshProcessingState() {
+  processingPollTimer = null
+  try {
+    await loadWorkspace()
+    if (showForm.value && editingId.value !== null) {
+      const data = await uiWorkspacesApi.getServiceCostCalculationForm(editingId.value)
+      if (data) {
+        form.statusName = data.statusName
+        form.lines = data.lines
+        form.totalQuantity = Number(data.totalQuantity) || 0
+      }
+    }
+  } catch (e) {
+    error.value = e.message
+  }
+  scheduleProcessingPolling()
+}
+
 onMounted(initialize)
+onBeforeUnmount(stopProcessingPolling)
 </script>
 
 <template>
@@ -263,6 +323,16 @@ onMounted(initialize)
             <td>
               <div class="actions" @dblclick.stop>
                 <button
+                  class="icon-button primary"
+                  type="button"
+                  :title="processActionTitle"
+                  :aria-label="processActionTitle"
+                  :disabled="documentIsProcessing"
+                  @click="startProcessing(calculationDocument.id)"
+                >
+                  <i class="fi fi-rr-play" aria-hidden="true"></i>
+                </button>
+                <button
                   class="icon-button"
                   type="button"
                   title="Открыть документ"
@@ -314,16 +384,29 @@ onMounted(initialize)
                 {{ form.statusName }}
               </span>
             </div>
-            <button
-              class="icon-button modal-close"
-              type="button"
-              title="Закрыть"
-              aria-label="Закрыть"
-              :disabled="forming"
-              @click="closeForm"
-            >
-              <i class="fi fi-rr-cross-small" aria-hidden="true"></i>
-            </button>
+            <div class="modal-header-actions">
+              <button
+                v-if="editingId !== null"
+                class="icon-button primary"
+                type="button"
+                :title="formIsProcessing ? 'Обработка уже запущена' : 'Запустить обработку'"
+                :aria-label="formIsProcessing ? 'Обработка уже запущена' : 'Запустить обработку'"
+                :disabled="formIsProcessing || formLoading"
+                @click="startProcessing(editingId)"
+              >
+                <i class="fi fi-rr-play" aria-hidden="true"></i>
+              </button>
+              <button
+                class="icon-button modal-close"
+                type="button"
+                title="Закрыть"
+                aria-label="Закрыть"
+                :disabled="forming"
+                @click="closeForm"
+              >
+                <i class="fi fi-rr-cross-small" aria-hidden="true"></i>
+              </button>
+            </div>
           </div>
 
           <p v-if="formLoading" class="muted">Загрузка документа…</p>
@@ -509,6 +592,12 @@ onMounted(initialize)
 
 .modal-header {
   margin-bottom: 16px;
+}
+
+.modal-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .modal-title-group {

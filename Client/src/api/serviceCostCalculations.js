@@ -55,4 +55,8 @@ export const serviceCostCalculationsApi = {
   remove(id) {
     return request(`${BASE_URL}/${id}`, { method: 'DELETE' })
   },
+
+  startProcessing(id) {
+    return request(`${BASE_URL}/${id}/processing`, { method: 'POST' })
+  },
 }

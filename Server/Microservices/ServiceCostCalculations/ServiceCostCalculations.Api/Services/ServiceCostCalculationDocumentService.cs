@@ -1,3 +1,5 @@
+using System.Text.Json;
+using Economist.Messaging;
 using Microsoft.EntityFrameworkCore;
 using ServiceCostCalculations.Api.Clients;
 using ServiceCostCalculations.Api.Models;
@@ -11,6 +13,7 @@ public sealed class ServiceCostCalculationDocumentService
 {
     private const int MinimumYear = 2000;
     private const int MaximumYear = 2100;
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly ServiceCostCalculationsDbContext _dbContext;
     private readonly IDocumentIdService _documentIdService;
     private readonly IDocumentNumberService _documentNumberService;
@@ -171,6 +174,54 @@ public sealed class ServiceCostCalculationDocumentService
         _dbContext.ServiceCostCalculationDocuments.Remove(document);
         await _dbContext.SaveChangesAsync(cancellationToken);
         return true;
+    }
+
+    public async Task<ServiceCostCalculationProcessingResultDto?> RequestProcessingAsync(
+        ulong id,
+        CancellationToken cancellationToken = default)
+    {
+        var document = await _dbContext.ServiceCostCalculationDocuments.FirstOrDefaultAsync(
+            x => x.Id == id,
+            cancellationToken);
+        if (document is null)
+        {
+            return null;
+        }
+
+        if (document.Status == ServiceCostCalculationStatus.InProgress)
+        {
+            throw new InvalidOperationException("Обработка документа уже запущена.");
+        }
+
+        var now = DateTime.UtcNow;
+        var requestedEvent = new ServiceCostCalculationRequestedEvent(
+            document.Id,
+            Guid.NewGuid(),
+            now);
+        document.Status = ServiceCostCalculationStatus.InProgress;
+        document.UpdatedAt = now;
+        _dbContext.OutboxMessages.Add(OutboxMessage.Create(
+            MessagingTopics.ServiceCostCalculationCommands,
+            $"service-cost-calculation:{document.Id}",
+            nameof(ServiceCostCalculationRequestedEvent),
+            JsonSerializer.Serialize(requestedEvent, JsonOptions),
+            now));
+
+        try
+        {
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new InvalidOperationException("Обработка документа уже запущена.");
+        }
+
+        return new ServiceCostCalculationProcessingResultDto
+        {
+            Id = document.Id,
+            StatusId = (int)document.Status,
+            StatusName = ServiceCostCalculationStatusCatalog.GetName(document.Status)
+        };
     }
 
     private IQueryable<ServiceCostCalculationDocument> DetailsQuery() =>

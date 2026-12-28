@@ -1,4 +1,7 @@
+using System.Text.Json;
+using Economist.Messaging;
 using Economist.Documents;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.EntityFrameworkCore;
 using ServiceCostCalculations.Api.Clients;
 using ServiceCostCalculations.Api.Models;
@@ -166,6 +169,59 @@ public class ServiceCostCalculationDocumentServiceTests : IDisposable
         Assert.True(await _service.DeleteAsync(created.Id));
         Assert.Empty(await _dbContext.ServiceCostCalculationDocuments.ToListAsync());
         Assert.Empty(await _dbContext.ServiceCostCalculationLines.ToListAsync());
+    }
+
+    [Fact]
+    public async Task RequestProcessingAsync_SetsInProgressAndPublishesOutboxCommand()
+    {
+        var created = await _service.CreateAsync(
+            new SaveServiceCostCalculationDocumentDto
+            {
+                PeriodMonth = new DateOnly(2026, 12, 1)
+            });
+
+        var result = await _service.RequestProcessingAsync(created.Id);
+
+        Assert.NotNull(result);
+        Assert.Equal(2, result!.StatusId);
+        Assert.Equal("В обработке", result.StatusName);
+        var outbox = Assert.Single(await _dbContext.OutboxMessages.ToListAsync());
+        Assert.Equal(MessagingTopics.ServiceCostCalculationCommands, outbox.Topic);
+        Assert.Equal(nameof(ServiceCostCalculationRequestedEvent), outbox.MessageType);
+        var message = JsonSerializer.Deserialize<ServiceCostCalculationRequestedEvent>(
+            outbox.Payload,
+            new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        Assert.NotNull(message);
+        Assert.Equal(created.Id, message!.DocumentId);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.RequestProcessingAsync(created.Id));
+        Assert.Single(await _dbContext.OutboxMessages.ToListAsync());
+    }
+
+    [Fact]
+    public async Task ProcessingHandler_CompletesDocumentAndIgnoresDuplicateCommand()
+    {
+        var created = await _service.CreateAsync(
+            new SaveServiceCostCalculationDocumentDto
+            {
+                PeriodMonth = new DateOnly(2026, 12, 1)
+            });
+        await _service.RequestProcessingAsync(created.Id);
+        var message = JsonSerializer.Deserialize<ServiceCostCalculationRequestedEvent>(
+            (await _dbContext.OutboxMessages.SingleAsync()).Payload,
+            new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+        var processor = new ServiceCostCalculationProcessor(
+            _dbContext,
+            NullLogger<ServiceCostCalculationProcessor>.Instance);
+
+        await processor.ProcessAsync(message);
+        await processor.ProcessAsync(message);
+
+        var processed = await _service.GetByIdAsync(created.Id);
+        Assert.NotNull(processed);
+        Assert.Equal(3, processed!.StatusId);
+        Assert.Equal("Обработан", processed.StatusName);
     }
 
     private static ActualServiceQuantityTotal Total(

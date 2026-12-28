@@ -148,4 +148,14 @@ public class ServiceCostCalculationsWorkspaceDto
     public ServiceCostCalculationDocumentListItemDto? Document { get; set; }
 }
 
+public class ServiceCostCalculationProcessingResultDto
+{
+    [JsonConverter(typeof(UInt64StringJsonConverter))]
+    public ulong Id { get; set; }
+
+    public int StatusId { get; set; }
+
+    public string StatusName { get; set; } = string.Empty;
+}
+
 public sealed record DocumentNumberAllocation(string Number, int Year);
