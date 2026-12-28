@@ -33,7 +33,7 @@ function formatValue(value) {
   return valueFormatter.format(Number(value))
 }
 
-const activeTab = ref('catalog')
+const activeTab = ref('documents')
 const error = ref('')
 const loading = ref(false)
 
@@ -353,22 +353,22 @@ onMounted(initialize)
       <button
         type="button"
         role="tab"
-        :aria-selected="activeTab === 'catalog'"
-        :class="{ active: activeTab === 'catalog' }"
-        @click="activeTab = 'catalog'"
-      >
-        Справочник
-        <span class="tab-count">{{ characteristics.length }}</span>
-      </button>
-      <button
-        type="button"
-        role="tab"
         :aria-selected="activeTab === 'documents'"
         :class="{ active: activeTab === 'documents' }"
         @click="activeTab = 'documents'"
       >
         Документы
         <span class="tab-count">{{ documents.length }}</span>
+      </button>
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="activeTab === 'catalog'"
+        :class="{ active: activeTab === 'catalog' }"
+        @click="activeTab = 'catalog'"
+      >
+        Справочник
+        <span class="tab-count">{{ characteristics.length }}</span>
       </button>
       <button
         type="button"
