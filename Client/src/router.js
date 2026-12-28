@@ -5,7 +5,7 @@ import SubdivisionCharacteristicsView from './views/SubdivisionCharacteristicsVi
 import IncomeExpensesItemsView from './views/IncomeExpensesItemsView.vue'
 import IncomeExpensesView from './views/IncomeExpensesView.vue'
 import IncomeExpensesRegisterView from './views/IncomeExpensesRegisterView.vue'
-import SubdivisionTaskPerformanceView from './views/SubdivisionTaskPerformanceView.vue'
+import ServiceProvisionView from './views/ServiceProvisionView.vue'
 import ConditionallyFixedExpensesView from './views/ConditionallyFixedExpensesView.vue'
 import { isAuthenticated, redirectToLogin } from './auth/authStore'
 
@@ -43,10 +43,10 @@ const routes = [
     meta: { title: 'Статьи доходов и расходов' },
   },
   {
-    path: '/subdivision-task-performance',
-    name: 'subdivision-task-performance',
-    component: SubdivisionTaskPerformanceView,
-    meta: { title: 'Выполнение задач' },
+    path: '/subdivision-service-provision',
+    name: 'subdivision-service-provision',
+    component: ServiceProvisionView,
+    meta: { title: 'Оказание услуг подразделениям' },
   },
   {
     path: '/conditionally-fixed-expenses',

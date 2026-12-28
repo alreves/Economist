@@ -39,7 +39,7 @@ public class DocumentNumberService : IDocumentNumberService
                 nameof(incomeExpensesType)),
             DocumentType.ConditionallyFixedExpense => "УП",
             DocumentType.SubdivisionCharacteristicDocument => "ХР",
-            DocumentType.SubdivisionTaskPerformanceDocument => "ЗД",
+            DocumentType.SubdivisionServiceProvisionDocument => "ОУ",
             _ => throw new ArgumentException("Тип документа указан неверно.", nameof(documentType))
         };
     }

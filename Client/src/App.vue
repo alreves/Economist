@@ -25,7 +25,11 @@ const expenseLinks = [
     label: 'Условно-постоянные расходы',
     icon: '🧾',
   },
-  { to: '/subdivision-task-performance', label: 'Выполнение задач', icon: '🤝' },
+  {
+    to: '/subdivision-service-provision',
+    label: 'Оказание услуг подразделениям',
+    icon: '🤝',
+  },
   { to: '/income-expenses-items', label: 'Статьи', icon: '🗂️' },
 ]
 
@@ -107,8 +111,8 @@ watch(
           <button
             class="menu-item menu-group-toggle"
             type="button"
-            title="Доходы, расходы и выполнение задач"
-            aria-label="Доходы, расходы и выполнение задач"
+            title="Доходы, расходы и оказание услуг"
+            aria-label="Доходы, расходы и оказание услуг"
             :aria-expanded="expenseOpen"
             aria-controls="expenses-menu"
             @click="expenseOpen = !expenseOpen"

@@ -1,0 +1,41 @@
+using ServiceProvision.Api.Models;
+
+namespace ServiceProvision.Api.Services;
+
+public interface ISubdivisionServiceProvisionDocumentService
+{
+    Task<IReadOnlyList<SubdivisionServiceProvisionDocumentDto>> GetByMonthAsync(
+        int year,
+        int month,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<SubdivisionServiceProvisionDocumentListItemDto>> GetListByMonthAsync(
+        int year,
+        int month,
+        CancellationToken cancellationToken = default);
+
+    Task<SubdivisionServiceProvisionDocumentDto?> GetByIdAsync(
+        ulong id,
+        CancellationToken cancellationToken = default);
+
+    Task<SubdivisionServiceProvisionDocumentDto?> GetDetailsByIdAsync(
+        ulong id,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<SubdivisionDto>> GetRecentSubdivisionsAsync(
+        int limit = 5,
+        CancellationToken cancellationToken = default);
+
+    Task<SubdivisionServiceProvisionDocumentDto> CreateAsync(
+        SaveSubdivisionServiceProvisionDocumentDto model,
+        CancellationToken cancellationToken = default,
+        string? createdBy = null);
+
+    Task<SubdivisionServiceProvisionDocumentDto?> UpdateAsync(
+        ulong id,
+        SaveSubdivisionServiceProvisionDocumentDto model,
+        CancellationToken cancellationToken = default,
+        string? updatedBy = null);
+
+    Task<bool> DeleteAsync(ulong id, CancellationToken cancellationToken = default);
+}

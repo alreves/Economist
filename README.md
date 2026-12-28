@@ -19,8 +19,8 @@ ASP.NET Core microservices with EF Core + PostgreSQL, a separate OpenIddict auth
 - `IncomeExpenses.DataAccess` — EF Core model and migrations for the income/expense database
 - `Register.Api` — income/expenses register microservice and Kafka projection consumer
 - `Register.DataAccess` — EF Core model and migrations for the register database
-- `TaskPerformance.Api` — subdivision task-performance document microservice
-- `TaskPerformance.DataAccess` — EF Core model and migrations for the task-performance database
+- `ServiceProvision.Api` — subdivision service-provision document microservice
+- `ServiceProvision.DataAccess` — EF Core model and migrations for the service-provision database
 - `Economist.Messaging` — shared integration-event contracts and Kafka topic names
 - `Auth` — separate authentication server based on OpenIddict (OIDC / OAuth 2.0, authorization code + PKCE)
 - `Economist.Data` — application data layer (DTOs, services behind interfaces, DI registration)
@@ -28,7 +28,7 @@ ASP.NET Core microservices with EF Core + PostgreSQL, a separate OpenIddict auth
 - `Economist.Data.Tests` — unit tests for services (xUnit + EF Core InMemory)
 - `Articles.Api.Tests` — article cache and invalidation tests (xUnit + EF Core InMemory)
 - `UserSettings.Api.Tests` — user settings isolation and validation tests
-- `TaskPerformance.Api.Tests` — task-performance document and ready form tests
+- `ServiceProvision.Api.Tests` — service-provision document and ready form tests
 - `IncomeExpenses.Api.Tests` — income/expense document, outbox and ready form tests
 - `Economist.slnx` — solution file
 - `Client/` — Vue 3 + Vite web UI (subdivisions, income/expense articles and monthly records)
@@ -104,21 +104,21 @@ The `Auth` server is a standalone OpenIddict authorization server:
 - The UI at `/subdivision-characteristics` combines the characteristic
   directory, editable documents, and the register with an as-of-date view.
 
-## Internal task performance
+## Subdivision service provision
 
-- `SubdivisionTaskPerformanceDocument` records a monthly fact: one executor
-  subdivision performed tasks for one or more recipient subdivisions.
-- Documents, recipients, ID allocation and `ЗД` document numbers are owned by
-  `TaskPerformance.Api` in the separate `task_performance` database.
-- The UI calls the service directly through `/task-performance-api`.
+- `SubdivisionServiceProvisionDocument` records a monthly fact: one executor
+  subdivision provided services to one or more recipient subdivisions.
+- Documents, recipients, ID allocation and `ОУ` document numbers are owned by
+  `ServiceProvision.Api` in the separate `service_provision` database.
+- The UI calls the service directly through `/service-provision-api`.
 - The service validates and resolves subdivisions through the internal
   Organization API and returns ready list and edit-form DTOs.
 - The document currently stores only the month, executor, and recipients. It
-  does not store task descriptions or amounts.
+  does not store service descriptions or amounts.
 - A subdivision cannot be both executor and recipient, and only one document
   per executor and month is allowed. This keeps later cost calculations
   unambiguous.
-- The UI at `/subdivision-task-performance` lists documents by month and edits
+- The UI at `/subdivision-service-provision` lists documents by month and edits
   them in a compact modal form.
 - Executor and recipient pickers show the five subdivisions used most recently
   and allow searching the complete directory by name.
@@ -206,11 +206,11 @@ The `Auth` server is a standalone OpenIddict authorization server:
   number. Counters are persisted per document type in `DocumentIdSequences`.
 - `DocumentNumberService` assigns a human-readable number consisting of a
   two-letter Russian prefix and a six-digit sequence: `ВД`, `ВР`, `УП`, `ХР`, or
-  `ЗД`. Counters are stored per calendar year and prefix, reset on January 1,
+  `ОУ`. Counters are stored per calendar year and prefix, reset on January 1,
   and issued numbers are uniquely registered in `DocumentNumberRegistries`.
 - The `DocumentType` enum currently covers income/expense inputs,
-  conditionally fixed expenses, characteristic documents, and internal task
-  performance documents.
+  conditionally fixed expenses, characteristic documents, and subdivision
+  service provision documents.
 - 64-bit document IDs are serialized as JSON strings so browsers do not lose
   precision after parsing JavaScript numbers.
 
@@ -224,7 +224,7 @@ docker build -t economist-user-settings:dev -f Server/Microservices/UserSettings
 docker build -t economist-fixed-expenses:dev -f Server/Microservices/FixedExpenses/FixedExpenses.Api/Dockerfile .
 docker build -t economist-income-expenses:dev -f Server/Microservices/IncomeExpenses/IncomeExpenses.Api/Dockerfile .
 docker build -t economist-register:dev -f Server/Microservices/Register/Register.Api/Dockerfile .
-docker build -t economist-task-performance:dev -f Server/Microservices/TaskPerformance/TaskPerformance.Api/Dockerfile .
+docker build -t economist-service-provision:dev -f Server/Microservices/ServiceProvision/ServiceProvision.Api/Dockerfile .
 docker build -t economist-client:dev -f Client/Dockerfile Client
 docker compose up -d --no-build
 ```
@@ -234,14 +234,14 @@ docker compose up -d --no-build
 - Fixed expenses API: http://localhost:8084
 - Articles API: http://localhost:8085
 - User settings API: http://localhost:8086
-- Task performance API: http://localhost:8087
+- Service provision API: http://localhost:8087
 - Income expenses API: http://localhost:8088
 - Kafka external bootstrap server: `localhost:9094`
 - Register database: `localhost:5435`
 - Fixed expenses database: `localhost:5436`
 - Articles database: `localhost:5437`
 - User settings database: `localhost:5438`
-- Task performance database: `localhost:5439`
+- Service provision database: `localhost:5439`
 - Income expenses database: `localhost:5440`
 - Auth: http://localhost:8090
 - UI: http://localhost:8081 (nginx serves the SPA and proxies Auth and all microservice prefixes)
@@ -261,8 +261,8 @@ cd Server/Microservices/Articles/Articles.Api && dotnet run
 # User settings microservice (http://localhost:5039)
 cd Server/Microservices/UserSettings/UserSettings.Api && dotnet run
 
-# Task performance microservice (http://localhost:5040)
-cd Server/Microservices/TaskPerformance/TaskPerformance.Api && dotnet run
+# Service provision microservice (http://localhost:5040)
+cd Server/Microservices/ServiceProvision/ServiceProvision.Api && dotnet run
 
 # Income expenses microservice (http://localhost:5041)
 cd Server/Microservices/IncomeExpenses/IncomeExpenses.Api && dotnet run
@@ -329,7 +329,7 @@ proxies each frontend API prefix to its owning service.
 - The web client calls the public API of that owning microservice. Nginx and
   Vite expose dedicated prefixes such as `/organization-api`,
   `/articles-api`, `/fixed-expenses-api`, `/register-api` and
-  `/task-performance-api`, `/income-expenses-api` and `/user-settings-api`.
+  `/service-provision-api`, `/income-expenses-api` and `/user-settings-api`.
 - Each screen uses one ready workspace DTO from its owning service. The browser
   does not call internal service APIs or merge reference data from multiple
   services.
@@ -342,7 +342,7 @@ proxies each frontend API prefix to its owning service.
   resolving organizations and articles internally.
 - `Register.Api` owns register queries and aggregates subdivision options from
   the internal Organization API.
-- `TaskPerformance.Api` owns task-performance documents and resolves subdivision
+- `ServiceProvision.Api` owns service-provision documents and resolves subdivision
   options through the internal Organization API.
 - `IncomeExpenses.Api` owns input documents, lines, `ВД`/`ВР` numbering and its
   outbox. It calls Organization and Articles internally for validation and ready

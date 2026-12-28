@@ -26,9 +26,9 @@
   <Project Path="Microservices/Register/Register.DataAccess/Register.DataAccess.csproj" />
   <Project Path="Microservices/Register/Register.Api.Tests/Register.Api.Tests.csproj" />
 
-  <Project Path="Microservices/TaskPerformance/TaskPerformance.Api/TaskPerformance.Api.csproj" />
-  <Project Path="Microservices/TaskPerformance/TaskPerformance.DataAccess/TaskPerformance.DataAccess.csproj" />
-  <Project Path="Microservices/TaskPerformance/TaskPerformance.Api.Tests/TaskPerformance.Api.Tests.csproj" />
+  <Project Path="Microservices/ServiceProvision/ServiceProvision.Api/ServiceProvision.Api.csproj" />
+  <Project Path="Microservices/ServiceProvision/ServiceProvision.DataAccess/ServiceProvision.DataAccess.csproj" />
+  <Project Path="Microservices/ServiceProvision/ServiceProvision.Api.Tests/ServiceProvision.Api.Tests.csproj" />
 
   <Project Path="Microservices/UserSettings/UserSettings.Api/UserSettings.Api.csproj" />
   <Project Path="Microservices/UserSettings/UserSettings.DataAccess/UserSettings.DataAccess.csproj" />

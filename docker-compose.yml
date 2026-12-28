@@ -149,20 +149,20 @@ services:
       timeout: 5s
       retries: 10
 
-  task-performance-db:
+  service-provision-db:
     image: postgres:17
-    container_name: economist-task-performance-db
+    container_name: economist-service-provision-db
     restart: unless-stopped
     environment:
-      POSTGRES_DB: task_performance
+      POSTGRES_DB: service_provision
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
     ports:
       - "5439:5432"
     volumes:
-      - economist-task-performance-pgdata:/var/lib/postgresql/data
+      - economist-service-provision-pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d task_performance"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d service_provision"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -286,21 +286,21 @@ services:
     ports:
       - "8086:8080"
 
-  task-performance:
+  service-provision:
     build:
       context: .
-      dockerfile: Server/Microservices/TaskPerformance/TaskPerformance.Api/Dockerfile
-    image: economist-task-performance:dev
-    container_name: economist-task-performance
+      dockerfile: Server/Microservices/ServiceProvision/ServiceProvision.Api/Dockerfile
+    image: economist-service-provision:dev
+    container_name: economist-service-provision
     restart: unless-stopped
     depends_on:
-      task-performance-db:
+      service-provision-db:
         condition: service_healthy
       organization:
         condition: service_started
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      ConnectionStrings__TaskPerformanceDb: "Host=task-performance-db;Port=5432;Database=task_performance;Username=postgres;Password=postgres"
+      ConnectionStrings__ServiceProvisionDb: "Host=service-provision-db;Port=5432;Database=service_provision;Username=postgres;Password=postgres"
       OrganizationService__BaseUrl: "http://organization:8080/"
       Auth__Authority: "http://auth:8080"
       Auth__Audience: "economist-api"
@@ -399,7 +399,7 @@ services:
       - articles
       - fixed-expenses
       - register
-      - task-performance
+      - service-provision
       - income-expenses
       - user-settings
     ports:
@@ -413,6 +413,6 @@ volumes:
   economist-fixed-expenses-pgdata:
   economist-articles-pgdata:
   economist-user-settings-pgdata:
-  economist-task-performance-pgdata:
+  economist-service-provision-pgdata:
   economist-income-expenses-pgdata:
 

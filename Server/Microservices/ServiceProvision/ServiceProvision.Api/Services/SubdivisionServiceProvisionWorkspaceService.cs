@@ -1,0 +1,131 @@
+using ServiceProvision.Api.Models;
+using ServiceProvision.Api.Organization;
+
+namespace ServiceProvision.Api.Services;
+
+public sealed class SubdivisionServiceProvisionWorkspaceService
+    : ISubdivisionServiceProvisionWorkspaceService
+{
+    private readonly ISubdivisionServiceProvisionDocumentService _documentService;
+    private readonly IOrganizationDirectoryClient _organizationDirectory;
+
+    public SubdivisionServiceProvisionWorkspaceService(
+        ISubdivisionServiceProvisionDocumentService documentService,
+        IOrganizationDirectoryClient organizationDirectory)
+    {
+        _documentService = documentService;
+        _organizationDirectory = organizationDirectory;
+    }
+
+    public async Task<SubdivisionServiceProvisionWorkspaceDto> GetByMonthAsync(
+        int year,
+        int month,
+        CancellationToken cancellationToken = default) =>
+        new()
+        {
+            Documents = await _documentService.GetListByMonthAsync(
+                year,
+                month,
+                cancellationToken)
+        };
+
+    public async Task<SubdivisionServiceProvisionDocumentFormDto?> GetFormAsync(
+        ulong? id,
+        DateOnly? periodMonth,
+        CancellationToken cancellationToken = default)
+    {
+        var details = id is null
+            ? null
+            : await _documentService.GetDetailsByIdAsync(id.Value, cancellationToken);
+        if (id is not null && details is null)
+        {
+            return null;
+        }
+
+        var subdivisions = (await _organizationDirectory.GetAllSubdivisionsAsync(
+                cancellationToken))
+            .Where(x => !x.IsFolder)
+            .OrderBy(x => x.Name)
+            .Select(x => new SubdivisionDto
+            {
+                Id = x.Id,
+                Name = x.Name,
+                IsFolder = false
+            })
+            .ToList();
+        var recent = await _documentService.GetRecentSubdivisionsAsync(5, cancellationToken);
+        var recipients = details?.Recipients
+            .OrderBy(x => x.SubdivisionName)
+            .Select(x => new SubdivisionServiceProvisionFormLineDto
+            {
+                SubdivisionId = x.SubdivisionId,
+                SubdivisionName = x.SubdivisionName
+            })
+            .ToList() ?? [];
+
+        if (details is not null)
+        {
+            EnsureSubdivision(
+                subdivisions,
+                details.ExecutorSubdivisionId,
+                details.ExecutorSubdivisionName);
+            foreach (var recipient in details.Recipients)
+            {
+                EnsureSubdivision(
+                    subdivisions,
+                    recipient.SubdivisionId,
+                    recipient.SubdivisionName);
+            }
+
+            return new SubdivisionServiceProvisionDocumentFormDto
+            {
+                Id = details.Id,
+                DocumentNumber = details.DocumentNumber,
+                PeriodMonth = details.PeriodMonth,
+                CreatedBy = details.CreatedBy,
+                UpdatedBy = details.UpdatedBy,
+                ExecutorSubdivisionId = details.ExecutorSubdivisionId,
+                Recipients = recipients,
+                Subdivisions = subdivisions,
+                RecentSubdivisionIds = recent.Select(x => x.Id).ToList()
+            };
+        }
+
+        var executor = subdivisions.FirstOrDefault();
+        var defaultRecipient = subdivisions.FirstOrDefault(x => x.Id != executor?.Id);
+        if (defaultRecipient is not null)
+        {
+            recipients.Add(new SubdivisionServiceProvisionFormLineDto
+            {
+                SubdivisionId = defaultRecipient.Id,
+                SubdivisionName = defaultRecipient.Name
+            });
+        }
+
+        return new SubdivisionServiceProvisionDocumentFormDto
+        {
+            PeriodMonth = periodMonth
+                ?? new DateOnly(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1),
+            ExecutorSubdivisionId = executor?.Id,
+            Recipients = recipients,
+            Subdivisions = subdivisions,
+            RecentSubdivisionIds = recent.Select(x => x.Id).ToList()
+        };
+    }
+
+    private static void EnsureSubdivision(
+        List<SubdivisionDto> subdivisions,
+        int id,
+        string name)
+    {
+        if (subdivisions.All(x => x.Id != id))
+        {
+            subdivisions.Add(new SubdivisionDto
+            {
+                Id = id,
+                Name = name,
+                IsFolder = false
+            });
+        }
+    }
+}

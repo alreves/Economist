@@ -5,7 +5,7 @@ const ORGANIZATION_WORKSPACES = '/organization-api/api/workspaces'
 const ARTICLES_WORKSPACES = '/articles-api/api/workspaces'
 const FIXED_EXPENSES_WORKSPACES = '/fixed-expenses-api/api/workspaces'
 const REGISTER_WORKSPACES = '/register-api/api/workspaces'
-const TASK_PERFORMANCE_WORKSPACES = '/task-performance-api/api/workspaces'
+const SERVICE_PROVISION_WORKSPACES = '/service-provision-api/api/workspaces'
 
 async function get(baseUrl, path, params = {}) {
   const query = new URLSearchParams()
@@ -88,12 +88,12 @@ export const uiWorkspacesApi = {
     })
   },
 
-  getSubdivisionTaskPerformance(year, month) {
-    return get(TASK_PERFORMANCE_WORKSPACES, 'subdivision-task-performance', { year, month })
+  getServiceProvision(year, month) {
+    return get(SERVICE_PROVISION_WORKSPACES, 'subdivision-service-provision', { year, month })
   },
 
-  getSubdivisionTaskPerformanceForm(id = null, periodMonth = null) {
-    return get(TASK_PERFORMANCE_WORKSPACES, 'subdivision-task-performance/form', {
+  getServiceProvisionForm(id = null, periodMonth = null) {
+    return get(SERVICE_PROVISION_WORKSPACES, 'subdivision-service-provision/form', {
       id,
       periodMonth,
     })
