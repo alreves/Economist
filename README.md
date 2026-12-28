@@ -113,8 +113,11 @@ The `Auth` server is a standalone OpenIddict authorization server:
 - The UI calls the service directly through `/service-provision-api`.
 - The service validates and resolves subdivisions through the internal
   Organization API and returns ready list and edit-form DTOs.
-- The document currently stores only the month, executor, and recipients. It
-  does not store service descriptions or amounts.
+- The document stores the month, executor, distribution method, and recipients.
+  It does not store service descriptions or amounts.
+- Every document has a required distribution method. Available methods are
+  stored in `ServiceProvisionDistributionMethods` and may be added only by
+  database migrations. The initial method is `1 — Пропорционально доходам`.
 - A subdivision cannot be both executor and recipient, and only one document
   per executor and month is allowed. This keeps later cost calculations
   unambiguous.

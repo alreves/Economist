@@ -64,6 +64,10 @@ public class SubdivisionServiceProvisionDocumentDto
 
     public string ExecutorSubdivisionName { get; set; } = string.Empty;
 
+    public int DistributionMethodId { get; set; }
+
+    public string DistributionMethodName { get; set; } = string.Empty;
+
     public DateOnly PeriodMonth { get; set; }
 
     public string DocumentNumber { get; set; } = string.Empty;
@@ -95,6 +99,9 @@ public class SaveSubdivisionServiceProvisionDocumentDto
     [Range(1, int.MaxValue, ErrorMessage = "Выберите подразделение-исполнителя.")]
     public int ExecutorSubdivisionId { get; set; }
 
+    [Range(1, int.MaxValue, ErrorMessage = "Выберите способ распределения.")]
+    public int DistributionMethodId { get; set; }
+
     public DateOnly PeriodMonth { get; set; }
 
     [MinLength(1, ErrorMessage = "Выберите хотя бы одно подразделение-получателя.")]
@@ -110,6 +117,8 @@ public class SubdivisionServiceProvisionDocumentListItemDto
     public int ExecutorSubdivisionId { get; set; }
 
     public string ExecutorSubdivisionName { get; set; } = string.Empty;
+
+    public string DistributionMethodName { get; set; } = string.Empty;
 
     public DateOnly PeriodMonth { get; set; }
 
@@ -135,11 +144,22 @@ public class SubdivisionServiceProvisionDocumentFormDto
 
     public int? ExecutorSubdivisionId { get; set; }
 
+    public int? DistributionMethodId { get; set; }
+
     public IReadOnlyList<SubdivisionServiceProvisionFormLineDto> Recipients { get; set; } = [];
 
     public IReadOnlyList<SubdivisionDto> Subdivisions { get; set; } = [];
 
+    public IReadOnlyList<ServiceProvisionDistributionMethodDto> DistributionMethods { get; set; } = [];
+
     public IReadOnlyList<int> RecentSubdivisionIds { get; set; } = [];
+}
+
+public class ServiceProvisionDistributionMethodDto
+{
+    public int Id { get; set; }
+
+    public string Name { get; set; } = string.Empty;
 }
 
 public class SubdivisionServiceProvisionFormLineDto

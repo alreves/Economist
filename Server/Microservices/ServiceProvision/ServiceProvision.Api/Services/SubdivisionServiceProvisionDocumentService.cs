@@ -68,6 +68,7 @@ public sealed class SubdivisionServiceProvisionDocumentService
                 Id = x.Id,
                 ExecutorSubdivisionId = x.ExecutorSubdivisionId,
                 ExecutorSubdivisionName = x.ExecutorSubdivisionName,
+                DistributionMethodName = x.DistributionMethod.Name,
                 PeriodMonth = x.PeriodMonth,
                 DocumentNumber = x.DocumentNumber,
                 RecipientCount = x.Recipients.Count(),
@@ -138,12 +139,27 @@ public sealed class SubdivisionServiceProvisionDocumentService
             .ToList();
     }
 
+    public async Task<IReadOnlyList<ServiceProvisionDistributionMethodDto>> GetDistributionMethodsAsync(
+        CancellationToken cancellationToken = default) =>
+        await _dbContext.ServiceProvisionDistributionMethods
+            .AsNoTracking()
+            .OrderBy(x => x.Id)
+            .Select(x => new ServiceProvisionDistributionMethodDto
+            {
+                Id = x.Id,
+                Name = x.Name
+            })
+            .ToListAsync(cancellationToken);
+
     public async Task<SubdivisionServiceProvisionDocumentDto> CreateAsync(
         SaveSubdivisionServiceProvisionDocumentDto model,
         CancellationToken cancellationToken = default,
         string? createdBy = null)
     {
         var periodMonth = ValidateModel(model);
+        var distributionMethod = await ResolveDistributionMethodAsync(
+            model.DistributionMethodId,
+            cancellationToken);
         var subdivisions = await ResolveSubdivisionsAsync(model, cancellationToken);
         await EnsurePeriodIsAvailableAsync(
             model.ExecutorSubdivisionId,
@@ -163,6 +179,8 @@ public sealed class SubdivisionServiceProvisionDocumentService
             Id = documentId,
             ExecutorSubdivisionId = model.ExecutorSubdivisionId,
             ExecutorSubdivisionName = subdivisions[model.ExecutorSubdivisionId].Name,
+            DistributionMethodId = distributionMethod.Id,
+            DistributionMethod = distributionMethod,
             PeriodMonth = periodMonth,
             DocumentNumber = documentNumber.Number,
             DocumentNumberYear = documentNumber.Year,
@@ -200,6 +218,9 @@ public sealed class SubdivisionServiceProvisionDocumentService
             return null;
         }
 
+        var distributionMethod = await ResolveDistributionMethodAsync(
+            model.DistributionMethodId,
+            cancellationToken);
         var subdivisions = await ResolveSubdivisionsAsync(model, cancellationToken);
         await EnsurePeriodIsAvailableAsync(
             model.ExecutorSubdivisionId,
@@ -239,6 +260,8 @@ public sealed class SubdivisionServiceProvisionDocumentService
 
         document.ExecutorSubdivisionId = model.ExecutorSubdivisionId;
         document.ExecutorSubdivisionName = subdivisions[model.ExecutorSubdivisionId].Name;
+        document.DistributionMethodId = distributionMethod.Id;
+        document.DistributionMethod = distributionMethod;
         document.PeriodMonth = periodMonth;
         document.UpdatedAt = DateTime.UtcNow;
         document.UpdatedBy = NormalizeActor(updatedBy);
@@ -271,10 +294,31 @@ public sealed class SubdivisionServiceProvisionDocumentService
     private IQueryable<SubdivisionServiceProvisionDocument> DetailsQuery() =>
         _dbContext.SubdivisionServiceProvisionDocuments
             .AsNoTracking()
-            .Include(x => x.Recipients);
+            .Include(x => x.Recipients)
+            .Include(x => x.DistributionMethod);
 
     private IQueryable<SubdivisionServiceProvisionDocument> TrackedDetailsQuery() =>
-        _dbContext.SubdivisionServiceProvisionDocuments.Include(x => x.Recipients);
+        _dbContext.SubdivisionServiceProvisionDocuments
+            .Include(x => x.Recipients)
+            .Include(x => x.DistributionMethod);
+
+    private async Task<ServiceProvisionDistributionMethod> ResolveDistributionMethodAsync(
+        int distributionMethodId,
+        CancellationToken cancellationToken)
+    {
+        var distributionMethod = await _dbContext.ServiceProvisionDistributionMethods
+            .FirstOrDefaultAsync(
+                x => x.Id == distributionMethodId,
+                cancellationToken);
+        if (distributionMethod is null)
+        {
+            throw new ArgumentException(
+                "Выбранный способ распределения не найден.",
+                nameof(distributionMethodId));
+        }
+
+        return distributionMethod;
+    }
 
     private async Task<IReadOnlyDictionary<int, OrganizationSubdivision>> ResolveSubdivisionsAsync(
         SaveSubdivisionServiceProvisionDocumentDto model,
@@ -322,6 +366,13 @@ public sealed class SubdivisionServiceProvisionDocumentService
         {
             throw new ArgumentException(
                 "Выберите подразделение-исполнителя.",
+                nameof(model));
+        }
+
+        if (model.DistributionMethodId <= 0)
+        {
+            throw new ArgumentException(
+                "Выберите способ распределения.",
                 nameof(model));
         }
 
@@ -392,6 +443,8 @@ public sealed class SubdivisionServiceProvisionDocumentService
             Id = document.Id,
             ExecutorSubdivisionId = document.ExecutorSubdivisionId,
             ExecutorSubdivisionName = document.ExecutorSubdivisionName,
+            DistributionMethodId = document.DistributionMethodId,
+            DistributionMethodName = document.DistributionMethod.Name,
             PeriodMonth = document.PeriodMonth,
             DocumentNumber = document.DocumentNumber,
             DocumentNumberYear = document.DocumentNumberYear,

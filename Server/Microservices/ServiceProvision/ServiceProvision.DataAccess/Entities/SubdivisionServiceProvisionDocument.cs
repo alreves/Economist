@@ -8,6 +8,10 @@ public class SubdivisionServiceProvisionDocument
 
     public string ExecutorSubdivisionName { get; set; } = string.Empty;
 
+    public int DistributionMethodId { get; set; }
+
+    public ServiceProvisionDistributionMethod DistributionMethod { get; set; } = null!;
+
     public DateOnly PeriodMonth { get; set; }
 
     public string DocumentNumber { get; set; } = string.Empty;

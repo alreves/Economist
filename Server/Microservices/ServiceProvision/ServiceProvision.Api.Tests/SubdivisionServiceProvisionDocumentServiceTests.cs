@@ -3,6 +3,7 @@ using ServiceProvision.Api.Models;
 using ServiceProvision.Api.Organization;
 using ServiceProvision.Api.Services;
 using ServiceProvision.DataAccess;
+using ServiceProvision.DataAccess.Entities;
 
 namespace ServiceProvision.Api.Tests;
 
@@ -18,6 +19,13 @@ public class SubdivisionServiceProvisionDocumentServiceTests : IDisposable
             .UseInMemoryDatabase(Guid.NewGuid().ToString())
             .Options;
         _dbContext = new ServiceProvisionDbContext(options);
+        _dbContext.ServiceProvisionDistributionMethods.Add(
+            new ServiceProvisionDistributionMethod
+            {
+                Id = 1,
+                Name = "Пропорционально доходам"
+            });
+        _dbContext.SaveChanges();
         _service = new SubdivisionServiceProvisionDocumentService(
             _dbContext,
             new DocumentIdService(_dbContext),
@@ -41,6 +49,7 @@ public class SubdivisionServiceProvisionDocumentServiceTests : IDisposable
             new SaveSubdivisionServiceProvisionDocumentDto
             {
                 ExecutorSubdivisionId = laboratory,
+                DistributionMethodId = 1,
                 PeriodMonth = new DateOnly(2026, 12, 15),
                 RecipientSubdivisionIds = [therapy, surgery]
             },
@@ -49,6 +58,8 @@ public class SubdivisionServiceProvisionDocumentServiceTests : IDisposable
         Assert.StartsWith("ОУ", created.DocumentNumber);
         Assert.Equal(new DateOnly(2026, 12, 1), created.PeriodMonth);
         Assert.Equal("Лаборатория", created.ExecutorSubdivisionName);
+        Assert.Equal(1, created.DistributionMethodId);
+        Assert.Equal("Пропорционально доходам", created.DistributionMethodName);
         Assert.Equal(2, created.Recipients.Count);
         Assert.Equal("Анна Смирнова", created.CreatedBy);
         Assert.Null(created.UpdatedBy);
@@ -62,6 +73,7 @@ public class SubdivisionServiceProvisionDocumentServiceTests : IDisposable
         var model = new SaveSubdivisionServiceProvisionDocumentDto
         {
             ExecutorSubdivisionId = executor,
+            DistributionMethodId = 1,
             PeriodMonth = new DateOnly(2026, 12, 1),
             RecipientSubdivisionIds = [recipient]
         };
@@ -81,8 +93,27 @@ public class SubdivisionServiceProvisionDocumentServiceTests : IDisposable
             _service.CreateAsync(new SaveSubdivisionServiceProvisionDocumentDto
             {
                 ExecutorSubdivisionId = executor,
+                DistributionMethodId = 1,
                 PeriodMonth = new DateOnly(2026, 12, 1),
                 RecipientSubdivisionIds = [executor]
+            }));
+
+        Assert.Empty(await _dbContext.SubdivisionServiceProvisionDocuments.ToListAsync());
+    }
+
+    [Fact]
+    public async Task CreateAsync_Throws_WhenDistributionMethodDoesNotExist()
+    {
+        var executor = _organization.AddSubdivision("Лаборатория");
+        var recipient = _organization.AddSubdivision("Терапия");
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            _service.CreateAsync(new SaveSubdivisionServiceProvisionDocumentDto
+            {
+                ExecutorSubdivisionId = executor,
+                DistributionMethodId = 999,
+                PeriodMonth = new DateOnly(2026, 12, 1),
+                RecipientSubdivisionIds = [recipient]
             }));
 
         Assert.Empty(await _dbContext.SubdivisionServiceProvisionDocuments.ToListAsync());
@@ -98,6 +129,7 @@ public class SubdivisionServiceProvisionDocumentServiceTests : IDisposable
             new SaveSubdivisionServiceProvisionDocumentDto
             {
                 ExecutorSubdivisionId = executor,
+                DistributionMethodId = 1,
                 PeriodMonth = new DateOnly(2026, 11, 1),
                 RecipientSubdivisionIds = [therapy]
             },
@@ -108,6 +140,7 @@ public class SubdivisionServiceProvisionDocumentServiceTests : IDisposable
             new SaveSubdivisionServiceProvisionDocumentDto
             {
                 ExecutorSubdivisionId = executor,
+                DistributionMethodId = 1,
                 PeriodMonth = new DateOnly(2026, 12, 1),
                 RecipientSubdivisionIds = [surgery]
             },
@@ -115,6 +148,7 @@ public class SubdivisionServiceProvisionDocumentServiceTests : IDisposable
 
         Assert.NotNull(updated);
         Assert.Equal(surgery, Assert.Single(updated!.Recipients).SubdivisionId);
+        Assert.Equal("Пропорционально доходам", updated.DistributionMethodName);
         Assert.Equal("Анна Смирнова", updated.CreatedBy);
         Assert.Equal("Борис Иванов", updated.UpdatedBy);
         Assert.Equal(1, await _dbContext.SubdivisionServiceProvisionRecipients.CountAsync());
@@ -128,6 +162,7 @@ public class SubdivisionServiceProvisionDocumentServiceTests : IDisposable
         var created = await _service.CreateAsync(new SaveSubdivisionServiceProvisionDocumentDto
         {
             ExecutorSubdivisionId = executor,
+            DistributionMethodId = 1,
             PeriodMonth = new DateOnly(2026, 12, 1),
             RecipientSubdivisionIds = [recipient]
         });
@@ -146,6 +181,7 @@ public class SubdivisionServiceProvisionDocumentServiceTests : IDisposable
             new SaveSubdivisionServiceProvisionDocumentDto
             {
                 ExecutorSubdivisionId = executor,
+                DistributionMethodId = 1,
                 PeriodMonth = new DateOnly(2026, 12, 1),
                 RecipientSubdivisionIds = [recipient]
             },
@@ -156,12 +192,25 @@ public class SubdivisionServiceProvisionDocumentServiceTests : IDisposable
 
         var workspace = await workspaceService.GetByMonthAsync(2026, 12);
         var form = await workspaceService.GetFormAsync(created.Id, null);
+        var createForm = await workspaceService.GetFormAsync(
+            null,
+            new DateOnly(2026, 12, 1));
 
         Assert.Equal(created.Id, Assert.Single(workspace.Documents).Id);
+        Assert.Equal("Пропорционально доходам", workspace.Documents[0].DistributionMethodName);
         Assert.NotNull(form);
         Assert.Equal("Анна Смирнова", form!.CreatedBy);
+        Assert.Equal(1, form.DistributionMethodId);
+        Assert.Equal(
+            "Пропорционально доходам",
+            Assert.Single(form.DistributionMethods).Name);
         Assert.Equal(2, form.Subdivisions.Count);
         Assert.Equal(recipient, Assert.Single(form.Recipients).SubdivisionId);
+        Assert.NotNull(createForm);
+        Assert.Equal(1, createForm!.DistributionMethodId);
+        Assert.Equal(
+            "Пропорционально доходам",
+            Assert.Single(createForm.DistributionMethods).Name);
     }
 
     [Fact]
@@ -173,12 +222,14 @@ public class SubdivisionServiceProvisionDocumentServiceTests : IDisposable
         var first = await _service.CreateAsync(new SaveSubdivisionServiceProvisionDocumentDto
         {
             ExecutorSubdivisionId = laboratory,
+            DistributionMethodId = 1,
             PeriodMonth = new DateOnly(2026, 11, 1),
             RecipientSubdivisionIds = [therapy]
         });
         var second = await _service.CreateAsync(new SaveSubdivisionServiceProvisionDocumentDto
         {
             ExecutorSubdivisionId = surgery,
+            DistributionMethodId = 1,
             PeriodMonth = new DateOnly(2026, 12, 1),
             RecipientSubdivisionIds = [laboratory]
         });

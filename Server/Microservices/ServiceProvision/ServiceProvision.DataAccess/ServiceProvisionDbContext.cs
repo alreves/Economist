@@ -16,6 +16,9 @@ public class ServiceProvisionDbContext : DbContext
     public DbSet<SubdivisionServiceProvisionRecipient> SubdivisionServiceProvisionRecipients =>
         Set<SubdivisionServiceProvisionRecipient>();
 
+    public DbSet<ServiceProvisionDistributionMethod> ServiceProvisionDistributionMethods =>
+        Set<ServiceProvisionDistributionMethod>();
+
     public DbSet<DocumentIdSequence> DocumentIdSequences => Set<DocumentIdSequence>();
 
     public DbSet<DocumentNumberSequence> DocumentNumberSequences => Set<DocumentNumberSequence>();
@@ -34,12 +37,30 @@ public class ServiceProvisionDbContext : DbContext
             entity.Property(x => x.Id).HasColumnType("numeric(20,0)");
             entity.Property(x => x.DocumentNumber).IsRequired().HasMaxLength(12);
             entity.Property(x => x.ExecutorSubdivisionName).IsRequired().HasMaxLength(200);
+            entity.Property(x => x.DistributionMethodId).IsRequired();
             entity.Property(x => x.PeriodMonth).HasColumnType("date");
             entity.Property(x => x.CreatedBy).HasMaxLength(200);
             entity.Property(x => x.UpdatedBy).HasMaxLength(200);
             entity.HasIndex(x => x.PeriodMonth);
             entity.HasIndex(x => x.ExecutorSubdivisionId);
             entity.HasIndex(x => new { x.ExecutorSubdivisionId, x.PeriodMonth }).IsUnique();
+            entity.HasOne(x => x.DistributionMethod)
+                .WithMany()
+                .HasForeignKey(x => x.DistributionMethodId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ServiceProvisionDistributionMethod>(entity =>
+        {
+            entity.ToTable("ServiceProvisionDistributionMethods");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).ValueGeneratedNever();
+            entity.Property(x => x.Name).IsRequired().HasMaxLength(200);
+            entity.HasData(new ServiceProvisionDistributionMethod
+            {
+                Id = 1,
+                Name = "Пропорционально доходам"
+            });
         });
 
         modelBuilder.Entity<SubdivisionServiceProvisionRecipient>(entity =>

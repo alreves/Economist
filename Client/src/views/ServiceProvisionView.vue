@@ -1,5 +1,6 @@
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
+import AppSelect from '../components/AppSelect.vue'
 import SearchableSubdivisionSelect from '../components/SearchableSubdivisionSelect.vue'
 import DocumentEditorTabs from '../components/DocumentEditorTabs.vue'
 import { serviceProvisionApi } from '../api/serviceProvision'
@@ -28,7 +29,11 @@ function monthParts() {
 }
 
 const documents = ref([])
-const formOptions = ref({ subdivisions: [], recentSubdivisionIds: [] })
+const formOptions = ref({
+  subdivisions: [],
+  distributionMethods: [],
+  recentSubdivisionIds: [],
+})
 const loading = ref(false)
 const error = ref('')
 const saving = ref(false)
@@ -41,11 +46,19 @@ const editingNumber = ref('')
 const form = reactive({
   periodMonth: '',
   executorId: '',
+  distributionMethodId: '',
   createdBy: '',
   updatedBy: '',
   recipients: [],
 })
 let formRequestId = 0
+
+const distributionMethodOptions = computed(() =>
+  formOptions.value.distributionMethods.map((item) => ({
+    value: item.id,
+    label: item.name,
+  })),
+)
 
 async function initialize() {
   loading.value = true
@@ -128,12 +141,14 @@ async function openForm(documentId, periodMonth = null) {
     if (requestId !== formRequestId) return
     formOptions.value = {
       subdivisions: data.subdivisions,
+      distributionMethods: data.distributionMethods,
       recentSubdivisionIds: data.recentSubdivisionIds,
     }
     editingId.value = data.id
     editingNumber.value = data.documentNumber || ''
     form.periodMonth = data.periodMonth.slice(0, 7)
     form.executorId = data.executorSubdivisionId ?? ''
+    form.distributionMethodId = data.distributionMethodId ?? ''
     form.createdBy = data.createdBy ?? ''
     form.updatedBy = data.updatedBy ?? ''
     form.recipients = data.recipients.map((item) => ({
@@ -158,10 +173,15 @@ function closeForm() {
   editingNumber.value = ''
   form.createdBy = ''
   form.updatedBy = ''
+  form.distributionMethodId = ''
   form.recipients = []
   formError.value = ''
   formLoading.value = false
-  formOptions.value = { subdivisions: [], recentSubdivisionIds: [] }
+  formOptions.value = {
+    subdivisions: [],
+    distributionMethods: [],
+    recentSubdivisionIds: [],
+  }
 }
 
 function onExecutorChange() {
@@ -186,8 +206,14 @@ function removeRecipient(index) {
 
 async function save() {
   if (formLoading.value) return
-  if (!form.periodMonth || !form.executorId || !form.recipients.length) {
-    formError.value = 'Укажите месяц, исполнителя и хотя бы одного получателя.'
+  if (
+    !form.periodMonth
+    || !form.executorId
+    || !form.distributionMethodId
+    || !form.recipients.length
+  ) {
+    formError.value =
+      'Укажите месяц, исполнителя, способ распределения и хотя бы одного получателя.'
     return
   }
 
@@ -207,6 +233,7 @@ async function save() {
   const payload = {
     periodMonth: `${form.periodMonth}-01`,
     executorSubdivisionId: Number(form.executorId),
+    distributionMethodId: Number(form.distributionMethodId),
     recipientSubdivisionIds: recipientIds,
   }
 
@@ -283,6 +310,7 @@ onMounted(initialize)
             <th>Документ</th>
             <th>Месяц</th>
             <th>Исполнитель</th>
+            <th>Способ распределения</th>
             <th>Получателей</th>
             <th class="action-column">Действия</th>
           </tr>
@@ -297,6 +325,7 @@ onMounted(initialize)
             <td class="nowrap">{{ document.documentNumber }}</td>
             <td class="nowrap period-cell">{{ formatPeriod(document.periodMonth) }}</td>
             <td>{{ document.executorSubdivisionName }}</td>
+            <td>{{ document.distributionMethodName }}</td>
             <td class="count-cell" :title="recipientNames(document)">
               {{ document.recipientCount }}
             </td>
@@ -387,6 +416,16 @@ onMounted(initialize)
                   placeholder="Найдите подразделение по названию"
                   aria-label="Подразделение-исполнитель"
                   @change="onExecutorChange"
+                />
+              </div>
+              <div class="form-field">
+                <label for="service-provision-document-distribution-method">Способ распределения</label>
+                <AppSelect
+                  id="service-provision-document-distribution-method"
+                  v-model="form.distributionMethodId"
+                  :options="distributionMethodOptions"
+                  placeholder="Выберите способ распределения"
+                  aria-label="Способ распределения"
                 />
               </div>
             </div>
@@ -554,8 +593,20 @@ onMounted(initialize)
 
 .document-fields {
   display: grid;
-  grid-template-columns: minmax(170px, 0.7fr) minmax(260px, 1.3fr);
-  gap: 16px;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.1fr) minmax(0, 1.1fr);
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.document-fields .form-field {
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.document-fields input {
+  height: 34px;
+  padding-top: 5px;
+  padding-bottom: 5px;
 }
 
 .recipients-header {

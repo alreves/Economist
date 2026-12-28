@@ -53,6 +53,8 @@ public sealed class SubdivisionServiceProvisionWorkspaceService
                 IsFolder = false
             })
             .ToList();
+        var distributionMethods = await _documentService.GetDistributionMethodsAsync(
+            cancellationToken);
         var recent = await _documentService.GetRecentSubdivisionsAsync(5, cancellationToken);
         var recipients = details?.Recipients
             .OrderBy(x => x.SubdivisionName)
@@ -85,8 +87,10 @@ public sealed class SubdivisionServiceProvisionWorkspaceService
                 CreatedBy = details.CreatedBy,
                 UpdatedBy = details.UpdatedBy,
                 ExecutorSubdivisionId = details.ExecutorSubdivisionId,
+                DistributionMethodId = details.DistributionMethodId,
                 Recipients = recipients,
                 Subdivisions = subdivisions,
+                DistributionMethods = distributionMethods,
                 RecentSubdivisionIds = recent.Select(x => x.Id).ToList()
             };
         }
@@ -107,8 +111,10 @@ public sealed class SubdivisionServiceProvisionWorkspaceService
             PeriodMonth = periodMonth
                 ?? new DateOnly(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1),
             ExecutorSubdivisionId = executor?.Id,
+            DistributionMethodId = distributionMethods.FirstOrDefault()?.Id,
             Recipients = recipients,
             Subdivisions = subdivisions,
+            DistributionMethods = distributionMethods,
             RecentSubdivisionIds = recent.Select(x => x.Id).ToList()
         };
     }

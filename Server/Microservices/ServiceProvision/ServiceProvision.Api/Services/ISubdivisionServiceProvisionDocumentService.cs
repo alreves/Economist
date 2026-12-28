@@ -26,6 +26,9 @@ public interface ISubdivisionServiceProvisionDocumentService
         int limit = 5,
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<ServiceProvisionDistributionMethodDto>> GetDistributionMethodsAsync(
+        CancellationToken cancellationToken = default);
+
     Task<SubdivisionServiceProvisionDocumentDto> CreateAsync(
         SaveSubdivisionServiceProvisionDocumentDto model,
         CancellationToken cancellationToken = default,
