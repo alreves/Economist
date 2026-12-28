@@ -1,0 +1,456 @@
+using ActualServiceQuantities.Api.Models;
+using ActualServiceQuantities.Api.Organization;
+using ActualServiceQuantities.DataAccess;
+using ActualServiceQuantities.DataAccess.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace ActualServiceQuantities.Api.Services;
+
+public sealed class ActualServiceQuantityDocumentService
+    : IActualServiceQuantityDocumentService
+{
+    private const int MinimumYear = 2000;
+    private const int MaximumYear = 2100;
+    private const int MaximumRecipients = 100;
+    private const decimal MaximumQuantity = 999_999_999.9999m;
+    private const decimal MinimumQuantity = 0.0001m;
+    private readonly ActualServiceQuantitiesDbContext _dbContext;
+    private readonly IDocumentIdService _documentIdService;
+    private readonly IDocumentNumberService _documentNumberService;
+    private readonly IOrganizationDirectoryClient _organizationDirectoryClient;
+
+    public ActualServiceQuantityDocumentService(
+        ActualServiceQuantitiesDbContext dbContext,
+        IDocumentIdService documentIdService,
+        IDocumentNumberService documentNumberService,
+        IOrganizationDirectoryClient organizationDirectoryClient)
+    {
+        _dbContext = dbContext;
+        _documentIdService = documentIdService;
+        _documentNumberService = documentNumberService;
+        _organizationDirectoryClient = organizationDirectoryClient;
+    }
+
+    public async Task<IReadOnlyList<ActualServiceQuantityDocumentListItemDto>> GetListByMonthAsync(
+        int year,
+        int month,
+        CancellationToken cancellationToken = default)
+    {
+        ValidateMonth(year, month);
+        var periodMonth = new DateOnly(year, month, 1);
+        return await _dbContext.ActualServiceQuantityDocuments
+            .AsNoTracking()
+            .Where(x => x.PeriodMonth == periodMonth)
+            .OrderByDescending(x => x.Id)
+            .Select(x => new ActualServiceQuantityDocumentListItemDto
+            {
+                Id = x.Id,
+                PeriodMonth = x.PeriodMonth,
+                DocumentNumber = x.DocumentNumber,
+                SourceSubdivisionName = x.SourceSubdivisionName,
+                ProvidedServiceName = x.ProvidedServiceName,
+                RecipientCount = x.Lines.Count(),
+                TotalQuantity = x.Lines.Sum(line => line.Quantity)
+            })
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<ActualServiceQuantityDocumentDto?> GetByIdAsync(
+        ulong id,
+        CancellationToken cancellationToken = default)
+    {
+        var document = await DetailsQuery().FirstOrDefaultAsync(
+            x => x.Id == id,
+            cancellationToken);
+        return document is null ? null : MapToDto(document);
+    }
+
+    public async Task<IReadOnlyList<SubdivisionOptionDto>> GetRecentSubdivisionsAsync(
+        int limit = 5,
+        CancellationToken cancellationToken = default)
+    {
+        if (limit is < 1 or > 20)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(limit),
+                "Количество недавних подразделений должно быть от 1 до 20.");
+        }
+
+        var sourceActivity = _dbContext.ActualServiceQuantityDocuments
+            .AsNoTracking()
+            .Select(x => new
+            {
+                SubdivisionId = x.SourceSubdivisionId,
+                ActivityAt = x.UpdatedAt ?? x.CreatedAt,
+                DocumentId = x.Id
+            });
+        var recipientActivity = _dbContext.ActualServiceQuantityDocuments
+            .AsNoTracking()
+            .SelectMany(
+                x => x.Lines,
+                (document, line) => new
+                {
+                    SubdivisionId = line.RecipientSubdivisionId,
+                    ActivityAt = document.UpdatedAt ?? document.CreatedAt,
+                    DocumentId = document.Id
+                });
+
+        var recentIds = await sourceActivity
+            .Concat(recipientActivity)
+            .GroupBy(x => x.SubdivisionId)
+            .Select(group => new
+            {
+                SubdivisionId = group.Key,
+                ActivityAt = group.Max(x => x.ActivityAt),
+                DocumentId = group.Max(x => x.DocumentId)
+            })
+            .OrderByDescending(x => x.ActivityAt)
+            .ThenByDescending(x => x.DocumentId)
+            .Take(limit)
+            .Select(x => x.SubdivisionId)
+            .ToListAsync(cancellationToken);
+
+        var subdivisionsById = await _organizationDirectoryClient.GetSubdivisionsAsync(
+            recentIds,
+            cancellationToken);
+        return recentIds
+            .Where(subdivisionsById.ContainsKey)
+            .Select(id => new SubdivisionOptionDto
+            {
+                Id = subdivisionsById[id].Id,
+                Name = subdivisionsById[id].Name
+            })
+            .ToList();
+    }
+
+    public async Task<ActualServiceQuantityDocumentDto> CreateAsync(
+        SaveActualServiceQuantityDocumentDto model,
+        CancellationToken cancellationToken = default,
+        string? createdBy = null)
+    {
+        var periodMonth = ValidateModel(model);
+        var service = await ResolveProvidedServiceAsync(model.ProvidedServiceId, cancellationToken);
+        var subdivisions = await ResolveSubdivisionsAsync(model, cancellationToken);
+        await EnsurePeriodIsAvailableAsync(
+            model.SourceSubdivisionId,
+            model.ProvidedServiceId,
+            periodMonth,
+            null,
+            cancellationToken);
+        var documentId = await _documentIdService.CreateDocumentIdAsync(
+            DocumentType.ActualServiceQuantityDocument,
+            cancellationToken);
+        var documentNumber = await _documentNumberService.CreateDocumentNumberAsync(
+            documentId,
+            DocumentType.ActualServiceQuantityDocument,
+            cancellationToken);
+        var now = DateTime.UtcNow;
+        var document = new ActualServiceQuantityDocument
+        {
+            Id = documentId,
+            PeriodMonth = periodMonth,
+            SourceSubdivisionId = model.SourceSubdivisionId,
+            SourceSubdivisionName = subdivisions[model.SourceSubdivisionId].Name,
+            ProvidedServiceId = service.Id,
+            ProvidedService = service,
+            ProvidedServiceName = service.Name,
+            DocumentNumber = documentNumber.Number,
+            DocumentNumberYear = documentNumber.Year,
+            CreatedAt = now,
+            CreatedBy = NormalizeActor(createdBy)
+        };
+
+        foreach (var line in model.Lines)
+        {
+            var subdivision = subdivisions[line.RecipientSubdivisionId];
+            document.Lines.Add(new ActualServiceQuantityLine
+            {
+                RecipientSubdivisionId = subdivision.Id,
+                RecipientSubdivisionName = subdivision.Name,
+                Quantity = RoundQuantity(line.Quantity)
+            });
+        }
+
+        _dbContext.ActualServiceQuantityDocuments.Add(document);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+        return MapToDto(document);
+    }
+
+    public async Task<ActualServiceQuantityDocumentDto?> UpdateAsync(
+        ulong id,
+        SaveActualServiceQuantityDocumentDto model,
+        CancellationToken cancellationToken = default,
+        string? updatedBy = null)
+    {
+        var periodMonth = ValidateModel(model);
+        var document = await TrackedDetailsQuery().FirstOrDefaultAsync(
+            x => x.Id == id,
+            cancellationToken);
+        if (document is null)
+        {
+            return null;
+        }
+
+        var service = await ResolveProvidedServiceAsync(model.ProvidedServiceId, cancellationToken);
+        var subdivisions = await ResolveSubdivisionsAsync(model, cancellationToken);
+        await EnsurePeriodIsAvailableAsync(
+            model.SourceSubdivisionId,
+            model.ProvidedServiceId,
+            periodMonth,
+            id,
+            cancellationToken);
+
+        var requestedRecipientIds = model.Lines
+            .Select(x => x.RecipientSubdivisionId)
+            .ToHashSet();
+        var linesByRecipientId = document.Lines.ToDictionary(x => x.RecipientSubdivisionId);
+        foreach (var line in document.Lines
+            .Where(x => !requestedRecipientIds.Contains(x.RecipientSubdivisionId))
+            .ToList())
+        {
+            document.Lines.Remove(line);
+            _dbContext.ActualServiceQuantityLines.Remove(line);
+        }
+
+        foreach (var requestedLine in model.Lines)
+        {
+            var quantity = RoundQuantity(requestedLine.Quantity);
+            if (linesByRecipientId.TryGetValue(
+                requestedLine.RecipientSubdivisionId,
+                out var existingLine))
+            {
+                existingLine.Quantity = quantity;
+                continue;
+            }
+
+            var subdivision = subdivisions[requestedLine.RecipientSubdivisionId];
+            var line = new ActualServiceQuantityLine
+            {
+                DocumentId = document.Id,
+                Document = document,
+                RecipientSubdivisionId = subdivision.Id,
+                RecipientSubdivisionName = subdivision.Name,
+                Quantity = quantity
+            };
+            document.Lines.Add(line);
+            _dbContext.ActualServiceQuantityLines.Add(line);
+        }
+
+        document.PeriodMonth = periodMonth;
+        document.SourceSubdivisionId = model.SourceSubdivisionId;
+        document.SourceSubdivisionName = subdivisions[model.SourceSubdivisionId].Name;
+        document.ProvidedServiceId = service.Id;
+        document.ProvidedService = service;
+        document.ProvidedServiceName = service.Name;
+        document.UpdatedAt = DateTime.UtcNow;
+        document.UpdatedBy = NormalizeActor(updatedBy);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+        return MapToDto(document);
+    }
+
+    public async Task<bool> DeleteAsync(
+        ulong id,
+        CancellationToken cancellationToken = default)
+    {
+        var document = await TrackedDetailsQuery().FirstOrDefaultAsync(
+            x => x.Id == id,
+            cancellationToken);
+        if (document is null)
+        {
+            return false;
+        }
+
+        foreach (var line in document.Lines)
+        {
+            _dbContext.ActualServiceQuantityLines.Remove(line);
+        }
+
+        _dbContext.ActualServiceQuantityDocuments.Remove(document);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+
+    private IQueryable<ActualServiceQuantityDocument> DetailsQuery() =>
+        _dbContext.ActualServiceQuantityDocuments
+            .AsNoTracking()
+            .Include(x => x.Lines);
+
+    private IQueryable<ActualServiceQuantityDocument> TrackedDetailsQuery() =>
+        _dbContext.ActualServiceQuantityDocuments.Include(x => x.Lines);
+
+    private async Task<ProvidedService> ResolveProvidedServiceAsync(
+        int providedServiceId,
+        CancellationToken cancellationToken)
+    {
+        var service = await _dbContext.ProvidedServices.FirstOrDefaultAsync(
+            x => x.Id == providedServiceId && !x.IsFolder,
+            cancellationToken);
+        if (service is null)
+        {
+            throw new ArgumentException(
+                "Выбранная услуга не найдена или является группой.",
+                nameof(providedServiceId));
+        }
+
+        return service;
+    }
+
+    private async Task<IReadOnlyDictionary<int, OrganizationSubdivision>> ResolveSubdivisionsAsync(
+        SaveActualServiceQuantityDocumentDto model,
+        CancellationToken cancellationToken)
+    {
+        var ids = model.Lines
+            .Select(x => x.RecipientSubdivisionId)
+            .Append(model.SourceSubdivisionId)
+            .Distinct()
+            .ToList();
+        var subdivisions = await _organizationDirectoryClient.GetSubdivisionsAsync(
+            ids,
+            cancellationToken);
+        if (subdivisions.Count != ids.Count)
+        {
+            throw new ArgumentException(
+                "Одно или несколько подразделений не найдены.",
+                nameof(model));
+        }
+
+        return subdivisions;
+    }
+
+    private async Task EnsurePeriodIsAvailableAsync(
+        int sourceSubdivisionId,
+        int providedServiceId,
+        DateOnly periodMonth,
+        ulong? excludedDocumentId,
+        CancellationToken cancellationToken)
+    {
+        var exists = await _dbContext.ActualServiceQuantityDocuments.AnyAsync(
+            x => x.SourceSubdivisionId == sourceSubdivisionId
+                && x.ProvidedServiceId == providedServiceId
+                && x.PeriodMonth == periodMonth
+                && (!excludedDocumentId.HasValue || x.Id != excludedDocumentId.Value),
+            cancellationToken);
+        if (exists)
+        {
+            throw new InvalidOperationException(
+                "Для этого подразделения, услуги и месяца документ уже создан.");
+        }
+    }
+
+    private static DateOnly ValidateModel(SaveActualServiceQuantityDocumentDto model)
+    {
+        ValidateMonth(model.PeriodMonth.Year, model.PeriodMonth.Month);
+        if (model.SourceSubdivisionId <= 0)
+        {
+            throw new ArgumentException(
+                "Выберите подразделение-источник.",
+                nameof(model));
+        }
+
+        if (model.ProvidedServiceId <= 0)
+        {
+            throw new ArgumentException("Выберите услугу.", nameof(model));
+        }
+
+        if (model.Lines is null || model.Lines.Count == 0)
+        {
+            throw new ArgumentException(
+                "Добавьте хотя бы одно подразделение-получателя.",
+                nameof(model));
+        }
+
+        if (model.Lines.Count > MaximumRecipients)
+        {
+            throw new ArgumentException(
+                $"Нельзя добавить более {MaximumRecipients} подразделений-получателей.",
+                nameof(model));
+        }
+
+        var recipientIds = model.Lines
+            .Select(x => x.RecipientSubdivisionId)
+            .ToList();
+        if (recipientIds.Any(x => x <= 0)
+            || recipientIds.Distinct().Count() != recipientIds.Count)
+        {
+            throw new ArgumentException(
+                "Подразделения-получатели указаны неверно или повторяются.",
+                nameof(model));
+        }
+
+        if (recipientIds.Contains(model.SourceSubdivisionId))
+        {
+            throw new ArgumentException(
+                "Подразделение-источник не может быть получателем собственных услуг.",
+                nameof(model));
+        }
+
+        if (model.Lines.Any(x =>
+                RoundQuantity(x.Quantity) < MinimumQuantity
+                || RoundQuantity(x.Quantity) > MaximumQuantity))
+        {
+            throw new ArgumentException(
+                "Количество должно быть в диапазоне от 0,0001 до 999 999 999,9999.",
+                nameof(model));
+        }
+
+        return new DateOnly(model.PeriodMonth.Year, model.PeriodMonth.Month, 1);
+    }
+
+    private static void ValidateMonth(int year, int month)
+    {
+        if (year is < MinimumYear or > MaximumYear)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(year),
+                $"Год должен быть в диапазоне от {MinimumYear} до {MaximumYear}.");
+        }
+
+        if (month is < 1 or > 12)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(month),
+                "Месяц должен быть в диапазоне от 1 до 12.");
+        }
+    }
+
+    private static decimal RoundQuantity(decimal value) =>
+        decimal.Round(value, 4, MidpointRounding.AwayFromZero);
+
+    private static string? NormalizeActor(string? actor)
+    {
+        if (string.IsNullOrWhiteSpace(actor))
+        {
+            return null;
+        }
+
+        var trimmed = actor.Trim();
+        return trimmed.Length <= 200 ? trimmed : trimmed[..200];
+    }
+
+    private static ActualServiceQuantityDocumentDto MapToDto(
+        ActualServiceQuantityDocument document) => new()
+        {
+            Id = document.Id,
+            PeriodMonth = document.PeriodMonth,
+            DocumentNumber = document.DocumentNumber,
+            DocumentNumberYear = document.DocumentNumberYear,
+            SourceSubdivisionId = document.SourceSubdivisionId,
+            SourceSubdivisionName = document.SourceSubdivisionName,
+            ProvidedServiceId = document.ProvidedServiceId,
+            ProvidedServiceName = document.ProvidedServiceName,
+            Lines = document.Lines
+                .OrderBy(x => x.RecipientSubdivisionName)
+                .Select(x => new ActualServiceQuantityLineDto
+                {
+                    Id = x.Id,
+                    RecipientSubdivisionId = x.RecipientSubdivisionId,
+                    RecipientSubdivisionName = x.RecipientSubdivisionName,
+                    Quantity = x.Quantity
+                })
+                .ToList(),
+            CreatedAt = document.CreatedAt,
+            CreatedBy = document.CreatedBy,
+            UpdatedAt = document.UpdatedAt,
+            UpdatedBy = document.UpdatedBy
+        };
+}

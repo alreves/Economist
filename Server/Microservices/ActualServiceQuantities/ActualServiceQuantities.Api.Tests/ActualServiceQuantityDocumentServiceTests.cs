@@ -1,0 +1,243 @@
+using ActualServiceQuantities.Api.Models;
+using ActualServiceQuantities.Api.Organization;
+using ActualServiceQuantities.Api.Services;
+using ActualServiceQuantities.DataAccess;
+using ActualServiceQuantities.DataAccess.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace ActualServiceQuantities.Api.Tests;
+
+public class ActualServiceQuantityDocumentServiceTests : IDisposable
+{
+    private readonly ActualServiceQuantitiesDbContext _dbContext;
+    private readonly FakeOrganizationDirectoryClient _organization = new();
+    private readonly ProvidedServiceService _providedServiceService;
+    private readonly ActualServiceQuantityDocumentService _service;
+    private readonly int _serviceId;
+
+    public ActualServiceQuantityDocumentServiceTests()
+    {
+        var options = new DbContextOptionsBuilder<ActualServiceQuantitiesDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        _dbContext = new ActualServiceQuantitiesDbContext(options);
+        _providedServiceService = new ProvidedServiceService(_dbContext);
+        var folder = new ProvidedService
+        {
+            Id = 1,
+            Name = "Диагностика",
+            IsFolder = true,
+            CreatedAt = DateTime.UtcNow
+        };
+        var service = new ProvidedService
+        {
+            Id = 2,
+            Name = "Анализ крови",
+            IsFolder = false,
+            ParentId = folder.Id,
+            CreatedAt = DateTime.UtcNow
+        };
+        _dbContext.ProvidedServices.AddRange(folder, service);
+        _dbContext.SaveChanges();
+        _serviceId = service.Id;
+        _service = new ActualServiceQuantityDocumentService(
+            _dbContext,
+            new DocumentIdService(_dbContext),
+            new DocumentNumberService(_dbContext),
+            _organization);
+    }
+
+    public void Dispose()
+    {
+        _dbContext.Dispose();
+    }
+
+    [Fact]
+    public async Task CreateAsync_PersistsFractionsAndReadyDisplayData()
+    {
+        var surgery = _organization.AddSubdivision("Хирургия");
+        var therapy = _organization.AddSubdivision("Терапия");
+        var laboratory = _organization.AddSubdivision("Лаборатория");
+
+        var created = await _service.CreateAsync(
+            new SaveActualServiceQuantityDocumentDto
+            {
+                PeriodMonth = new DateOnly(2026, 12, 15),
+                SourceSubdivisionId = laboratory,
+                ProvidedServiceId = _serviceId,
+                Lines =
+                [
+                    new() { RecipientSubdivisionId = surgery, Quantity = 1.25m },
+                    new() { RecipientSubdivisionId = therapy, Quantity = 2.34567m }
+                ]
+            },
+            createdBy: "Анна Смирнова");
+
+        Assert.StartsWith("КУ", created.DocumentNumber);
+        Assert.Equal(new DateOnly(2026, 12, 1), created.PeriodMonth);
+        Assert.Equal("Анализ крови", created.ProvidedServiceName);
+        Assert.Equal("Анна Смирнова", created.CreatedBy);
+        Assert.Null(created.UpdatedBy);
+        Assert.Equal(1.25m, created.Lines.Single(x => x.RecipientSubdivisionId == surgery).Quantity);
+        Assert.Equal(2.3457m, created.Lines.Single(x => x.RecipientSubdivisionId == therapy).Quantity);
+    }
+
+    [Fact]
+    public async Task CreateAsync_RejectsDuplicateRecipientAndSourceAsRecipient()
+    {
+        var source = _organization.AddSubdivision("Лаборатория");
+        var recipient = _organization.AddSubdivision("Терапия");
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            _service.CreateAsync(new SaveActualServiceQuantityDocumentDto
+            {
+                PeriodMonth = new DateOnly(2026, 12, 1),
+                SourceSubdivisionId = source,
+                ProvidedServiceId = _serviceId,
+                Lines =
+                [
+                    new() { RecipientSubdivisionId = recipient, Quantity = 1 },
+                    new() { RecipientSubdivisionId = recipient, Quantity = 2 }
+                ]
+            }));
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            _service.CreateAsync(new SaveActualServiceQuantityDocumentDto
+            {
+                PeriodMonth = new DateOnly(2026, 12, 1),
+                SourceSubdivisionId = source,
+                ProvidedServiceId = _serviceId,
+                Lines = [new() { RecipientSubdivisionId = source, Quantity = 1 }]
+            }));
+    }
+
+    [Fact]
+    public async Task CreateAsync_RejectsDuplicatePeriodSourceAndService()
+    {
+        var source = _organization.AddSubdivision("Лаборатория");
+        var recipient = _organization.AddSubdivision("Терапия");
+        var model = new SaveActualServiceQuantityDocumentDto
+        {
+            PeriodMonth = new DateOnly(2026, 12, 1),
+            SourceSubdivisionId = source,
+            ProvidedServiceId = _serviceId,
+            Lines = [new() { RecipientSubdivisionId = recipient, Quantity = 1 }]
+        };
+
+        await _service.CreateAsync(model);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _service.CreateAsync(model));
+        Assert.Single(await _dbContext.ActualServiceQuantityDocuments.ToListAsync());
+    }
+
+    [Fact]
+    public async Task UpdateAsync_ReplacesLinesAndKeepsAuditHistory()
+    {
+        var source = _organization.AddSubdivision("Лаборатория");
+        var firstRecipient = _organization.AddSubdivision("Терапия");
+        var secondRecipient = _organization.AddSubdivision("Хирургия");
+        var created = await _service.CreateAsync(
+            new SaveActualServiceQuantityDocumentDto
+            {
+                PeriodMonth = new DateOnly(2026, 11, 1),
+                SourceSubdivisionId = source,
+                ProvidedServiceId = _serviceId,
+                Lines = [new() { RecipientSubdivisionId = firstRecipient, Quantity = 1 }]
+            },
+            createdBy: "Анна Смирнова");
+
+        var updated = await _service.UpdateAsync(
+            created.Id,
+            new SaveActualServiceQuantityDocumentDto
+            {
+                PeriodMonth = new DateOnly(2026, 12, 1),
+                SourceSubdivisionId = source,
+                ProvidedServiceId = _serviceId,
+                Lines = [new() { RecipientSubdivisionId = secondRecipient, Quantity = 3.75m }]
+            },
+            updatedBy: "Борис Иванов");
+
+        Assert.NotNull(updated);
+        Assert.Equal("Анна Смирнова", updated!.CreatedBy);
+        Assert.Equal("Борис Иванов", updated.UpdatedBy);
+        Assert.Equal(3.75m, Assert.Single(updated.Lines).Quantity);
+        Assert.Equal(1, await _dbContext.ActualServiceQuantityLines.CountAsync());
+    }
+
+    [Fact]
+    public async Task Workspace_ReturnsReadyDocumentsCatalogAndFormOptions()
+    {
+        var source = _organization.AddSubdivision("Лаборатория");
+        var recipient = _organization.AddSubdivision("Терапия");
+        var created = await _service.CreateAsync(new SaveActualServiceQuantityDocumentDto
+        {
+            PeriodMonth = new DateOnly(2026, 12, 1),
+            SourceSubdivisionId = source,
+            ProvidedServiceId = _serviceId,
+            Lines = [new() { RecipientSubdivisionId = recipient, Quantity = 1.5m }]
+        });
+        var workspaceService = new ActualServiceQuantityWorkspaceService(
+            _service,
+            _providedServiceService,
+            _organization);
+
+        var workspace = await workspaceService.GetByMonthAsync(2026, 12, null);
+        var form = await workspaceService.GetFormAsync(created.Id, null);
+        var createForm = await workspaceService.GetFormAsync(
+            null,
+            new DateOnly(2026, 12, 1));
+
+        var row = Assert.Single(workspace.Documents);
+        Assert.Equal("КУ000001", row.DocumentNumber);
+        Assert.Equal(1.5m, row.TotalQuantity);
+        Assert.Equal(2, workspace.Services.All.Count);
+        Assert.NotNull(form);
+        Assert.Equal("Диагностика / Анализ крови", Assert.Single(form!.Services).FullPath);
+        Assert.Equal(source, form.SourceSubdivisionId);
+        Assert.Equal(recipient, Assert.Single(form.Lines).RecipientSubdivisionId);
+        Assert.NotNull(createForm);
+        Assert.Equal(_serviceId, createForm!.ProvidedServiceId);
+        Assert.Equal(1, Assert.Single(createForm.Lines).Quantity);
+    }
+
+    [Fact]
+    public async Task DeleteAsync_RemovesDocumentAndLines()
+    {
+        var source = _organization.AddSubdivision("Лаборатория");
+        var recipient = _organization.AddSubdivision("Терапия");
+        var created = await _service.CreateAsync(new SaveActualServiceQuantityDocumentDto
+        {
+            PeriodMonth = new DateOnly(2026, 12, 1),
+            SourceSubdivisionId = source,
+            ProvidedServiceId = _serviceId,
+            Lines = [new() { RecipientSubdivisionId = recipient, Quantity = 1 }]
+        });
+
+        Assert.True(await _service.DeleteAsync(created.Id));
+        Assert.Empty(await _dbContext.ActualServiceQuantityDocuments.ToListAsync());
+        Assert.Empty(await _dbContext.ActualServiceQuantityLines.ToListAsync());
+    }
+
+    private sealed class FakeOrganizationDirectoryClient : IOrganizationDirectoryClient
+    {
+        private readonly Dictionary<int, OrganizationSubdivision> _subdivisions = [];
+
+        public int AddSubdivision(string name)
+        {
+            var id = _subdivisions.Count + 10;
+            _subdivisions[id] = new OrganizationSubdivision(id, name, false);
+            return id;
+        }
+
+        public Task<IReadOnlyList<OrganizationSubdivision>> GetAllSubdivisionsAsync(
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<OrganizationSubdivision>>(
+                _subdivisions.Values.OrderBy(x => x.Name).ToList());
+
+        public Task<IReadOnlyDictionary<int, OrganizationSubdivision>> GetSubdivisionsAsync(
+            IReadOnlyCollection<int> ids,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyDictionary<int, OrganizationSubdivision>>(
+                _subdivisions.Where(x => ids.Contains(x.Key)).ToDictionary(x => x.Key, x => x.Value));
+    }
+}

@@ -21,6 +21,8 @@ ASP.NET Core microservices with EF Core + PostgreSQL, a separate OpenIddict auth
 - `Register.DataAccess` — EF Core model and migrations for the register database
 - `ServiceProvision.Api` — subdivision service-provision document microservice
 - `ServiceProvision.DataAccess` — EF Core model and migrations for the service-provision database
+- `ActualServiceQuantities.Api` — actual service quantities and hierarchical services directory microservice
+- `ActualServiceQuantities.DataAccess` — EF Core model and migrations for the actual service quantities database
 - `Economist.Messaging` — shared integration-event contracts and Kafka topic names
 - `Auth` — separate authentication server based on OpenIddict (OIDC / OAuth 2.0, authorization code + PKCE)
 - `Economist.Data` — application data layer (DTOs, services behind interfaces, DI registration)
@@ -29,6 +31,7 @@ ASP.NET Core microservices with EF Core + PostgreSQL, a separate OpenIddict auth
 - `Articles.Api.Tests` — article cache and invalidation tests (xUnit + EF Core InMemory)
 - `UserSettings.Api.Tests` — user settings isolation and validation tests
 - `ServiceProvision.Api.Tests` — service-provision document and ready form tests
+- `ActualServiceQuantities.Api.Tests` — actual-service document and services directory tests
 - `IncomeExpenses.Api.Tests` — income/expense document, outbox and ready form tests
 - `Economist.slnx` — solution file
 - `Client/` — Vue 3 + Vite web UI (subdivisions, income/expense articles and monthly records), using `@flaticon/flaticon-uicons` regular-rounded icons
@@ -126,6 +129,26 @@ The `Auth` server is a standalone OpenIddict authorization server:
 - Executor and recipient pickers show the five subdivisions used most recently
   and allow searching the complete directory by name.
 
+## Actual service quantities
+
+- `ActualServiceQuantityDocument` records a monthly source subdivision, one
+  provided service, and one or more recipient subdivisions with fractional
+  quantities rounded to four decimal places.
+- A source cannot receive its own services, recipients cannot repeat, and only
+  one document is allowed for the same source, month, and service.
+- `ProvidedServices` is a hierarchical directory of groups and service items.
+  Only service items can be selected in documents; moving groups excludes
+  the moved group and its descendants as possible parents.
+- Services used by documents cannot be deleted or converted into groups.
+- Documents, the services directory, document numbering (`КУ`, document type
+  `5`), and migrations are owned by `ActualServiceQuantities.Api` in the
+  separate `actual_service_quantities` database.
+- The UI calls the service directly through `/actual-service-quantities-api`.
+  Its workspace endpoint returns the monthly list and current services catalog
+  branch together; the independent form endpoint resolves subdivisions through
+  the internal Organization API.
+- The UI at `/actual-service-quantities` combines document and services tabs.
+
 ## Conditionally fixed expenses
 
 - A `ConditionallyFixedExpenseDocument` stores an operation date, one expense
@@ -209,11 +232,11 @@ The `Auth` server is a standalone OpenIddict authorization server:
   number. Counters are persisted per document type in `DocumentIdSequences`.
 - `DocumentNumberService` assigns a human-readable number consisting of a
   two-letter Russian prefix and a six-digit sequence: `ВД`, `ВР`, `УП`, `ХР`, or
-  `ОУ`. Counters are stored per calendar year and prefix, reset on January 1,
+  `ОУ`, `КУ`. Counters are stored per calendar year and prefix, reset on January 1,
   and issued numbers are uniquely registered in `DocumentNumberRegistries`.
 - The `DocumentType` enum currently covers income/expense inputs,
   conditionally fixed expenses, characteristic documents, and subdivision
-  service provision documents.
+  service provision and actual service quantity documents.
 - 64-bit document IDs are serialized as JSON strings so browsers do not lose
   precision after parsing JavaScript numbers.
 
@@ -228,6 +251,7 @@ docker build -t economist-fixed-expenses:dev -f Server/Microservices/FixedExpens
 docker build -t economist-income-expenses:dev -f Server/Microservices/IncomeExpenses/IncomeExpenses.Api/Dockerfile .
 docker build -t economist-register:dev -f Server/Microservices/Register/Register.Api/Dockerfile .
 docker build -t economist-service-provision:dev -f Server/Microservices/ServiceProvision/ServiceProvision.Api/Dockerfile .
+docker build -t economist-actual-service-quantities:dev -f Server/Microservices/ActualServiceQuantities/ActualServiceQuantities.Api/Dockerfile .
 docker build -t economist-client:dev -f Client/Dockerfile Client
 docker compose up -d --no-build
 ```
@@ -239,6 +263,7 @@ docker compose up -d --no-build
 - User settings API: http://localhost:8086
 - Service provision API: http://localhost:8087
 - Income expenses API: http://localhost:8088
+- Actual service quantities API: http://localhost:8089
 - Kafka external bootstrap server: `localhost:9094`
 - Register database: `localhost:5435`
 - Fixed expenses database: `localhost:5436`
@@ -246,6 +271,7 @@ docker compose up -d --no-build
 - User settings database: `localhost:5438`
 - Service provision database: `localhost:5439`
 - Income expenses database: `localhost:5440`
+- Actual service quantities database: `localhost:5441`
 - Auth: http://localhost:8090
 - UI: http://localhost:8081 (nginx serves the SPA and proxies Auth and all microservice prefixes)
 
@@ -275,6 +301,9 @@ cd Server/Microservices/Register/Register.Api && dotnet run
 
 # Fixed expenses microservice (http://localhost:5037)
 cd Server/Microservices/FixedExpenses/FixedExpenses.Api && dotnet run
+
+# Actual service quantities microservice (http://localhost:5042)
+cd Server/Microservices/ActualServiceQuantities/ActualServiceQuantities.Api && dotnet run
 
 # Client (http://localhost:5173)
 cd Client && npm install && npm run dev
@@ -333,6 +362,7 @@ proxies each frontend API prefix to its owning service.
   Vite expose dedicated prefixes such as `/organization-api`,
   `/articles-api`, `/fixed-expenses-api`, `/register-api` and
   `/service-provision-api`, `/income-expenses-api` and `/user-settings-api`.
+  The actual-service document and directory use `/actual-service-quantities-api`.
 - Each screen uses one ready workspace DTO from its owning service. The browser
   does not call internal service APIs or merge reference data from multiple
   services.
@@ -347,6 +377,8 @@ proxies each frontend API prefix to its owning service.
   the internal Organization API.
 - `ServiceProvision.Api` owns service-provision documents and resolves subdivision
   options through the internal Organization API.
+- `ActualServiceQuantities.Api` owns the services hierarchy and actual quantity
+  documents and resolves subdivisions through the internal Organization API.
 - `IncomeExpenses.Api` owns input documents, lines, `ВД`/`ВР` numbering and its
   outbox. It calls Organization and Articles internally for validation and ready
   screen DTOs.

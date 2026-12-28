@@ -6,6 +6,8 @@ const ARTICLES_WORKSPACES = '/articles-api/api/workspaces'
 const FIXED_EXPENSES_WORKSPACES = '/fixed-expenses-api/api/workspaces'
 const REGISTER_WORKSPACES = '/register-api/api/workspaces'
 const SERVICE_PROVISION_WORKSPACES = '/service-provision-api/api/workspaces'
+const ACTUAL_SERVICE_QUANTITIES_WORKSPACES =
+  '/actual-service-quantities-api/api/workspaces'
 
 async function get(baseUrl, path, params = {}) {
   const query = new URLSearchParams()
@@ -94,6 +96,21 @@ export const uiWorkspacesApi = {
 
   getServiceProvisionForm(id = null, periodMonth = null) {
     return get(SERVICE_PROVISION_WORKSPACES, 'subdivision-service-provision/form', {
+      id,
+      periodMonth,
+    })
+  },
+
+  getActualServiceQuantities(year, month, serviceParentId = null) {
+    return get(ACTUAL_SERVICE_QUANTITIES_WORKSPACES, 'actual-service-quantities', {
+      year,
+      month,
+      serviceParentId,
+    })
+  },
+
+  getActualServiceQuantitiesForm(id = null, periodMonth = null) {
+    return get(ACTUAL_SERVICE_QUANTITIES_WORKSPACES, 'actual-service-quantities/form', {
       id,
       periodMonth,
     })

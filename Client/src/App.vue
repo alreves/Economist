@@ -30,6 +30,11 @@ const expenseLinks = [
     label: 'Оказание услуг подразделениям',
     icon: 'fi-rr-handshake',
   },
+  {
+    to: '/actual-service-quantities',
+    label: 'Фактическое количество оказанных услуг',
+    icon: 'fi-rr-clipboard-list',
+  },
   { to: '/income-expenses-items', label: 'Статьи', icon: 'fi-rr-folders' },
 ]
 
@@ -140,14 +145,6 @@ watch(
 
       <div class="sidebar-footer">
         <UserMenu :user="user" />
-        <a
-          class="uicons-credit"
-          href="https://www.flaticon.com/uicons"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Uicons by Flaticon
-        </a>
       </div>
     </aside>
 

@@ -199,20 +199,6 @@ body {
   border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-.uicons-credit {
-  display: block;
-  margin-top: 10px;
-  color: #94a3b8;
-  font-size: 0.68rem;
-  text-align: center;
-  text-decoration: none;
-}
-
-.uicons-credit:hover {
-  color: #e2e8f0;
-  text-decoration: underline;
-}
-
 .auth-box {
   display: flex;
   flex-direction: column;

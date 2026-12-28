@@ -6,6 +6,10 @@
   <Project Path="Shared/Economist.Data/Economist.Data.csproj" />
   <Project Path="Shared/Economist.Data.Tests/Economist.Data.Tests.csproj" />
 
+  <Project Path="Microservices/ActualServiceQuantities/ActualServiceQuantities.Api/ActualServiceQuantities.Api.csproj" />
+  <Project Path="Microservices/ActualServiceQuantities/ActualServiceQuantities.DataAccess/ActualServiceQuantities.DataAccess.csproj" />
+  <Project Path="Microservices/ActualServiceQuantities/ActualServiceQuantities.Api.Tests/ActualServiceQuantities.Api.Tests.csproj" />
+
   <Project Path="Microservices/Articles/Articles.Api/Articles.Api.csproj" />
   <Project Path="Microservices/Articles/Articles.DataAccess/Articles.DataAccess.csproj" />
   <Project Path="Microservices/Articles/Articles.Api.Tests/Articles.Api.Tests.csproj" />

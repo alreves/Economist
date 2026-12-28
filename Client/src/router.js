@@ -7,6 +7,7 @@ import IncomeExpensesView from './views/IncomeExpensesView.vue'
 import IncomeExpensesRegisterView from './views/IncomeExpensesRegisterView.vue'
 import ServiceProvisionView from './views/ServiceProvisionView.vue'
 import ConditionallyFixedExpensesView from './views/ConditionallyFixedExpensesView.vue'
+import ActualServiceQuantitiesView from './views/ActualServiceQuantitiesView.vue'
 import { isAuthenticated, redirectToLogin } from './auth/authStore'
 
 const routes = [
@@ -47,6 +48,12 @@ const routes = [
     name: 'subdivision-service-provision',
     component: ServiceProvisionView,
     meta: { title: 'Оказание услуг подразделениям' },
+  },
+  {
+    path: '/actual-service-quantities',
+    name: 'actual-service-quantities',
+    component: ActualServiceQuantitiesView,
+    meta: { title: 'Фактическое количество оказанных услуг' },
   },
   {
     path: '/conditionally-fixed-expenses',
