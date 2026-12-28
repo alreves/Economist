@@ -1,6 +1,6 @@
 import { authStore, invalidateSession } from '../auth/authStore'
 
-const BASE_URL = '/api/subdivision-task-performance-documents'
+const BASE_URL = '/task-performance-api/api/subdivision-task-performance-documents'
 
 async function request(url, options = {}) {
   const token = authStore.accessToken

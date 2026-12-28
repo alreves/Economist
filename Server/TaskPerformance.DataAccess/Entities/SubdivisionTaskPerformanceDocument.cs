@@ -1,0 +1,27 @@
+namespace TaskPerformance.DataAccess.Entities;
+
+public class SubdivisionTaskPerformanceDocument
+{
+    public ulong Id { get; set; }
+
+    public int ExecutorSubdivisionId { get; set; }
+
+    public string ExecutorSubdivisionName { get; set; } = string.Empty;
+
+    public DateOnly PeriodMonth { get; set; }
+
+    public string DocumentNumber { get; set; } = string.Empty;
+
+    public int DocumentNumberYear { get; set; }
+
+    public DateTime CreatedAt { get; set; }
+
+    public string? CreatedBy { get; set; }
+
+    public DateTime? UpdatedAt { get; set; }
+
+    public string? UpdatedBy { get; set; }
+
+    public ICollection<SubdivisionTaskPerformanceRecipient> Recipients { get; set; } =
+        new List<SubdivisionTaskPerformanceRecipient>();
+}

@@ -26,7 +26,6 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ISubdivisionCharacteristicService, SubdivisionCharacteristicService>();
         services.AddScoped<ISubdivisionCharacteristicDocumentService, SubdivisionCharacteristicDocumentService>();
         services.AddScoped<ISubdivisionCharacteristicRegisterService, SubdivisionCharacteristicRegisterService>();
-        services.AddScoped<ISubdivisionTaskPerformanceDocumentService, SubdivisionTaskPerformanceDocumentService>();
         services.AddScoped<IUserSettingService, UserSettingService>();
         services.AddScoped<IConditionallyFixedExpenseDocumentService, ConditionallyFixedExpenseDocumentService>();
         services.AddScoped<IDocumentIdService, DocumentIdService>();

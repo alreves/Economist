@@ -1,13 +1,13 @@
-using Api.Extensions;
-using Economist.Data.Models;
-using Economist.Data.Services;
 using Microsoft.AspNetCore.Mvc;
+using TaskPerformance.Api.Extensions;
+using TaskPerformance.Api.Models;
+using TaskPerformance.Api.Services;
 
-namespace Api.Controllers;
+namespace TaskPerformance.Api.Controllers;
 
 [ApiController]
 [Route("api/subdivision-task-performance-documents")]
-public class SubdivisionTaskPerformanceDocumentsController : ControllerBase
+public sealed class SubdivisionTaskPerformanceDocumentsController : ControllerBase
 {
     private readonly ISubdivisionTaskPerformanceDocumentService _service;
 
@@ -25,8 +25,7 @@ public class SubdivisionTaskPerformanceDocumentsController : ControllerBase
     {
         try
         {
-            var documents = await _service.GetListByMonthAsync(year, month, cancellationToken);
-            return Ok(documents);
+            return Ok(await _service.GetListByMonthAsync(year, month, cancellationToken));
         }
         catch (ArgumentException ex)
         {
@@ -50,10 +49,7 @@ public class SubdivisionTaskPerformanceDocumentsController : ControllerBase
     {
         try
         {
-            var subdivisions = await _service.GetRecentSubdivisionsAsync(
-                limit,
-                cancellationToken);
-            return Ok(subdivisions);
+            return Ok(await _service.GetRecentSubdivisionsAsync(limit, cancellationToken));
         }
         catch (ArgumentException ex)
         {

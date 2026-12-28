@@ -14,18 +14,15 @@ public class UiWorkspacesController : ControllerBase
     private readonly IOrganizationDirectoryClient _organizationDirectory;
     private readonly IIncomeExpensesItemClient _itemService;
     private readonly IIncomeExpensesInputService _inputService;
-    private readonly ISubdivisionTaskPerformanceDocumentService _taskService;
 
     public UiWorkspacesController(
         IOrganizationDirectoryClient organizationDirectory,
         IIncomeExpensesItemClient itemService,
-        IIncomeExpensesInputService inputService,
-        ISubdivisionTaskPerformanceDocumentService taskService)
+        IIncomeExpensesInputService inputService)
     {
         _organizationDirectory = organizationDirectory;
         _itemService = itemService;
         _inputService = inputService;
-        _taskService = taskService;
     }
 
     [HttpGet("income-expenses")]
@@ -130,104 +127,6 @@ public class UiWorkspacesController : ControllerBase
         });
     }
 
-    [HttpGet("subdivision-task-performance")]
-    public async Task<IActionResult> GetSubdivisionTaskPerformance(
-        [FromQuery] int year,
-        [FromQuery] int month,
-        CancellationToken cancellationToken)
-    {
-        var documents = await _taskService.GetListByMonthAsync(
-            year,
-            month,
-            cancellationToken);
-        return Ok(new { documents });
-    }
-
-    [HttpGet("subdivision-task-performance/form")]
-    public async Task<IActionResult> GetSubdivisionTaskPerformanceForm(
-        [FromQuery] ulong? id,
-        [FromQuery] DateOnly? periodMonth,
-        CancellationToken cancellationToken)
-    {
-        var details = id is null
-            ? null
-            : await _taskService.GetDetailsByIdAsync(id.Value, cancellationToken);
-        if (id is not null && details is null)
-        {
-            return NotFound();
-        }
-
-        var subdivisions = (await _organizationDirectory.GetAllSubdivisionsAsync(
-                cancellationToken))
-            .Where(x => !x.IsFolder)
-            .OrderBy(x => x.Name)
-            .Select(x => new SubdivisionDto
-            {
-                Id = x.Id,
-                Name = x.Name,
-                IsFolder = false
-            })
-            .ToList();
-        var recent = await _taskService.GetRecentSubdivisionsAsync(5, cancellationToken);
-        var recipients = details?.Recipients
-            .OrderBy(x => x.SubdivisionName)
-            .Select(x => new SubdivisionTaskPerformanceFormLineDto
-            {
-                SubdivisionId = x.SubdivisionId,
-                SubdivisionName = x.SubdivisionName
-            })
-            .ToList() ?? [];
-
-        if (details is not null)
-        {
-            EnsureTaskSubdivision(
-                subdivisions,
-                details.ExecutorSubdivisionId,
-                details.ExecutorSubdivisionName);
-            foreach (var recipient in details.Recipients)
-            {
-                EnsureTaskSubdivision(
-                    subdivisions,
-                    recipient.SubdivisionId,
-                    recipient.SubdivisionName);
-            }
-
-            return Ok(new SubdivisionTaskPerformanceDocumentFormDto
-            {
-                Id = details.Id,
-                DocumentNumber = details.DocumentNumber,
-                PeriodMonth = details.PeriodMonth,
-                CreatedBy = details.CreatedBy,
-                UpdatedBy = details.UpdatedBy,
-                ExecutorSubdivisionId = details.ExecutorSubdivisionId,
-                Recipients = recipients,
-                Subdivisions = subdivisions,
-                RecentSubdivisionIds = recent.Select(x => x.Id).ToList()
-            });
-        }
-
-        var executor = subdivisions.FirstOrDefault();
-        var defaultRecipient = subdivisions.FirstOrDefault(x => x.Id != executor?.Id);
-        if (defaultRecipient is not null)
-        {
-            recipients.Add(new SubdivisionTaskPerformanceFormLineDto
-            {
-                SubdivisionId = defaultRecipient.Id,
-                SubdivisionName = defaultRecipient.Name
-            });
-        }
-
-        return Ok(new SubdivisionTaskPerformanceDocumentFormDto
-        {
-            PeriodMonth = periodMonth
-                ?? new DateOnly(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1),
-            ExecutorSubdivisionId = executor?.Id,
-            Recipients = recipients,
-            Subdivisions = subdivisions,
-            RecentSubdivisionIds = recent.Select(x => x.Id).ToList()
-        });
-    }
-
     private static void EnsureInputOption(
         List<IncomeExpensesInputFormOptionDto> options,
         IEnumerable<(int Id, string Name)> required)
@@ -242,22 +141,6 @@ public class UiWorkspacesController : ControllerBase
                     Name = item.Name
                 });
             }
-        }
-    }
-
-    private static void EnsureTaskSubdivision(
-        List<SubdivisionDto> subdivisions,
-        int id,
-        string name)
-    {
-        if (subdivisions.All(x => x.Id != id))
-        {
-            subdivisions.Add(new SubdivisionDto
-            {
-                Id = id,
-                Name = name,
-                IsFolder = false
-            });
         }
     }
 }

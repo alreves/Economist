@@ -1,0 +1,223 @@
+using Microsoft.EntityFrameworkCore;
+using TaskPerformance.Api.Models;
+using TaskPerformance.Api.Organization;
+using TaskPerformance.Api.Services;
+using TaskPerformance.DataAccess;
+
+namespace TaskPerformance.Api.Tests;
+
+public class SubdivisionTaskPerformanceDocumentServiceTests : IDisposable
+{
+    private readonly TaskPerformanceDbContext _dbContext;
+    private readonly FakeOrganizationDirectoryClient _organization = new();
+    private readonly SubdivisionTaskPerformanceDocumentService _service;
+
+    public SubdivisionTaskPerformanceDocumentServiceTests()
+    {
+        var options = new DbContextOptionsBuilder<TaskPerformanceDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        _dbContext = new TaskPerformanceDbContext(options);
+        _service = new SubdivisionTaskPerformanceDocumentService(
+            _dbContext,
+            new DocumentIdService(_dbContext),
+            new DocumentNumberService(_dbContext),
+            _organization);
+    }
+
+    public void Dispose()
+    {
+        _dbContext.Dispose();
+    }
+
+    [Fact]
+    public async Task CreateAsync_PersistsPeriodExecutorAndAllRecipients()
+    {
+        var laboratory = _organization.AddSubdivision("Лаборатория");
+        var therapy = _organization.AddSubdivision("Терапия");
+        var surgery = _organization.AddSubdivision("Хирургия");
+
+        var created = await _service.CreateAsync(
+            new SaveSubdivisionTaskPerformanceDocumentDto
+            {
+                ExecutorSubdivisionId = laboratory,
+                PeriodMonth = new DateOnly(2026, 12, 15),
+                RecipientSubdivisionIds = [therapy, surgery]
+            },
+            createdBy: "Анна Смирнова");
+
+        Assert.StartsWith("ЗД", created.DocumentNumber);
+        Assert.Equal(new DateOnly(2026, 12, 1), created.PeriodMonth);
+        Assert.Equal("Лаборатория", created.ExecutorSubdivisionName);
+        Assert.Equal(2, created.Recipients.Count);
+        Assert.Equal("Анна Смирнова", created.CreatedBy);
+        Assert.Null(created.UpdatedBy);
+    }
+
+    [Fact]
+    public async Task CreateAsync_Throws_WhenExecutorAlreadyHasDocumentForMonth()
+    {
+        var executor = _organization.AddSubdivision("Лаборатория");
+        var recipient = _organization.AddSubdivision("Терапия");
+        var model = new SaveSubdivisionTaskPerformanceDocumentDto
+        {
+            ExecutorSubdivisionId = executor,
+            PeriodMonth = new DateOnly(2026, 12, 1),
+            RecipientSubdivisionIds = [recipient]
+        };
+
+        await _service.CreateAsync(model);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _service.CreateAsync(model));
+        Assert.Single(await _dbContext.SubdivisionTaskPerformanceDocuments.ToListAsync());
+    }
+
+    [Fact]
+    public async Task CreateAsync_Throws_WhenExecutorIsAlsoRecipient()
+    {
+        var executor = _organization.AddSubdivision("Лаборатория");
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            _service.CreateAsync(new SaveSubdivisionTaskPerformanceDocumentDto
+            {
+                ExecutorSubdivisionId = executor,
+                PeriodMonth = new DateOnly(2026, 12, 1),
+                RecipientSubdivisionIds = [executor]
+            }));
+
+        Assert.Empty(await _dbContext.SubdivisionTaskPerformanceDocuments.ToListAsync());
+    }
+
+    [Fact]
+    public async Task UpdateAsync_ReplacesRecipientsAndKeepsAuditHistory()
+    {
+        var executor = _organization.AddSubdivision("Лаборатория");
+        var therapy = _organization.AddSubdivision("Терапия");
+        var surgery = _organization.AddSubdivision("Хирургия");
+        var created = await _service.CreateAsync(
+            new SaveSubdivisionTaskPerformanceDocumentDto
+            {
+                ExecutorSubdivisionId = executor,
+                PeriodMonth = new DateOnly(2026, 11, 1),
+                RecipientSubdivisionIds = [therapy]
+            },
+            createdBy: "Анна Смирнова");
+
+        var updated = await _service.UpdateAsync(
+            created.Id,
+            new SaveSubdivisionTaskPerformanceDocumentDto
+            {
+                ExecutorSubdivisionId = executor,
+                PeriodMonth = new DateOnly(2026, 12, 1),
+                RecipientSubdivisionIds = [surgery]
+            },
+            updatedBy: "Борис Иванов");
+
+        Assert.NotNull(updated);
+        Assert.Equal(surgery, Assert.Single(updated!.Recipients).SubdivisionId);
+        Assert.Equal("Анна Смирнова", updated.CreatedBy);
+        Assert.Equal("Борис Иванов", updated.UpdatedBy);
+        Assert.Equal(1, await _dbContext.SubdivisionTaskPerformanceRecipients.CountAsync());
+    }
+
+    [Fact]
+    public async Task DeleteAsync_RemovesDocumentAndRecipients()
+    {
+        var executor = _organization.AddSubdivision("Лаборатория");
+        var recipient = _organization.AddSubdivision("Терапия");
+        var created = await _service.CreateAsync(new SaveSubdivisionTaskPerformanceDocumentDto
+        {
+            ExecutorSubdivisionId = executor,
+            PeriodMonth = new DateOnly(2026, 12, 1),
+            RecipientSubdivisionIds = [recipient]
+        });
+
+        Assert.True(await _service.DeleteAsync(created.Id));
+        Assert.Empty(await _dbContext.SubdivisionTaskPerformanceDocuments.ToListAsync());
+        Assert.Empty(await _dbContext.SubdivisionTaskPerformanceRecipients.ToListAsync());
+    }
+
+    [Fact]
+    public async Task Workspace_ReturnsReadyListAndFormWithOrganizationData()
+    {
+        var executor = _organization.AddSubdivision("Лаборатория");
+        var recipient = _organization.AddSubdivision("Терапия");
+        var created = await _service.CreateAsync(
+            new SaveSubdivisionTaskPerformanceDocumentDto
+            {
+                ExecutorSubdivisionId = executor,
+                PeriodMonth = new DateOnly(2026, 12, 1),
+                RecipientSubdivisionIds = [recipient]
+            },
+            createdBy: "Анна Смирнова");
+        var workspaceService = new SubdivisionTaskPerformanceWorkspaceService(
+            _service,
+            _organization);
+
+        var workspace = await workspaceService.GetByMonthAsync(2026, 12);
+        var form = await workspaceService.GetFormAsync(created.Id, null);
+
+        Assert.Equal(created.Id, Assert.Single(workspace.Documents).Id);
+        Assert.NotNull(form);
+        Assert.Equal("Анна Смирнова", form!.CreatedBy);
+        Assert.Equal(2, form.Subdivisions.Count);
+        Assert.Equal(recipient, Assert.Single(form.Recipients).SubdivisionId);
+    }
+
+    [Fact]
+    public async Task GetRecentSubdivisionsAsync_ReturnsLatestDistinctActivity()
+    {
+        var laboratory = _organization.AddSubdivision("Лаборатория");
+        var therapy = _organization.AddSubdivision("Терапия");
+        var surgery = _organization.AddSubdivision("Хирургия");
+        var first = await _service.CreateAsync(new SaveSubdivisionTaskPerformanceDocumentDto
+        {
+            ExecutorSubdivisionId = laboratory,
+            PeriodMonth = new DateOnly(2026, 11, 1),
+            RecipientSubdivisionIds = [therapy]
+        });
+        var second = await _service.CreateAsync(new SaveSubdivisionTaskPerformanceDocumentDto
+        {
+            ExecutorSubdivisionId = surgery,
+            PeriodMonth = new DateOnly(2026, 12, 1),
+            RecipientSubdivisionIds = [laboratory]
+        });
+        var firstEntity = await _dbContext.SubdivisionTaskPerformanceDocuments
+            .SingleAsync(x => x.Id == first.Id);
+        var secondEntity = await _dbContext.SubdivisionTaskPerformanceDocuments
+            .SingleAsync(x => x.Id == second.Id);
+        firstEntity.CreatedAt = new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc);
+        secondEntity.CreatedAt = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
+        await _dbContext.SaveChangesAsync();
+
+        var recent = await _service.GetRecentSubdivisionsAsync(2);
+
+        Assert.Equal(2, recent.Count);
+        Assert.Contains(recent, x => x.Id == surgery);
+        Assert.Contains(recent, x => x.Id == laboratory);
+        Assert.DoesNotContain(recent, x => x.Id == therapy);
+    }
+
+    private sealed class FakeOrganizationDirectoryClient : IOrganizationDirectoryClient
+    {
+        private readonly Dictionary<int, OrganizationSubdivision> _subdivisions = [];
+
+        public int AddSubdivision(string name)
+        {
+            var id = _subdivisions.Count + 1;
+            _subdivisions[id] = new OrganizationSubdivision(id, name, false);
+            return id;
+        }
+
+        public Task<IReadOnlyList<OrganizationSubdivision>> GetAllSubdivisionsAsync(
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<OrganizationSubdivision>>(
+                _subdivisions.Values.OrderBy(x => x.Name).ToList());
+
+        public Task<IReadOnlyDictionary<int, OrganizationSubdivision>> GetSubdivisionsAsync(
+            IReadOnlyCollection<int> ids,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyDictionary<int, OrganizationSubdivision>>(
+                _subdivisions.Where(x => ids.Contains(x.Key)).ToDictionary(x => x.Key, x => x.Value));
+    }
+}

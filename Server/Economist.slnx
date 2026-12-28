@@ -12,6 +12,8 @@
   <Project Path="Organization.DataAccess/Organization.DataAccess.csproj" />
   <Project Path="Register.Api/Register.Api.csproj" />
   <Project Path="Register.DataAccess/Register.DataAccess.csproj" />
+  <Project Path="TaskPerformance.Api/TaskPerformance.Api.csproj" />
+  <Project Path="TaskPerformance.DataAccess/TaskPerformance.DataAccess.csproj" />
   <Project Path="UserSettings.Api/UserSettings.Api.csproj" />
   <Project Path="UserSettings.DataAccess/UserSettings.DataAccess.csproj" />
   <Project Path="_Tests/Api.Tests/Api.Tests.csproj" />
@@ -20,5 +22,6 @@
   <Project Path="_Tests/FixedExpenses.Api.Tests/FixedExpenses.Api.Tests.csproj" />
   <Project Path="_Tests/Organization.Api.Tests/Organization.Api.Tests.csproj" />
   <Project Path="_Tests/Register.Api.Tests/Register.Api.Tests.csproj" />
+  <Project Path="_Tests/TaskPerformance.Api.Tests/TaskPerformance.Api.Tests.csproj" />
   <Project Path="_Tests/UserSettings.Api.Tests/UserSettings.Api.Tests.csproj" />
 </Solution>

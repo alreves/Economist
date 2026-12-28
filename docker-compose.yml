@@ -149,6 +149,24 @@ services:
       timeout: 5s
       retries: 10
 
+  task-performance-db:
+    image: postgres:17
+    container_name: economist-task-performance-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: task_performance
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5439:5432"
+    volumes:
+      - economist-task-performance-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d task_performance"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   register:
     build:
       context: .
@@ -250,6 +268,29 @@ services:
     ports:
       - "8086:8080"
 
+  task-performance:
+    build:
+      context: .
+      dockerfile: TaskPerformance.Dockerfile
+    image: economist-task-performance:dev
+    container_name: economist-task-performance
+    restart: unless-stopped
+    depends_on:
+      task-performance-db:
+        condition: service_healthy
+      organization:
+        condition: service_started
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__TaskPerformanceDb: "Host=task-performance-db;Port=5432;Database=task_performance;Username=postgres;Password=postgres"
+      OrganizationService__BaseUrl: "http://organization:8080/"
+      Auth__Authority: "http://auth:8080"
+      Auth__Audience: "economist-api"
+      Auth__Issuer: "http://localhost:8090/"
+      DocumentNumbering__TimeZone: "Europe/Moscow"
+    ports:
+      - "8087:8080"
+
   organization:
     build:
       context: .
@@ -342,6 +383,7 @@ services:
       - articles
       - fixed-expenses
       - register
+      - task-performance
       - user-settings
     ports:
       - "8081:80"
@@ -354,4 +396,5 @@ volumes:
   economist-fixed-expenses-pgdata:
   economist-articles-pgdata:
   economist-user-settings-pgdata:
+  economist-task-performance-pgdata:
 

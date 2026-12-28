@@ -10,7 +10,7 @@ Accept: application/json
 
 ###
 
-GET {{Api_HostAddress}}/api/workspaces/subdivision-task-performance?year=2026&month=12
+GET {{Api_HostAddress}}/api/workspaces/income-expenses/form
 Accept: application/json
 
 ###

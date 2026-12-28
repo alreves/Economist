@@ -5,7 +5,7 @@ ASP.NET Core microservices with EF Core + PostgreSQL, a separate OpenIddict auth
 ## Structure
 
 - `Server/` — .NET solution and projects
-- `Api` — service owning income/expense input documents and task-performance documents
+- `Api` — service owning income/expense input documents
 - `Organization.Api` — organization microservice API (subdivisions, characteristics, their documents and register)
 - `Organization.DataAccess` — EF Core model and migrations for the organization database
 - `Articles.Api` — income/expense articles microservice backed by PostgreSQL and Redis
@@ -16,6 +16,8 @@ ASP.NET Core microservices with EF Core + PostgreSQL, a separate OpenIddict auth
 - `FixedExpenses.DataAccess` — EF Core model and migrations for the fixed expenses database
 - `Register.Api` — income/expenses register microservice and Kafka projection consumer
 - `Register.DataAccess` — EF Core model and migrations for the register database
+- `TaskPerformance.Api` — subdivision task-performance document microservice
+- `TaskPerformance.DataAccess` — EF Core model and migrations for the task-performance database
 - `Economist.Messaging` — shared integration-event contracts and Kafka topic names
 - `Auth` — separate authentication server based on OpenIddict (OIDC / OAuth 2.0, authorization code + PKCE)
 - `Economist.Data` — application data layer (DTOs, services behind interfaces, DI registration)
@@ -23,10 +25,11 @@ ASP.NET Core microservices with EF Core + PostgreSQL, a separate OpenIddict auth
 - `Economist.Data.Tests` — unit tests for services (xUnit + EF Core InMemory)
 - `Articles.Api.Tests` — article cache and invalidation tests (xUnit + EF Core InMemory)
 - `UserSettings.Api.Tests` — user settings isolation and validation tests
+- `TaskPerformance.Api.Tests` — task-performance document and ready form tests
 - `Api.Tests` — API integration tests (WebApplicationFactory)
 - `Economist.slnx` — solution file
 - `Client/` — Vue 3 + Vite web UI (subdivisions, income/expense articles and monthly records)
-- `Dockerfile`, `Auth.Dockerfile`, `Organization.Dockerfile`, `Articles.Dockerfile`, `UserSettings.Dockerfile`, `FixedExpenses.Dockerfile`, `Register.Dockerfile`, `Client/Dockerfile` / `docker-compose.yml` — containerized run with PostgreSQL, Redis and Kafka
+- `Dockerfile`, `Auth.Dockerfile`, `Organization.Dockerfile`, `Articles.Dockerfile`, `UserSettings.Dockerfile`, `FixedExpenses.Dockerfile`, `Register.Dockerfile`, `TaskPerformance.Dockerfile`, `Client/Dockerfile` / `docker-compose.yml` — containerized run with PostgreSQL, Redis and Kafka
 
 ## Authentication
 
@@ -102,6 +105,11 @@ The `Auth` server is a standalone OpenIddict authorization server:
 
 - `SubdivisionTaskPerformanceDocument` records a monthly fact: one executor
   subdivision performed tasks for one or more recipient subdivisions.
+- Documents, recipients, ID allocation and `ЗД` document numbers are owned by
+  `TaskPerformance.Api` in the separate `task_performance` database.
+- The UI calls the service directly through `/task-performance-api`.
+- The service validates and resolves subdivisions through the internal
+  Organization API and returns ready list and edit-form DTOs.
 - The document currently stores only the month, executor, and recipients. It
   does not store task descriptions or amounts.
 - A subdivision cannot be both executor and recipient, and only one document
@@ -216,6 +224,7 @@ docker build -t economist-articles:dev -f Articles.Dockerfile .
 docker build -t economist-user-settings:dev -f UserSettings.Dockerfile .
 docker build -t economist-fixed-expenses:dev -f FixedExpenses.Dockerfile .
 docker build -t economist-register:dev -f Register.Dockerfile .
+docker build -t economist-task-performance:dev -f TaskPerformance.Dockerfile .
 docker build -t economist-client:dev -f Client/Dockerfile Client
 docker compose up -d --no-build
 ```
@@ -226,11 +235,13 @@ docker compose up -d --no-build
 - Fixed expenses API: http://localhost:8084
 - Articles API: http://localhost:8085
 - User settings API: http://localhost:8086
+- Task performance API: http://localhost:8087
 - Kafka external bootstrap server: `localhost:9094`
 - Register database: `localhost:5435`
 - Fixed expenses database: `localhost:5436`
 - Articles database: `localhost:5437`
 - User settings database: `localhost:5438`
+- Task performance database: `localhost:5439`
 - Auth: http://localhost:8090
 - UI: http://localhost:8081 (nginx serves the SPA and proxies main API, Auth and all microservice prefixes)
 
@@ -248,6 +259,9 @@ cd Server/Articles.Api && dotnet run
 
 # User settings microservice (http://localhost:5039)
 cd Server/UserSettings.Api && dotnet run
+
+# Task performance microservice (http://localhost:5040)
+cd Server/TaskPerformance.Api && dotnet run
 
 # Register microservice (http://localhost:5036)
 cd Server/Register.Api && dotnet run
@@ -323,9 +337,10 @@ proxies each frontend API prefix to its owning service.
   resolving organizations and articles internally.
 - `Register.Api` owns register queries and aggregates subdivision options from
   the internal Organization API.
-- `Api` owns only income/expense input documents and subdivision task-performance
-  documents. Its workspace endpoints call Organization and Articles internally
-  when those documents need reference data.
+- `TaskPerformance.Api` owns task-performance documents and resolves subdivision
+  options through the internal Organization API.
+- `Api` owns only income/expense input documents. Its workspace endpoints call
+  Organization and Articles internally when those documents need reference data.
 - Save, update and delete operations remain explicit commands to the owning
   service; document list workspaces remain lightweight and edit forms use
   dedicated self-contained endpoints.
