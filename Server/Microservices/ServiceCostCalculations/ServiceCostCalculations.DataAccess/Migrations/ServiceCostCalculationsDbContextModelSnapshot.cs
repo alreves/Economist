@@ -113,6 +113,11 @@ namespace ServiceCostCalculations.DataAccess.Migrations
                     b.Property<DateOnly>("PeriodMonth")
                         .HasColumnType("date");
 
+                    b.Property<int>("Status")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1);
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -125,7 +130,10 @@ namespace ServiceCostCalculations.DataAccess.Migrations
                     b.HasIndex("PeriodMonth")
                         .IsUnique();
 
-                    b.ToTable("ServiceCostCalculationDocuments", (string)null);
+                    b.ToTable("ServiceCostCalculationDocuments", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ServiceCostCalculationDocuments_Status", "\"Status\" BETWEEN 1 AND 3");
+                        });
                 });
 
             modelBuilder.Entity("ServiceCostCalculations.DataAccess.Entities.ServiceCostCalculationLine", b =>

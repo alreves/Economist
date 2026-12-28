@@ -37,6 +37,12 @@ function formatQuantity(value) {
   return quantityFormatter.format(Number(value) || 0)
 }
 
+function statusClass(name) {
+  if (name === 'В обработке') return 'status-progress'
+  if (name === 'Обработан') return 'status-processed'
+  return 'status-new'
+}
+
 const selectedMonth = ref(currentMonth())
 const calculationDocument = ref(null)
 const loading = ref(false)
@@ -54,6 +60,7 @@ const form = reactive({
   updatedBy: '',
   lines: [],
   totalQuantity: 0,
+  statusName: '',
 })
 let formRequestId = 0
 
@@ -62,7 +69,6 @@ const createActionTitle = computed(() =>
     ? 'Документ за выбранный месяц уже создан'
     : 'Сформировать расчёт стоимости услуг',
 )
-
 async function initialize() {
   loading.value = true
   error.value = ''
@@ -106,6 +112,7 @@ async function openForm(documentId, periodMonth = null) {
   const requestId = ++formRequestId
   editingId.value = documentId
   editingNumber.value = ''
+  form.statusName = ''
   formError.value = ''
   formLoading.value = true
   showForm.value = true
@@ -119,6 +126,7 @@ async function openForm(documentId, periodMonth = null) {
     form.updatedBy = data.updatedBy ?? ''
     form.lines = data.lines
     form.totalQuantity = Number(data.totalQuantity) || 0
+    form.statusName = data.statusName
   } catch (e) {
     if (requestId === formRequestId) {
       formError.value = e.message
@@ -139,6 +147,7 @@ function closeForm() {
   form.updatedBy = ''
   form.lines = []
   form.totalQuantity = 0
+  form.statusName = ''
   formError.value = ''
   formLoading.value = false
 }
@@ -227,6 +236,7 @@ onMounted(initialize)
           <tr>
             <th>Документ</th>
             <th>Месяц</th>
+            <th>Статус</th>
             <th>Строк расчёта</th>
             <th>Итого количества</th>
             <th class="action-column">Действия</th>
@@ -237,6 +247,14 @@ onMounted(initialize)
             <td class="nowrap">{{ calculationDocument.documentNumber }}</td>
             <td class="nowrap period-cell">
               {{ formatPeriod(calculationDocument.periodMonth) }}
+            </td>
+            <td>
+              <span
+                class="status-badge"
+                :class="statusClass(calculationDocument.statusName)"
+              >
+                {{ calculationDocument.statusName }}
+              </span>
             </td>
             <td class="count-cell">{{ calculationDocument.lineCount }}</td>
             <td class="quantity-cell">
@@ -284,9 +302,18 @@ onMounted(initialize)
           aria-labelledby="service-cost-calculation-title"
         >
           <div class="modal-header">
-            <h2 id="service-cost-calculation-title" class="modal-title">
-              {{ editingId === null ? 'Новый расчёт' : `Документ ${editingNumber}` }}
-            </h2>
+            <div class="modal-title-group">
+              <h2 id="service-cost-calculation-title" class="modal-title">
+                {{ editingId === null ? 'Новый расчёт' : `Документ ${editingNumber}` }}
+              </h2>
+              <span
+                v-if="form.statusName"
+                class="status-badge"
+                :class="statusClass(form.statusName)"
+              >
+                {{ form.statusName }}
+              </span>
+            </div>
             <button
               class="icon-button modal-close"
               type="button"
@@ -423,6 +450,31 @@ onMounted(initialize)
   text-align: right;
 }
 
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.status-new {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.status-progress {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.status-processed {
+  background: #dcfce7;
+  color: #166534;
+}
+
 .action-column {
   width: 110px;
 }
@@ -457,6 +509,13 @@ onMounted(initialize)
 
 .modal-header {
   margin-bottom: 16px;
+}
+
+.modal-title-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
 }
 
 .modal-title {
@@ -546,6 +605,10 @@ onMounted(initialize)
   .form-footer {
     align-items: flex-start;
     flex-direction: column;
+  }
+
+  .document-fields {
+    grid-template-columns: 1fr;
   }
 
   .form-footer .actions {

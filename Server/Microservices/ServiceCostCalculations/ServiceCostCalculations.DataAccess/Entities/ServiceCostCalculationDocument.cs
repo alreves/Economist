@@ -10,6 +10,9 @@ public class ServiceCostCalculationDocument
 
     public int DocumentNumberYear { get; set; }
 
+    public ServiceCostCalculationStatus Status { get; set; } =
+        ServiceCostCalculationStatus.New;
+
     public DateTime CreatedAt { get; set; }
 
     public string? CreatedBy { get; set; }

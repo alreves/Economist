@@ -157,6 +157,10 @@ The `Auth` server is a standalone OpenIddict authorization server:
 
 - `ServiceCostCalculationDocument` is the monthly header document for service
   cost calculation and is unique per calendar month.
+- New documents start with status `1 — Новый`. Statuses `2 — В обработке`
+  and `3 — Обработан` are system-managed: the edit form shows the current
+  status without allowing changes, and save/update commands do not accept a
+  status value. The database enforces the `1..3` status range.
 - Creating or recalculating a document snapshots the total actual quantities
   for that month, grouped by source subdivision, provided service, and recipient
   subdivision. Monetary amounts and tariff rules are intentionally not part of

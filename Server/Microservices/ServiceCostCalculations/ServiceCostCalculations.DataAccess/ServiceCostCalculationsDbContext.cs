@@ -29,12 +29,20 @@ public class ServiceCostCalculationsDbContext : DbContext
 
         modelBuilder.Entity<ServiceCostCalculationDocument>(entity =>
         {
-            entity.ToTable("ServiceCostCalculationDocuments");
+            entity.ToTable(
+                "ServiceCostCalculationDocuments",
+                table => table.HasCheckConstraint(
+                    "CK_ServiceCostCalculationDocuments_Status",
+                    "\"Status\" BETWEEN 1 AND 3"));
             entity.HasKey(x => x.Id);
             entity.Property(x => x.Id).ValueGeneratedNever();
             entity.Property(x => x.Id).HasColumnType("numeric(20,0)");
             entity.Property(x => x.PeriodMonth).HasColumnType("date");
             entity.Property(x => x.DocumentNumber).IsRequired().HasMaxLength(12);
+            entity.Property(x => x.Status)
+                .HasConversion<int>()
+                .HasDefaultValue(ServiceCostCalculationStatus.New)
+                .HasSentinel((ServiceCostCalculationStatus)0);
             entity.Property(x => x.CreatedBy).HasMaxLength(200);
             entity.Property(x => x.UpdatedBy).HasMaxLength(200);
             entity.HasIndex(x => x.PeriodMonth).IsUnique();

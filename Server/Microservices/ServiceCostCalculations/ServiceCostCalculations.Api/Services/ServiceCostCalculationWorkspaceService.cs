@@ -1,4 +1,5 @@
 using ServiceCostCalculations.Api.Models;
+using ServiceCostCalculations.DataAccess.Entities;
 
 namespace ServiceCostCalculations.Api.Services;
 
@@ -45,6 +46,8 @@ public sealed class ServiceCostCalculationWorkspaceService
                 PeriodMonth = details.PeriodMonth,
                 CreatedBy = details.CreatedBy,
                 UpdatedBy = details.UpdatedBy,
+                StatusId = details.StatusId,
+                StatusName = details.StatusName,
                 Lines = details.Lines,
                 TotalQuantity = details.TotalQuantity
             };
@@ -55,6 +58,9 @@ public sealed class ServiceCostCalculationWorkspaceService
         {
             PeriodMonth = periodMonth
                 ?? new DateOnly(today.Year, today.Month, 1),
+            StatusId = (int)ServiceCostCalculationStatus.New,
+            StatusName = ServiceCostCalculationStatusCatalog.GetName(
+                ServiceCostCalculationStatus.New),
             Lines = [],
             TotalQuantity = 0
         };

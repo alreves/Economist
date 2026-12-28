@@ -51,6 +51,8 @@ public class ServiceCostCalculationDocumentServiceTests : IDisposable
         Assert.StartsWith("РС", created.DocumentNumber);
         Assert.Equal(DocumentType.ServiceCostCalculationDocument, DocumentIdCodec.GetDocumentType(created.Id));
         Assert.Equal(new DateOnly(2026, 12, 1), created.PeriodMonth);
+        Assert.Equal(1, created.StatusId);
+        Assert.Equal("Новый", created.StatusName);
         Assert.Equal(2, created.Lines.Count);
         Assert.Equal(1.75m, created.Lines.Single(x => x.RecipientSubdivisionId == 11).Quantity);
         Assert.Equal(4.5m, created.TotalQuantity);
@@ -96,13 +98,17 @@ public class ServiceCostCalculationDocumentServiceTests : IDisposable
 
         Assert.NotNull(workspace.Document);
         Assert.Equal(created.Id, workspace.Document!.Id);
+        Assert.Equal("Новый", workspace.Document.StatusName);
         Assert.Equal(1, workspace.Document.LineCount);
         Assert.Equal(3.125m, workspace.Document.TotalQuantity);
         Assert.NotNull(form);
         Assert.Equal("Анна Смирнова", form!.CreatedBy);
+        Assert.Equal(1, form.StatusId);
+        Assert.Equal("Новый", form.StatusName);
         Assert.Equal(3.125m, Assert.Single(form.Lines).Quantity);
         Assert.NotNull(createForm);
         Assert.Equal(new DateOnly(2027, 1, 1), createForm!.PeriodMonth);
+        Assert.Equal(1, createForm.StatusId);
         Assert.Empty(createForm.Lines);
     }
 
@@ -134,6 +140,8 @@ public class ServiceCostCalculationDocumentServiceTests : IDisposable
 
         Assert.NotNull(updated);
         Assert.Equal(new DateOnly(2027, 1, 1), updated!.PeriodMonth);
+        Assert.Equal(1, updated.StatusId);
+        Assert.Equal("Новый", updated.StatusName);
         Assert.Equal(12, Assert.Single(updated.Lines).RecipientSubdivisionId);
         Assert.Equal(2.5m, updated.TotalQuantity);
         Assert.Equal("Анна Смирнова", updated.CreatedBy);

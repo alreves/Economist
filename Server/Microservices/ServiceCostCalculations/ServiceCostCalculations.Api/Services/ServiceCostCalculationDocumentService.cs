@@ -34,18 +34,30 @@ public sealed class ServiceCostCalculationDocumentService
         CancellationToken cancellationToken = default)
     {
         var periodMonth = ValidateMonth(new DateOnly(year, month, 1));
-        return await _dbContext.ServiceCostCalculationDocuments
+        var row = await _dbContext.ServiceCostCalculationDocuments
             .AsNoTracking()
             .Where(x => x.PeriodMonth == periodMonth)
-            .Select(x => new ServiceCostCalculationDocumentListItemDto
+            .Select(x => new
             {
                 Id = x.Id,
                 PeriodMonth = x.PeriodMonth,
                 DocumentNumber = x.DocumentNumber,
+                x.Status,
                 LineCount = x.Lines.Count(),
                 TotalQuantity = x.Lines.Sum(line => line.Quantity)
             })
             .FirstOrDefaultAsync(cancellationToken);
+        return row is null
+            ? null
+            : new ServiceCostCalculationDocumentListItemDto
+            {
+                Id = row.Id,
+                PeriodMonth = row.PeriodMonth,
+                DocumentNumber = row.DocumentNumber,
+                StatusName = ServiceCostCalculationStatusCatalog.GetName(row.Status),
+                LineCount = row.LineCount,
+                TotalQuantity = row.TotalQuantity
+            };
     }
 
     public async Task<ServiceCostCalculationDocumentDto?> GetByIdAsync(
@@ -82,6 +94,7 @@ public sealed class ServiceCostCalculationDocumentService
             PeriodMonth = periodMonth,
             DocumentNumber = number.Number,
             DocumentNumberYear = number.Year,
+            Status = ServiceCostCalculationStatus.New,
             CreatedAt = DateTime.UtcNow,
             CreatedBy = NormalizeActor(createdBy)
         };
@@ -270,6 +283,8 @@ public sealed class ServiceCostCalculationDocumentService
             PeriodMonth = document.PeriodMonth,
             DocumentNumber = document.DocumentNumber,
             DocumentNumberYear = document.DocumentNumberYear,
+            StatusId = (int)document.Status,
+            StatusName = ServiceCostCalculationStatusCatalog.GetName(document.Status),
             Lines = lines,
             TotalQuantity = lines.Sum(x => x.Quantity),
             CreatedAt = document.CreatedAt,
