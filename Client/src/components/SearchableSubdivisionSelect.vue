@@ -202,7 +202,9 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', closeOnOutside
       tabindex="-1"
       aria-label="Открыть список подразделений"
       @click="toggle"
-    ></button>
+    >
+      <i class="fi fi-rr-angle-small-down" aria-hidden="true"></i>
+    </button>
   </div>
 
   <Teleport to="body">
@@ -229,7 +231,11 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', closeOnOutside
           @click="select(item)"
         >
           <span>{{ item.name }}</span>
-          <span v-if="item.id === Number(modelValue)" class="app-select-selected">✓</span>
+          <i
+            v-if="item.id === Number(modelValue)"
+            class="fi fi-rr-check app-select-selected"
+            aria-hidden="true"
+          ></i>
         </button>
         <p v-if="!options.length" class="app-select-empty">Ничего не найдено.</p>
       </div>

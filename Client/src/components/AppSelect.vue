@@ -184,7 +184,9 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', closeOnOutside
       :disabled="disabled"
       aria-label="Открыть список"
       @click="toggle"
-    ></button>
+    >
+      <i class="fi fi-rr-angle-small-down" aria-hidden="true"></i>
+    </button>
   </div>
 
   <Teleport to="body">
@@ -212,12 +214,11 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', closeOnOutside
           @click="selectOption(item)"
         >
           <span>{{ item.label }}</span>
-          <span
+          <i
             v-if="!item.disabled && String(item.value) === String(modelValue)"
-            class="app-select-selected"
-          >
-            ✓
-          </span>
+            class="fi fi-rr-check app-select-selected"
+            aria-hidden="true"
+          ></i>
         </button>
       </div>
     </Transition>

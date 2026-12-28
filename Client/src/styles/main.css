@@ -105,6 +105,9 @@ body {
 }
 
 .menu-group-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
   font-size: 1.15rem;
   line-height: 1;
@@ -174,12 +177,18 @@ body {
 }
 
 .menu-submenu-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 18px;
   flex-shrink: 0;
   text-align: center;
 }
 
 .menu-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 18px;
   text-align: center;
 }
@@ -188,6 +197,20 @@ body {
   margin-top: auto;
   padding: 16px 20px 0;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.uicons-credit {
+  display: block;
+  margin-top: 10px;
+  color: #94a3b8;
+  font-size: 0.68rem;
+  text-align: center;
+  text-decoration: none;
+}
+
+.uicons-credit:hover {
+  color: #e2e8f0;
+  text-decoration: underline;
 }
 
 .auth-box {
@@ -209,8 +232,14 @@ body {
 }
 
 .auth-user {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-size: 0.85rem;
   color: var(--sidebar-text);
+}
+
+.auth-user > span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -331,29 +360,7 @@ button:disabled {
 }
 
 .modal-close {
-  position: relative;
-  font-size: 0 !important;
-  line-height: 0;
-}
-
-.modal-close::before,
-.modal-close::after {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 13px;
-  height: 1.6px;
-  border-radius: 999px;
-  background: currentColor;
-  content: "";
-}
-
-.modal-close::before {
-  transform: translate(-50%, -50%) rotate(45deg);
-}
-
-.modal-close::after {
-  transform: translate(-50%, -50%) rotate(-45deg);
+  font-size: 1.15rem;
 }
 
 .icon-button.danger {
@@ -482,18 +489,13 @@ textarea {
   transform: translateY(-50%);
 }
 
-.app-select-arrow::before {
-  width: 7px;
-  height: 7px;
-  border-right: 1.5px solid currentColor;
-  border-bottom: 1.5px solid currentColor;
-  content: "";
-  transform: translateY(-2px) rotate(45deg);
+.app-select-arrow .fi {
+  font-size: 0.85rem;
   transition: transform 0.15s ease;
 }
 
-.app-select-arrow.open::before {
-  transform: translateY(2px) rotate(225deg);
+.app-select-arrow.open .fi {
+  transform: rotate(180deg);
 }
 
 .app-select-arrow:hover:not(:disabled) {
@@ -552,6 +554,8 @@ textarea {
 }
 
 .app-select-selected {
+  display: inline-flex;
+  align-items: center;
   color: var(--accent);
   font-weight: 700;
 }

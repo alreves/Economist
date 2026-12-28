@@ -31,7 +31,7 @@ ASP.NET Core microservices with EF Core + PostgreSQL, a separate OpenIddict auth
 - `ServiceProvision.Api.Tests` — service-provision document and ready form tests
 - `IncomeExpenses.Api.Tests` — income/expense document, outbox and ready form tests
 - `Economist.slnx` — solution file
-- `Client/` — Vue 3 + Vite web UI (subdivisions, income/expense articles and monthly records)
+- `Client/` — Vue 3 + Vite web UI (subdivisions, income/expense articles and monthly records), using `@flaticon/flaticon-uicons` regular-rounded icons
 - Dockerfiles live beside their owning projects (`Server/Authentication/Auth/Dockerfile`, `Server/Microservices/<Domain>/<Service>.Api/Dockerfile`, `Client/Dockerfile`); `docker-compose.yml` connects them with PostgreSQL, Redis and Kafka
 
 ## Authentication

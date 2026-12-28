@@ -359,7 +359,7 @@ onMounted(initialize)
               :disabled="saving"
               @click="closeForm"
             >
-              ×
+              <i class="fi fi-rr-cross-small" aria-hidden="true"></i>
             </button>
           </div>
 
@@ -404,7 +404,7 @@ onMounted(initialize)
             :disabled="!articleSelectOptions.length || form.lines.length >= 100"
             @click="addLine"
           >
-            ➕
+            <i class="fi fi-rr-add" aria-hidden="true"></i>
           </button>
         </div>
 
@@ -447,7 +447,7 @@ onMounted(initialize)
                     :disabled="form.lines.length === 1"
                     @click="removeLine(index)"
                   >
-                    🗑️
+                    <i class="fi fi-rr-trash" aria-hidden="true"></i>
                   </button>
                 </td>
               </tr>
@@ -515,7 +515,7 @@ onMounted(initialize)
           :disabled="loading"
           @click="openCreate(activeDocumentSection.typeId)"
         >
-          ➕
+          <i class="fi fi-rr-add" aria-hidden="true"></i>
         </button>
       </div>
 
@@ -552,7 +552,7 @@ onMounted(initialize)
                   aria-label="Редактировать ввод"
                   @click="openEdit(input)"
                 >
-                  ✏️
+                  <i class="fi fi-rr-pencil" aria-hidden="true"></i>
                 </button>
                 <button
                   class="icon-button danger"
@@ -561,7 +561,7 @@ onMounted(initialize)
                   aria-label="Удалить ввод"
                   @click="remove(input)"
                 >
-                  🗑️
+                  <i class="fi fi-rr-trash" aria-hidden="true"></i>
                 </button>
               </div>
             </td>

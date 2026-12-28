@@ -159,7 +159,7 @@ onMounted(load)
           aria-label="Создать подразделение"
           @click="openCreateElement"
         >
-          ➕
+          <i class="fi fi-rr-add" aria-hidden="true"></i>
         </button>
         <button
           class="icon-button page-action"
@@ -168,7 +168,7 @@ onMounted(load)
           aria-label="Создать группу"
           @click="openCreateFolder"
         >
-          📁
+          <i class="fi fi-rr-add-folder" aria-hidden="true"></i>
         </button>
       </div>
     </div>
@@ -177,7 +177,7 @@ onMounted(load)
       <button class="crumb-link" type="button" @click="goRoot">Подразделения</button>
       <template v-for="crumb in breadcrumbs" :key="crumb.id">
         <span class="crumb-sep">/</span>
-        <span class="crumb-icon">📁</span>
+        <i class="fi fi-rr-folder crumb-icon" aria-hidden="true"></i>
         <button class="crumb-link" type="button" @click="goToFolder(crumb.id)">
           {{ crumb.name }}
         </button>
@@ -205,7 +205,7 @@ onMounted(load)
           >
             <td>
               <div v-if="item.isFolder" class="folder-cell">
-                <span class="folder-icon">📁</span>
+                <i class="fi fi-rr-folder folder-icon" aria-hidden="true"></i>
                 <button class="folder-link" type="button" @click="openFolder(item)">
                   {{ item.name }}
                 </button>
@@ -223,7 +223,7 @@ onMounted(load)
                     aria-label="Добавить подразделение"
                     @click="openCreate(item.id, false)"
                   >
-                    ➕
+                    <i class="fi fi-rr-add" aria-hidden="true"></i>
                   </button>
                   <button
                     class="icon-button"
@@ -232,7 +232,7 @@ onMounted(load)
                     aria-label="Добавить группу"
                     @click="openCreate(item.id, true)"
                   >
-                    📁
+                    <i class="fi fi-rr-add-folder" aria-hidden="true"></i>
                   </button>
                 </template>
                 <button
@@ -242,7 +242,7 @@ onMounted(load)
                   aria-label="Редактировать"
                   @click="openEdit(item)"
                 >
-                  ✏️
+                  <i class="fi fi-rr-pencil" aria-hidden="true"></i>
                 </button>
                 <button
                   class="icon-button danger"
@@ -251,7 +251,7 @@ onMounted(load)
                   aria-label="Удалить"
                   @click="remove(item)"
                 >
-                  🗑️
+                  <i class="fi fi-rr-trash" aria-hidden="true"></i>
                 </button>
               </div>
             </td>
@@ -284,7 +284,7 @@ onMounted(load)
               :disabled="saving"
               @click="closeForm"
             >
-              ✕
+              <i class="fi fi-rr-cross-small" aria-hidden="true"></i>
             </button>
           </div>
 

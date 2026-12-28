@@ -280,7 +280,7 @@ onMounted(initialize)
         :disabled="loading"
         @click="openCreate"
       >
-        ➕
+        <i class="fi fi-rr-add" aria-hidden="true"></i>
       </button>
     </div>
 
@@ -338,7 +338,7 @@ onMounted(initialize)
                   aria-label="Редактировать документ"
                   @click="openEdit(document)"
                 >
-                  ✏️
+                  <i class="fi fi-rr-pencil" aria-hidden="true"></i>
                 </button>
                 <button
                   class="icon-button danger"
@@ -347,7 +347,7 @@ onMounted(initialize)
                   aria-label="Удалить документ"
                   @click="remove(document)"
                 >
-                  🗑️
+                  <i class="fi fi-rr-trash" aria-hidden="true"></i>
                 </button>
               </div>
             </td>
@@ -382,7 +382,7 @@ onMounted(initialize)
               :disabled="saving"
               @click="closeForm"
             >
-              ✕
+              <i class="fi fi-rr-cross-small" aria-hidden="true"></i>
             </button>
           </div>
 
@@ -445,7 +445,7 @@ onMounted(initialize)
                 :disabled="form.recipients.length >= 100"
                 @click="addRecipient"
               >
-                ➕
+                <i class="fi fi-rr-add" aria-hidden="true"></i>
               </button>
             </div>
 
@@ -478,7 +478,7 @@ onMounted(initialize)
                         :disabled="form.recipients.length === 1"
                         @click="removeRecipient(index)"
                       >
-                        🗑️
+                        <i class="fi fi-rr-trash" aria-hidden="true"></i>
                       </button>
                     </td>
                   </tr>

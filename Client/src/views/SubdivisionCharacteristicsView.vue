@@ -343,7 +343,7 @@ onMounted(initialize)
         aria-label="Создать документ"
         @click="openCreateDocument"
       >
-        ➕
+        <i class="fi fi-rr-add" aria-hidden="true"></i>
       </button>
     </div>
 
@@ -397,7 +397,7 @@ onMounted(initialize)
           aria-label="Создать характеристику"
           @click="openCreateCharacteristic"
         >
-          ➕
+          <i class="fi fi-rr-add" aria-hidden="true"></i>
         </button>
       </div>
 
@@ -431,7 +431,7 @@ onMounted(initialize)
                     aria-label="Редактировать"
                     @click="openEditCharacteristic(item)"
                   >
-                    ✏️
+                    <i class="fi fi-rr-pencil" aria-hidden="true"></i>
                   </button>
                   <button
                     class="icon-button danger"
@@ -440,7 +440,7 @@ onMounted(initialize)
                     aria-label="Удалить"
                     @click="removeCharacteristic(item)"
                   >
-                    🗑️
+                    <i class="fi fi-rr-trash" aria-hidden="true"></i>
                   </button>
                 </div>
               </td>
@@ -489,7 +489,7 @@ onMounted(initialize)
                     aria-label="Редактировать документ"
                     @click="openEditDocument(document)"
                   >
-                    ✏️
+                    <i class="fi fi-rr-pencil" aria-hidden="true"></i>
                   </button>
                   <button
                     class="icon-button danger"
@@ -498,7 +498,7 @@ onMounted(initialize)
                     aria-label="Удалить документ"
                     @click="removeDocument(document)"
                   >
-                    🗑️
+                    <i class="fi fi-rr-trash" aria-hidden="true"></i>
                   </button>
                 </div>
               </td>
@@ -614,7 +614,7 @@ onMounted(initialize)
               :disabled="savingCharacteristic"
               @click="closeCharacteristicForm"
             >
-              ✕
+              <i class="fi fi-rr-cross-small" aria-hidden="true"></i>
             </button>
           </div>
 
@@ -684,7 +684,7 @@ onMounted(initialize)
               :disabled="savingDocument"
               @click="closeDocumentForm"
             >
-              ✕
+              <i class="fi fi-rr-cross-small" aria-hidden="true"></i>
             </button>
           </div>
 
@@ -720,7 +720,7 @@ onMounted(initialize)
                 :disabled="!documentSubdivisionSelectOptions.length || !documentCharacteristicSelectOptions.length || documentForm.lines.length >= 100"
                 @click="addDocumentLine"
               >
-                ➕
+                <i class="fi fi-rr-add" aria-hidden="true"></i>
               </button>
             </div>
 
@@ -770,7 +770,7 @@ onMounted(initialize)
                         :disabled="documentForm.lines.length === 1"
                         @click="removeDocumentLine(index)"
                       >
-                        🗑️
+                        <i class="fi fi-rr-trash" aria-hidden="true"></i>
                       </button>
                     </td>
                   </tr>

@@ -25,7 +25,10 @@ async function signOut() {
 
 <template>
   <div class="auth-box">
-    <span class="auth-user">👤 {{ user.name }}</span>
+    <span class="auth-user">
+      <i class="fi fi-rr-user" aria-hidden="true"></i>
+      <span>{{ user.name }}</span>
+    </span>
     <button type="button" :disabled="signingOut" @click="signOut">
       {{ signingOut ? 'Выход…' : 'Выйти' }}
     </button>

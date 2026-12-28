@@ -7,30 +7,30 @@ import { authStore } from './auth/authStore'
 const route = useRoute()
 
 const menuItems = [
-  { to: '/', label: 'Главная', icon: '📊' },
+  { to: '/', label: 'Главная', icon: 'fi-rr-dashboard' },
 ]
 const organizationLinks = [
-  { to: '/subdivisions', label: 'Подразделения', icon: '🏢' },
-  { to: '/subdivision-characteristics', label: 'Характеристики', icon: '📐' },
+  { to: '/subdivisions', label: 'Подразделения', icon: 'fi-rr-building' },
+  { to: '/subdivision-characteristics', label: 'Характеристики', icon: 'fi-rr-ruler-triangle' },
 ]
 const expenseLinks = [
-  { to: '/income-expenses', label: 'Доходы и расходы', icon: '💰' },
+  { to: '/income-expenses', label: 'Доходы и расходы', icon: 'fi-rr-money-bill-wave' },
   {
     to: '/income-expenses-register',
     label: 'Регистр доходов и расходов',
-    icon: '📒',
+    icon: 'fi-rr-book',
   },
   {
     to: '/conditionally-fixed-expenses',
     label: 'Условно-постоянные расходы',
-    icon: '🧾',
+    icon: 'fi-rr-receipt',
   },
   {
     to: '/subdivision-service-provision',
     label: 'Оказание услуг подразделениям',
-    icon: '🤝',
+    icon: 'fi-rr-handshake',
   },
-  { to: '/income-expenses-items', label: 'Статьи', icon: '🗂️' },
+  { to: '/income-expenses-items', label: 'Статьи', icon: 'fi-rr-folders' },
 ]
 
 const organizationOpen = ref(
@@ -70,7 +70,7 @@ watch(
           class="menu-item"
           exact-active-class="active"
         >
-          <span class="menu-icon">{{ item.icon }}</span>
+          <i class="fi menu-icon" :class="item.icon" aria-hidden="true"></i>
           <span>{{ item.label }}</span>
         </RouterLink>
 
@@ -87,9 +87,9 @@ watch(
             aria-controls="organization-menu"
             @click="organizationOpen = !organizationOpen"
           >
-            <span class="menu-icon">🏢</span>
+            <i class="fi fi-rr-sitemap menu-icon" aria-hidden="true"></i>
             <span class="menu-group-label">Организация</span>
-            <span class="menu-group-arrow" aria-hidden="true">›</span>
+            <i class="fi fi-rr-angle-small-right menu-group-arrow" aria-hidden="true"></i>
           </button>
           <Transition name="menu-submenu">
             <div v-show="organizationOpen" id="organization-menu" class="menu-submenu">
@@ -100,7 +100,7 @@ watch(
                 class="menu-submenu-item"
                 exact-active-class="active"
               >
-                <span class="menu-submenu-icon" aria-hidden="true">{{ item.icon }}</span>
+                <i class="fi menu-submenu-icon" :class="item.icon" aria-hidden="true"></i>
                 <span>{{ item.label }}</span>
               </RouterLink>
             </div>
@@ -117,9 +117,9 @@ watch(
             aria-controls="expenses-menu"
             @click="expenseOpen = !expenseOpen"
           >
-            <span class="menu-icon">💰</span>
+            <i class="fi fi-rr-wallet menu-icon" aria-hidden="true"></i>
             <span class="menu-group-label">Затраты</span>
-            <span class="menu-group-arrow" aria-hidden="true">›</span>
+            <i class="fi fi-rr-angle-small-right menu-group-arrow" aria-hidden="true"></i>
           </button>
           <Transition name="menu-submenu">
             <div v-show="expenseOpen" id="expenses-menu" class="menu-submenu">
@@ -130,7 +130,7 @@ watch(
                 class="menu-submenu-item"
                 exact-active-class="active"
               >
-                <span class="menu-submenu-icon" aria-hidden="true">{{ item.icon }}</span>
+                <i class="fi menu-submenu-icon" :class="item.icon" aria-hidden="true"></i>
                 <span>{{ item.label }}</span>
               </RouterLink>
             </div>
@@ -140,6 +140,14 @@ watch(
 
       <div class="sidebar-footer">
         <UserMenu :user="user" />
+        <a
+          class="uicons-credit"
+          href="https://www.flaticon.com/uicons"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Uicons by Flaticon
+        </a>
       </div>
     </aside>
 
