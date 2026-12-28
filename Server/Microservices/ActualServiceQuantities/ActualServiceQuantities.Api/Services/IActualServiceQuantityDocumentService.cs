@@ -13,6 +13,11 @@ public interface IActualServiceQuantityDocumentService
         ulong id,
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<ActualServiceQuantityMonthTotalDto>> GetMonthTotalsAsync(
+        int year,
+        int month,
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<SubdivisionOptionDto>> GetRecentSubdivisionsAsync(
         int limit = 5,
         CancellationToken cancellationToken = default);

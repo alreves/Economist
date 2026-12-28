@@ -1,0 +1,109 @@
+using Microsoft.AspNetCore.Mvc;
+using ServiceCostCalculations.Api.Extensions;
+using ServiceCostCalculations.Api.Models;
+using ServiceCostCalculations.Api.Services;
+
+namespace ServiceCostCalculations.Api.Controllers;
+
+[ApiController]
+[Route("api/service-cost-calculation-documents")]
+public sealed class ServiceCostCalculationDocumentsController : ControllerBase
+{
+    private readonly IServiceCostCalculationDocumentService _service;
+
+    public ServiceCostCalculationDocumentsController(
+        IServiceCostCalculationDocumentService service)
+    {
+        _service = service;
+    }
+
+    [HttpGet]
+    public async Task<ActionResult<ServiceCostCalculationDocumentListItemDto>> GetByMonth(
+        [FromQuery] int year,
+        [FromQuery] int month,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var document = await _service.GetByMonthAsync(year, month, cancellationToken);
+            return document is null ? NotFound() : Ok(document);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
+    [HttpGet("{id:long}")]
+    public async Task<ActionResult<ServiceCostCalculationDocumentDto>> GetById(
+        ulong id,
+        CancellationToken cancellationToken)
+    {
+        var document = await _service.GetByIdAsync(id, cancellationToken);
+        return document is null ? NotFound() : Ok(document);
+    }
+
+    [HttpPost]
+    public async Task<ActionResult<ServiceCostCalculationDocumentDto>> Create(
+        SaveServiceCostCalculationDocumentDto model,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var created = await _service.CreateAsync(
+                model,
+                cancellationToken,
+                User.GetAuditUserName());
+            return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { error = ex.Message });
+        }
+        catch (HttpRequestException ex)
+        {
+            return StatusCode(
+                StatusCodes.Status502BadGateway,
+                new { error = $"Не удалось получить фактические количества услуг: {ex.Message}" });
+        }
+    }
+
+    [HttpPut("{id:long}")]
+    public async Task<ActionResult<ServiceCostCalculationDocumentDto>> Update(
+        ulong id,
+        SaveServiceCostCalculationDocumentDto model,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var updated = await _service.UpdateAsync(
+                id,
+                model,
+                cancellationToken,
+                User.GetAuditUserName());
+            return updated is null ? NotFound() : Ok(updated);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { error = ex.Message });
+        }
+        catch (HttpRequestException ex)
+        {
+            return StatusCode(
+                StatusCodes.Status502BadGateway,
+                new { error = $"Не удалось получить фактические количества услуг: {ex.Message}" });
+        }
+    }
+
+    [HttpDelete("{id:long}")]
+    public async Task<IActionResult> Delete(ulong id, CancellationToken cancellationToken) =>
+        await _service.DeleteAsync(id, cancellationToken) ? NoContent() : NotFound();
+}

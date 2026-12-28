@@ -196,4 +196,21 @@ public class ActualServiceQuantitiesWorkspaceDto
     public ProvidedServicesWorkspaceDto Services { get; set; } = new();
 }
 
+public class ActualServiceQuantityMonthTotalDto
+{
+    public int SourceSubdivisionId { get; set; }
+
+    public string SourceSubdivisionName { get; set; } = string.Empty;
+
+    public int ProvidedServiceId { get; set; }
+
+    public string ProvidedServiceName { get; set; } = string.Empty;
+
+    public int RecipientSubdivisionId { get; set; }
+
+    public string RecipientSubdivisionName { get; set; } = string.Empty;
+
+    public decimal Quantity { get; set; }
+}
+
 public sealed record DocumentNumberAllocation(string Number, int Year);

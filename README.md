@@ -23,6 +23,8 @@ ASP.NET Core microservices with EF Core + PostgreSQL, a separate OpenIddict auth
 - `ServiceProvision.DataAccess` — EF Core model and migrations for the service-provision database
 - `ActualServiceQuantities.Api` — actual service quantities and hierarchical services directory microservice
 - `ActualServiceQuantities.DataAccess` — EF Core model and migrations for the actual service quantities database
+- `ServiceCostCalculations.Api` — monthly service-cost calculation document microservice
+- `ServiceCostCalculations.DataAccess` — EF Core model and migrations for the service-cost calculations database
 - `Economist.Documents` — shared system-wide `DocumentType` enum and document ID codec
 - `Economist.Messaging` — shared integration-event contracts and Kafka topic names
 - `Auth` — separate authentication server based on OpenIddict (OIDC / OAuth 2.0, authorization code + PKCE)
@@ -33,6 +35,7 @@ ASP.NET Core microservices with EF Core + PostgreSQL, a separate OpenIddict auth
 - `UserSettings.Api.Tests` — user settings isolation and validation tests
 - `ServiceProvision.Api.Tests` — service-provision document and ready form tests
 - `ActualServiceQuantities.Api.Tests` — actual-service document and services directory tests
+- `ServiceCostCalculations.Api.Tests` — monthly cost-calculation document tests
 - `IncomeExpenses.Api.Tests` — income/expense document, outbox and ready form tests
 - `Economist.slnx` — solution file
 - `Client/` — Vue 3 + Vite web UI (subdivisions, income/expense articles and monthly records), using `@flaticon/flaticon-uicons` regular-rounded icons
@@ -150,6 +153,22 @@ The `Auth` server is a standalone OpenIddict authorization server:
   the internal Organization API.
 - The UI at `/actual-service-quantities` combines document and services tabs.
 
+## Service cost calculations
+
+- `ServiceCostCalculationDocument` is the monthly header document for service
+  cost calculation and is unique per calendar month.
+- Creating or recalculating a document snapshots the total actual quantities
+  for that month, grouped by source subdivision, provided service, and recipient
+  subdivision. Monetary amounts and tariff rules are intentionally not part of
+  this initial document stub.
+- Documents and `РС` numbering are owned by `ServiceCostCalculations.Api` in a
+  separate `service_cost_calculations` database. Document type code `6` is used.
+- The service obtains monthly totals from the internal API of
+  `ActualServiceQuantities.Api`, forwarding the authenticated user token, and
+  returns ready list and form DTOs through `/service-cost-calculations-api`.
+- The UI at `/service-cost-calculations` filters by calendar month and allows
+  creating, viewing, recalculating, and deleting the single monthly document.
+
 ## Conditionally fixed expenses
 
 - A `ConditionallyFixedExpenseDocument` stores an operation date, one expense
@@ -231,7 +250,8 @@ The `Auth` server is a standalone OpenIddict authorization server:
   IDs are treated as a bit field rather than a positive sequential number.
 - `Economist.Documents` owns one `DocumentType` enum with system-wide codes:
   `1` income/expense input, `2` conditionally fixed expense, `3` subdivision
-  characteristic, `4` service provision, and `5` actual service quantity.
+  characteristic, `4` service provision, `5` actual service quantity, and `6`
+  service cost calculation.
   Every service reuses this enum and the shared `DocumentIdCodec` for
   composing and parsing IDs.
 - `DocumentIdService` allocates local sequence values, while `DocumentIdCodec`
@@ -239,7 +259,7 @@ The `Auth` server is a standalone OpenIddict authorization server:
   in `DocumentIdSequences`.
 - `DocumentNumberService` assigns a human-readable number consisting of a
   two-letter Russian prefix and a six-digit sequence: `ВД`, `ВР`, `УП`, `ХР`, or
-  `ОУ`, `КУ`. Counters are stored per calendar year and prefix, reset on January 1,
+  `ОУ`, `КУ`, `РС`. Counters are stored per calendar year and prefix, reset on January 1,
   and issued numbers are uniquely registered in `DocumentNumberRegistries`.
 - 64-bit document IDs are serialized as JSON strings so browsers do not lose
   precision after parsing JavaScript numbers.
@@ -256,6 +276,7 @@ docker build -t economist-income-expenses:dev -f Server/Microservices/IncomeExpe
 docker build -t economist-register:dev -f Server/Microservices/Register/Register.Api/Dockerfile .
 docker build -t economist-service-provision:dev -f Server/Microservices/ServiceProvision/ServiceProvision.Api/Dockerfile .
 docker build -t economist-actual-service-quantities:dev -f Server/Microservices/ActualServiceQuantities/ActualServiceQuantities.Api/Dockerfile .
+docker build -t economist-service-cost-calculations:dev -f Server/Microservices/ServiceCostCalculations/ServiceCostCalculations.Api/Dockerfile .
 docker build -t economist-client:dev -f Client/Dockerfile Client
 docker compose up -d --no-build
 ```
@@ -268,6 +289,7 @@ docker compose up -d --no-build
 - Service provision API: http://localhost:8087
 - Income expenses API: http://localhost:8088
 - Actual service quantities API: http://localhost:8089
+- Service cost calculations API: http://localhost:8091
 - Kafka external bootstrap server: `localhost:9094`
 - Register database: `localhost:5435`
 - Fixed expenses database: `localhost:5436`
@@ -276,6 +298,7 @@ docker compose up -d --no-build
 - Service provision database: `localhost:5439`
 - Income expenses database: `localhost:5440`
 - Actual service quantities database: `localhost:5441`
+- Service cost calculations database: `localhost:5442`
 - Auth: http://localhost:8090
 - UI: http://localhost:8081 (nginx serves the SPA and proxies Auth and all microservice prefixes)
 
@@ -308,6 +331,9 @@ cd Server/Microservices/FixedExpenses/FixedExpenses.Api && dotnet run
 
 # Actual service quantities microservice (http://localhost:5042)
 cd Server/Microservices/ActualServiceQuantities/ActualServiceQuantities.Api && dotnet run
+
+# Service cost calculations microservice (http://localhost:5043)
+cd Server/Microservices/ServiceCostCalculations/ServiceCostCalculations.Api && dotnet run
 
 # Client (http://localhost:5173)
 cd Client && npm install && npm run dev
@@ -367,6 +393,7 @@ proxies each frontend API prefix to its owning service.
   `/articles-api`, `/fixed-expenses-api`, `/register-api` and
   `/service-provision-api`, `/income-expenses-api` and `/user-settings-api`.
   The actual-service document and directory use `/actual-service-quantities-api`.
+  Service cost calculations use `/service-cost-calculations-api`.
 - Each screen uses one ready workspace DTO from its owning service. The browser
   does not call internal service APIs or merge reference data from multiple
   services.
@@ -383,6 +410,8 @@ proxies each frontend API prefix to its owning service.
   options through the internal Organization API.
 - `ActualServiceQuantities.Api` owns the services hierarchy and actual quantity
   documents and resolves subdivisions through the internal Organization API.
+- `ServiceCostCalculations.Api` owns monthly calculation documents and obtains
+  monthly totals from the internal Actual Service Quantities API.
 - `IncomeExpenses.Api` owns input documents, lines, `ВД`/`ВР` numbering and its
   outbox. It calls Organization and Articles internally for validation and ready
   screen DTOs.

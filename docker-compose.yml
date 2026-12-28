@@ -185,6 +185,24 @@ services:
       timeout: 5s
       retries: 10
 
+  service-cost-calculations-db:
+    image: postgres:17
+    container_name: economist-service-cost-calculations-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: service_cost_calculations
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5442:5432"
+    volumes:
+      - economist-service-cost-calculations-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d service_cost_calculations"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   income-expenses-db:
     image: postgres:17
     container_name: economist-income-expenses-db
@@ -350,6 +368,29 @@ services:
     ports:
       - "8089:8080"
 
+  service-cost-calculations:
+    build:
+      context: .
+      dockerfile: Server/Microservices/ServiceCostCalculations/ServiceCostCalculations.Api/Dockerfile
+    image: economist-service-cost-calculations:dev
+    container_name: economist-service-cost-calculations
+    restart: unless-stopped
+    depends_on:
+      service-cost-calculations-db:
+        condition: service_healthy
+      actual-service-quantities:
+        condition: service_started
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__ServiceCostCalculationsDb: "Host=service-cost-calculations-db;Port=5432;Database=service_cost_calculations;Username=postgres;Password=postgres"
+      ActualServiceQuantitiesService__BaseUrl: "http://actual-service-quantities:8080/"
+      Auth__Authority: "http://auth:8080"
+      Auth__Audience: "economist-api"
+      Auth__Issuer: "http://localhost:8090/"
+      DocumentNumbering__TimeZone: "Europe/Moscow"
+    ports:
+      - "8091:8080"
+
   income-expenses:
     build:
       context: .
@@ -442,6 +483,7 @@ services:
       - register
       - service-provision
       - actual-service-quantities
+      - service-cost-calculations
       - income-expenses
       - user-settings
     ports:
@@ -457,5 +499,6 @@ volumes:
   economist-user-settings-pgdata:
   economist-service-provision-pgdata:
   economist-actual-service-quantities-pgdata:
+  economist-service-cost-calculations-pgdata:
   economist-income-expenses-pgdata:
 

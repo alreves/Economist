@@ -41,6 +41,7 @@ public class DocumentNumberService : IDocumentNumberService
             DocumentType.SubdivisionCharacteristicDocument => "ХР",
             DocumentType.SubdivisionServiceProvisionDocument => "ОУ",
             DocumentType.ActualServiceQuantityDocument => "КУ",
+            DocumentType.ServiceCostCalculationDocument => "РС",
             _ => throw new ArgumentException("Тип документа указан неверно.", nameof(documentType))
         };
     }

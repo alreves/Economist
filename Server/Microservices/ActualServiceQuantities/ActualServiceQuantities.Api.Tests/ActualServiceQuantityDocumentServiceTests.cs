@@ -183,6 +183,7 @@ public class ActualServiceQuantityDocumentServiceTests : IDisposable
 
         var workspace = await workspaceService.GetByMonthAsync(2026, 12, null);
         var form = await workspaceService.GetFormAsync(created.Id, null);
+        var monthTotals = await _service.GetMonthTotalsAsync(2026, 12);
         var createForm = await workspaceService.GetFormAsync(
             null,
             new DateOnly(2026, 12, 1));
@@ -190,6 +191,10 @@ public class ActualServiceQuantityDocumentServiceTests : IDisposable
         var row = Assert.Single(workspace.Documents);
         Assert.Equal("КУ000001", row.DocumentNumber);
         Assert.Equal(1.5m, row.TotalQuantity);
+        var total = Assert.Single(monthTotals);
+        Assert.Equal(source, total.SourceSubdivisionId);
+        Assert.Equal(recipient, total.RecipientSubdivisionId);
+        Assert.Equal(1.5m, total.Quantity);
         Assert.Equal(2, workspace.Services.All.Count);
         Assert.NotNull(form);
         Assert.Equal("Диагностика / Анализ крови", Assert.Single(form!.Services).FullPath);

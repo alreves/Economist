@@ -26,24 +26,30 @@ body {
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color: var(--text);
   background: var(--bg);
+  overflow: hidden;
 }
 
 .app {
   display: flex;
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
 }
 
 .sidebar {
   width: 220px;
+  height: 100%;
   flex-shrink: 0;
   background: var(--sidebar-bg);
   color: var(--sidebar-text);
   display: flex;
   flex-direction: column;
   padding: 16px 0;
+  overflow: hidden;
 }
 
 .brand {
+  flex-shrink: 0;
   font-size: 1.25rem;
   font-weight: 700;
   padding: 0 20px 16px;
@@ -52,8 +58,12 @@ body {
 
 .menu {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 2px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .menu-item {
@@ -194,6 +204,7 @@ body {
 }
 
 .sidebar-footer {
+  flex-shrink: 0;
   margin-top: auto;
   padding: 16px 20px 0;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
@@ -245,8 +256,12 @@ body {
 
 .content {
   flex: 1;
+  height: 100%;
   padding: 28px 32px;
   min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .page-header {

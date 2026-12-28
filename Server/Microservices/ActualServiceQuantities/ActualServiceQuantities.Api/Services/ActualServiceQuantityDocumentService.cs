@@ -65,6 +65,33 @@ public sealed class ActualServiceQuantityDocumentService
         return document is null ? null : MapToDto(document);
     }
 
+    public async Task<IReadOnlyList<ActualServiceQuantityMonthTotalDto>> GetMonthTotalsAsync(
+        int year,
+        int month,
+        CancellationToken cancellationToken = default)
+    {
+        ValidateMonth(year, month);
+        var periodMonth = new DateOnly(year, month, 1);
+        return await (
+                from document in _dbContext.ActualServiceQuantityDocuments.AsNoTracking()
+                where document.PeriodMonth == periodMonth
+                from line in document.Lines
+                select new ActualServiceQuantityMonthTotalDto
+                {
+                    SourceSubdivisionId = document.SourceSubdivisionId,
+                    SourceSubdivisionName = document.SourceSubdivisionName,
+                    ProvidedServiceId = document.ProvidedServiceId,
+                    ProvidedServiceName = document.ProvidedServiceName,
+                    RecipientSubdivisionId = line.RecipientSubdivisionId,
+                    RecipientSubdivisionName = line.RecipientSubdivisionName,
+                    Quantity = line.Quantity
+                })
+            .OrderBy(x => x.SourceSubdivisionName)
+            .ThenBy(x => x.ProvidedServiceName)
+            .ThenBy(x => x.RecipientSubdivisionName)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlyList<SubdivisionOptionDto>> GetRecentSubdivisionsAsync(
         int limit = 5,
         CancellationToken cancellationToken = default)

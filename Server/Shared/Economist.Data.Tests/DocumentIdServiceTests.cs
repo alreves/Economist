@@ -80,6 +80,7 @@ public class DocumentIdServiceTests : IDisposable
         Assert.Equal(3, (int)DocumentType.SubdivisionCharacteristicDocument);
         Assert.Equal(4, (int)DocumentType.SubdivisionServiceProvisionDocument);
         Assert.Equal(5, (int)DocumentType.ActualServiceQuantityDocument);
+        Assert.Equal(6, (int)DocumentType.ServiceCostCalculationDocument);
     }
 
     [Fact]

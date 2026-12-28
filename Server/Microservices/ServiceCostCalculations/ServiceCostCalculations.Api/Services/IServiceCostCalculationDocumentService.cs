@@ -1,0 +1,30 @@
+using ServiceCostCalculations.Api.Models;
+
+namespace ServiceCostCalculations.Api.Services;
+
+public interface IServiceCostCalculationDocumentService
+{
+    Task<ServiceCostCalculationDocumentListItemDto?> GetByMonthAsync(
+        int year,
+        int month,
+        CancellationToken cancellationToken = default);
+
+    Task<ServiceCostCalculationDocumentDto?> GetByIdAsync(
+        ulong id,
+        CancellationToken cancellationToken = default);
+
+    Task<ServiceCostCalculationDocumentDto> CreateAsync(
+        SaveServiceCostCalculationDocumentDto model,
+        CancellationToken cancellationToken = default,
+        string? createdBy = null);
+
+    Task<ServiceCostCalculationDocumentDto?> UpdateAsync(
+        ulong id,
+        SaveServiceCostCalculationDocumentDto model,
+        CancellationToken cancellationToken = default,
+        string? updatedBy = null);
+
+    Task<bool> DeleteAsync(
+        ulong id,
+        CancellationToken cancellationToken = default);
+}

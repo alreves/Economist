@@ -54,6 +54,9 @@ public class DocumentNumberServiceTests : IDisposable
         var actualServiceQuantity = await _service.CreateDocumentNumberAsync(
             7,
             DocumentType.ActualServiceQuantityDocument);
+        var serviceCostCalculation = await _service.CreateDocumentNumberAsync(
+            8,
+            DocumentType.ServiceCostCalculationDocument);
 
         Assert.Equal("ВД000001", incomeFirst.Number);
         Assert.Equal("ВД000002", incomeSecond.Number);
@@ -62,6 +65,7 @@ public class DocumentNumberServiceTests : IDisposable
         Assert.Equal("ХР000001", characteristic.Number);
         Assert.Equal("ОУ000001", task.Number);
         Assert.Equal("КУ000001", actualServiceQuantity.Number);
+        Assert.Equal("РС000001", serviceCostCalculation.Number);
         Assert.All(
             new[]
             {
@@ -71,7 +75,8 @@ public class DocumentNumberServiceTests : IDisposable
                 fixedExpense,
                 characteristic,
                 task,
-                actualServiceQuantity
+                actualServiceQuantity,
+                serviceCostCalculation
             },
             item => Assert.Equal(2026, item.Year));
     }

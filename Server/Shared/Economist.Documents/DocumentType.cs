@@ -6,5 +6,6 @@ public enum DocumentType
     ConditionallyFixedExpense = 2,
     SubdivisionCharacteristicDocument = 3,
     SubdivisionServiceProvisionDocument = 4,
-    ActualServiceQuantityDocument = 5
+    ActualServiceQuantityDocument = 5,
+    ServiceCostCalculationDocument = 6
 }
