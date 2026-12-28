@@ -4,6 +4,7 @@ ENV ASPNETCORE_URLS=http://+:8080 DOTNET_RUNNING_IN_CONTAINER=true
 
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
+COPY Directory.Build.props Directory.Packages.props ./
 COPY Server/Economist.slnx Server/
 COPY Server/Shared/Economist.Documents/Economist.Documents.csproj Server/Shared/Economist.Documents/
 COPY Server/Microservices/ActualServiceQuantities/ActualServiceQuantities.Api/ActualServiceQuantities.Api.csproj Server/Microservices/ActualServiceQuantities/ActualServiceQuantities.Api/
