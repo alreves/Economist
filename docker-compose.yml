@@ -363,26 +363,6 @@ services:
     ports:
       - "8082:8080"
 
-  api:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    image: economist-api:dev
-    container_name: economist-api
-    restart: unless-stopped
-    depends_on:
-      db:
-        condition: service_healthy
-    environment:
-      ASPNETCORE_ENVIRONMENT: Development
-      ConnectionStrings__EconomistDb: "Host=db;Port=5432;Database=economist;Username=postgres;Password=postgres"
-      Auth__Authority: "http://auth:8080"
-      Auth__Audience: "economist-api"
-      Auth__Issuer: "http://localhost:8090/"
-      DocumentNumbering__TimeZone: "Europe/Moscow"
-    ports:
-      - "8080:8080"
-
   auth:
     build:
       context: .
@@ -414,7 +394,6 @@ services:
     container_name: economist-client
     restart: unless-stopped
     depends_on:
-      - api
       - auth
       - organization
       - articles

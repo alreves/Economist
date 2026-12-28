@@ -5,14 +5,14 @@ ENV ASPNETCORE_URLS=http://+:8080 DOTNET_RUNNING_IN_CONTAINER=true
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 COPY Server/Economist.slnx Server/
-COPY Server/Register.Api/Register.Api.csproj Server/Register.Api/
-COPY Server/Register.DataAccess/Register.DataAccess.csproj Server/Register.DataAccess/
-COPY Server/Economist.Messaging/Economist.Messaging.csproj Server/Economist.Messaging/
-RUN dotnet restore Server/Register.Api/Register.Api.csproj
-COPY Server/Register.Api Server/Register.Api
-COPY Server/Register.DataAccess Server/Register.DataAccess
-COPY Server/Economist.Messaging Server/Economist.Messaging
-RUN dotnet publish Server/Register.Api/Register.Api.csproj -c Release -o /app/publish /p:UseAppHost=false
+COPY Server/Microservices/Register/Register.Api/Register.Api.csproj Server/Microservices/Register/Register.Api/
+COPY Server/Microservices/Register/Register.DataAccess/Register.DataAccess.csproj Server/Microservices/Register/Register.DataAccess/
+COPY Server/Shared/Economist.Messaging/Economist.Messaging.csproj Server/Shared/Economist.Messaging/
+RUN dotnet restore Server/Microservices/Register/Register.Api/Register.Api.csproj
+COPY Server/Microservices/Register/Register.Api Server/Microservices/Register/Register.Api
+COPY Server/Microservices/Register/Register.DataAccess Server/Microservices/Register/Register.DataAccess
+COPY Server/Shared/Economist.Messaging Server/Shared/Economist.Messaging
+RUN dotnet publish Server/Microservices/Register/Register.Api/Register.Api.csproj -c Release -o /app/publish /p:UseAppHost=false
 
 FROM runtime AS final
 WORKDIR /app

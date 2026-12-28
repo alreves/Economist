@@ -12,15 +12,17 @@
     <PackageReference Include="KafkaFlow.Extensions.Hosting" Version="4.2.0" />
     <PackageReference Include="KafkaFlow.LogHandler.Microsoft" Version="4.2.0" />
     <PackageReference Include="KafkaFlow.Microsoft.DependencyInjection" Version="4.2.0" />
-    <PackageReference Include="KafkaFlow.Serializer.JsonCore" Version="4.2.0" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.6">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
-    <ProjectReference Include="..\Economist.Messaging\Economist.Messaging.csproj" />
-    <ProjectReference Include="..\Register.DataAccess\Register.DataAccess.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Shared\Economist.Messaging\Economist.Messaging.csproj" />
+    <ProjectReference Include="..\FixedExpenses.DataAccess\FixedExpenses.DataAccess.csproj" />
   </ItemGroup>
 
 </Project>

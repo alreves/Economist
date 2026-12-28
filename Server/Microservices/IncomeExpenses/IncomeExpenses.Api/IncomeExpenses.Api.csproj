@@ -21,8 +21,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Economist.Messaging\Economist.Messaging.csproj" />
-    <ProjectReference Include="..\FixedExpenses.DataAccess\FixedExpenses.DataAccess.csproj" />
+    <ProjectReference Include="..\..\..\Shared\Economist.Messaging\Economist.Messaging.csproj" />
+    <ProjectReference Include="..\IncomeExpenses.DataAccess\IncomeExpenses.DataAccess.csproj" />
   </ItemGroup>
 
 </Project>

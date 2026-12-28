@@ -121,14 +121,6 @@ export default defineConfig({
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/income-expenses-api/, ''),
       },
-      '/api': {
-        target: 'http://localhost:5033',
-        changeOrigin: true,
-      },
-      '/health': {
-        target: 'http://localhost:5033',
-        changeOrigin: true,
-      },
     },
   },
 })

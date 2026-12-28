@@ -8,13 +8,13 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
 COPY Server/Economist.slnx Server/
-COPY Server/Auth/Auth.csproj Server/Auth/
+COPY Server/Authentication/Auth/Auth.csproj Server/Authentication/Auth/
 
-RUN dotnet restore Server/Auth/Auth.csproj
+RUN dotnet restore Server/Authentication/Auth/Auth.csproj
 
 COPY . .
 
-RUN dotnet publish Server/Auth/Auth.csproj -c Release -o /app/publish /p:UseAppHost=false
+RUN dotnet publish Server/Authentication/Auth/Auth.csproj -c Release -o /app/publish /p:UseAppHost=false
 
 FROM runtime AS final
 WORKDIR /app

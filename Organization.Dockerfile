@@ -8,15 +8,15 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
 COPY Server/Economist.slnx Server/
-COPY Server/Organization.Api/Organization.Api.csproj Server/Organization.Api/
-COPY Server/Organization.DataAccess/Organization.DataAccess.csproj Server/Organization.DataAccess/
+COPY Server/Microservices/Organization/Organization.Api/Organization.Api.csproj Server/Microservices/Organization/Organization.Api/
+COPY Server/Microservices/Organization/Organization.DataAccess/Organization.DataAccess.csproj Server/Microservices/Organization/Organization.DataAccess/
 
-RUN dotnet restore Server/Organization.Api/Organization.Api.csproj
+RUN dotnet restore Server/Microservices/Organization/Organization.Api/Organization.Api.csproj
 
-COPY Server/Organization.Api Server/Organization.Api
-COPY Server/Organization.DataAccess Server/Organization.DataAccess
+COPY Server/Microservices/Organization/Organization.Api Server/Microservices/Organization/Organization.Api
+COPY Server/Microservices/Organization/Organization.DataAccess Server/Microservices/Organization/Organization.DataAccess
 
-RUN dotnet publish Server/Organization.Api/Organization.Api.csproj -c Release -o /app/publish /p:UseAppHost=false
+RUN dotnet publish Server/Microservices/Organization/Organization.Api/Organization.Api.csproj -c Release -o /app/publish /p:UseAppHost=false
 
 FROM runtime AS final
 WORKDIR /app

@@ -20,7 +20,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\UserSettings.Api\UserSettings.Api.csproj" />
+    <ProjectReference Include="..\UserSettings.Api\UserSettings.Api.csproj" />
   </ItemGroup>
 
 </Project>

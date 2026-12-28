@@ -4,8 +4,9 @@ ASP.NET Core microservices with EF Core + PostgreSQL, a separate OpenIddict auth
 
 ## Structure
 
-- `Server/` — .NET solution and projects
-- `Api` — legacy rollback host; active business APIs now live in owning microservices
+- `Server/` — .NET solution grouped into `Authentication`, `Shared` and `Microservices/<Domain>`
+- `Server/Shared` — common messaging, legacy data layer and shared tests
+- `Server/Microservices` — domain folders containing each API, its DataAccess project and tests
 - `Organization.Api` — organization microservice API (subdivisions, characteristics, their documents and register)
 - `Organization.DataAccess` — EF Core model and migrations for the organization database
 - `Articles.Api` — income/expense articles microservice backed by PostgreSQL and Redis
@@ -29,10 +30,9 @@ ASP.NET Core microservices with EF Core + PostgreSQL, a separate OpenIddict auth
 - `UserSettings.Api.Tests` — user settings isolation and validation tests
 - `TaskPerformance.Api.Tests` — task-performance document and ready form tests
 - `IncomeExpenses.Api.Tests` — income/expense document, outbox and ready form tests
-- `Api.Tests` — API integration tests (WebApplicationFactory)
 - `Economist.slnx` — solution file
 - `Client/` — Vue 3 + Vite web UI (subdivisions, income/expense articles and monthly records)
-- `Dockerfile`, `Auth.Dockerfile`, `Organization.Dockerfile`, `Articles.Dockerfile`, `UserSettings.Dockerfile`, `FixedExpenses.Dockerfile`, `IncomeExpenses.Dockerfile`, `Register.Dockerfile`, `TaskPerformance.Dockerfile`, `Client/Dockerfile` / `docker-compose.yml` — containerized run with PostgreSQL, Redis and Kafka
+- `Auth.Dockerfile`, `Organization.Dockerfile`, `Articles.Dockerfile`, `UserSettings.Dockerfile`, `FixedExpenses.Dockerfile`, `IncomeExpenses.Dockerfile`, `Register.Dockerfile`, `TaskPerformance.Dockerfile`, `Client/Dockerfile` / `docker-compose.yml` — containerized run with PostgreSQL, Redis and Kafka
 
 ## Authentication
 
@@ -190,8 +190,7 @@ The `Auth` server is a standalone OpenIddict authorization server:
   the source message is completed only after the dead-letter record is
   persisted.
 - `IncomeExpenses.Api` and `FixedExpenses.Api` own transactional outboxes in
-  their respective databases. The legacy main API no longer publishes active
-  document events after extraction.
+  their respective databases.
 - The UI reads the register from `Register.Api` through `/register-api`.
   `Register.Api` calls the internal Organization API and returns the complete
   screen DTO with entries and subdivision options.
@@ -218,7 +217,6 @@ The `Auth` server is a standalone OpenIddict authorization server:
 ## Docker
 
 ```bash
-docker build -t economist-api:dev -f Dockerfile .
 docker build -t economist-auth:dev -f Auth.Dockerfile .
 docker build -t economist-organization:dev -f Organization.Dockerfile .
 docker build -t economist-articles:dev -f Articles.Dockerfile .
@@ -231,7 +229,6 @@ docker build -t economist-client:dev -f Client/Dockerfile Client
 docker compose up -d --no-build
 ```
 
-- API: http://localhost:8080 (OpenAPI at http://localhost:8080/openapi/v1.json in Development)
 - Organization API: http://localhost:8082
 - Register API: http://localhost:8083
 - Fixed expenses API: http://localhost:8084
@@ -247,37 +244,34 @@ docker compose up -d --no-build
 - Task performance database: `localhost:5439`
 - Income expenses database: `localhost:5440`
 - Auth: http://localhost:8090
-- UI: http://localhost:8081 (nginx serves the SPA and proxies main API, Auth and all microservice prefixes)
+- UI: http://localhost:8081 (nginx serves the SPA and proxies Auth and all microservice prefixes)
 
 ## Run locally
 
 ```bash
 # Auth server (http://localhost:5034)
-cd Server/Auth && dotnet run
+cd Server/Authentication/Auth && dotnet run
 
 # Organization microservice (http://localhost:5035)
-cd Server/Organization.Api && dotnet run
+cd Server/Microservices/Organization/Organization.Api && dotnet run
 
 # Articles microservice (http://localhost:5038)
-cd Server/Articles.Api && dotnet run
+cd Server/Microservices/Articles/Articles.Api && dotnet run
 
 # User settings microservice (http://localhost:5039)
-cd Server/UserSettings.Api && dotnet run
+cd Server/Microservices/UserSettings/UserSettings.Api && dotnet run
 
 # Task performance microservice (http://localhost:5040)
-cd Server/TaskPerformance.Api && dotnet run
+cd Server/Microservices/TaskPerformance/TaskPerformance.Api && dotnet run
 
 # Income expenses microservice (http://localhost:5041)
-cd Server/IncomeExpenses.Api && dotnet run
+cd Server/Microservices/IncomeExpenses/IncomeExpenses.Api && dotnet run
 
 # Register microservice (http://localhost:5036)
-cd Server/Register.Api && dotnet run
+cd Server/Microservices/Register/Register.Api && dotnet run
 
 # Fixed expenses microservice (http://localhost:5037)
-cd Server/FixedExpenses.Api && dotnet run
-
-# API (http://localhost:5033)
-cd Server/Api && dotnet run
+cd Server/Microservices/FixedExpenses/FixedExpenses.Api && dotnet run
 
 # Client (http://localhost:5173)
 cd Client && npm install && npm run dev
@@ -294,9 +288,9 @@ proxies each frontend API prefix to its owning service.
 
 - The organization service owns subdivisions, characteristics, characteristic documents and the characteristic register in a separate `organizations` PostgreSQL database.
 - The web client calls it through `/organization-api`, which nginx and Vite proxy to the organization service with the user's JWT.
-- The main API resolves subdivisions, characteristics and characteristic values through `IOrganizationDirectoryClient`. Production uses an HTTP client and forwards the current user's authorization header.
-- Main documents keep subdivision and characteristic identifiers plus name snapshots, but no database foreign keys cross the service boundary.
-- Legacy organization tables and application services remain in the main database and codebase for rollback compatibility. The unused HTTP controllers were removed from `Api`; active client and document workflows use the organization microservice.
+- Owning microservices resolve subdivisions, characteristics and characteristic values through the internal Organization API and forward the current user's authorization header.
+- Documents keep subdivision and characteristic identifiers plus name snapshots, but no database foreign keys cross the service boundary.
+- Legacy organization tables and application services remain in the shared legacy database/codebase for rollback compatibility; no standalone legacy API host runs.
 
 ## Articles microservice
 
