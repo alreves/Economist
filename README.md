@@ -322,16 +322,20 @@ proxies each frontend API prefix to its owning service.
 - The legacy `UserSettings` table remains in the main database for rollback
   compatibility.
 
-## UI screen contracts
+## BFF and UI screen contracts
 
-- The web client calls the API of the microservice that owns the entity. Nginx
-  and Vite expose dedicated prefixes such as `/organization-api`,
+- The BFF boundary belongs to the microservice that owns the entity shown by a
+  page or form. There is no central facade API.
+- The web client calls the public API of that owning microservice. Nginx and
+  Vite expose dedicated prefixes such as `/organization-api`,
   `/articles-api`, `/fixed-expenses-api`, `/register-api` and
-  `/user-settings-api`.
-- Each screen uses a ready workspace DTO from its owning service. JavaScript
-  does not merge directories from multiple services.
-- When a service needs data owned elsewhere, it calls the other service's
-  internal API with the forwarded user JWT and combines the data on the backend.
+  `/task-performance-api`, `/income-expenses-api` and `/user-settings-api`.
+- Each screen uses one ready workspace DTO from its owning service. The browser
+  does not call internal service APIs or merge reference data from multiple
+  services.
+- When the owning service needs data from another microservice, its backend
+  calls that service's internal API with the forwarded user JWT, combines the
+  data, and returns one complete DTO to the web client.
 - `Organization.Api` owns hierarchy, characteristics, their documents and form
   contracts. `Articles.Api` owns the article hierarchy workspace.
 - `FixedExpenses.Api` owns fixed-expense commands and ready list/form contracts,

@@ -10,13 +10,15 @@
 
 # Architecture conventions
 
-- Use the Backend-for-Frontend (BFF) approach for the main API and every microservice. The web interface calls the main API only; it must not call internal microservices directly.
-- Load each page or form workspace with one API request that returns a ready-to-render aggregate. Do not orchestrate service calls or assemble reference data across services in JavaScript.
+- Use the Backend-for-Frontend (BFF) contract in the microservice that owns the entity displayed by a screen or form. The web interface calls that owning service through its public proxy prefix; do not introduce a central facade API for entities owned elsewhere.
+- A browser may call only the public API of the owning service. Internal service-to-service API calls are made by backend code, never orchestrated by the browser or JavaScript.
+- Load each page or form workspace with one API request to the owning service and return a ready-to-render DTO. If the screen needs data owned by another service, the owning service calls that service through its internal API with the current user context, combines the data on the backend, and returns one complete DTO.
 - For document lists, list endpoints and workspaces must return only the fields required to display the list. Do not include full document contents, line items, or complete reference directories; resolve names and other display substitutions on the server into ready-to-render fields.
 - A document edit form must load its complete editing data through a dedicated API endpoint and form DTO independent from the list contract. Do not reuse a list item as the full source for the edit form.
-- The main BFF API performs the required internal calls to microservices, combines their responses with local data, and exposes the resulting page model.
+- Entity ownership decides API ownership: articles are read from `Articles.Api`, organizations from `Organization.Api`, settings from `UserSettings.Api`, and each document from the microservice that stores it. A service must not proxy another service's entity API for the web client.
+- Each owning service resolves its own display substitutions and form options. For example, document services fetch subdivisions or articles through internal APIs instead of receiving complete reference directories from the web client.
 - Keep save, update and delete actions as explicit commands. Workspace aggregation rules apply to data loading and screen/form models.
 - Open every create and edit form in a modal popup; do not place editing forms inline on the page. Keep multi-row data-entry forms compact, make rows easy to scan and edit, and show validation or save errors inside the popup.
 - Keep editing popups resizable within the viewport. Preserve a usable minimum size and internal scrolling so resizing never hides form controls.
-- Persist a user-resized popup’s width and height independently for each popup type through the authenticated `/api/user-settings` storage in the database, and restore that size the next time the same popup opens. Do not use browser storage for application preferences.
+- Persist a user-resized popup’s width and height independently for each popup type through the authenticated User Settings microservice and its database storage, and restore that size the next time the same popup opens. Do not use browser storage for application preferences.
 - Keep the left navigation compact. Group related sections into collapsible groups instead of adding every section as a top-level item. Use a short, clear group title and a subtle background for the expanded group. Align child items with the main menu, give them icons, animate expansion smoothly, and highlight the active child as an inset accent pill.
