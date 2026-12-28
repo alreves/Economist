@@ -1,6 +1,6 @@
 import { authStore, invalidateSession } from '../auth/authStore'
 
-const MAIN_WORKSPACES = '/api/workspaces'
+const INCOME_EXPENSES_WORKSPACES = '/income-expenses-api/api/workspaces'
 const ORGANIZATION_WORKSPACES = '/organization-api/api/workspaces'
 const ARTICLES_WORKSPACES = '/articles-api/api/workspaces'
 const FIXED_EXPENSES_WORKSPACES = '/fixed-expenses-api/api/workspaces'
@@ -53,11 +53,15 @@ export const uiWorkspacesApi = {
   },
 
   getIncomeExpenses(year, month, subdivisionId = null) {
-    return get(MAIN_WORKSPACES, 'income-expenses', { year, month, subdivisionId })
+    return get(INCOME_EXPENSES_WORKSPACES, 'income-expenses', { year, month, subdivisionId })
   },
 
   getIncomeExpensesForm(id = null, typeId = null, operationDate = null) {
-    return get(MAIN_WORKSPACES, 'income-expenses/form', { id, typeId, operationDate })
+    return get(INCOME_EXPENSES_WORKSPACES, 'income-expenses/form', {
+      id,
+      typeId,
+      operationDate,
+    })
   },
 
   getIncomeExpensesRegister(year, month, subdivisionId = null) {

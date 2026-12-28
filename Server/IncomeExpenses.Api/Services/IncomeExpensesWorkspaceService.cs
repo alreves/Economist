@@ -1,65 +1,58 @@
-using Economist.Data.Articles;
-using Economist.Data.Models;
-using Economist.Data.Organization;
-using Economist.Data.Services;
-using Economist.DataAccess.Entities;
-using Microsoft.AspNetCore.Mvc;
+using IncomeExpenses.Api.Clients;
+using IncomeExpenses.Api.Models;
+using IncomeExpenses.DataAccess.Entities;
 
-namespace Api.Controllers;
+namespace IncomeExpenses.Api.Services;
 
-[ApiController]
-[Route("api/workspaces")]
-public class UiWorkspacesController : ControllerBase
+public sealed class IncomeExpensesWorkspaceService : IIncomeExpensesWorkspaceService
 {
-    private readonly IOrganizationDirectoryClient _organizationDirectory;
-    private readonly IIncomeExpensesItemClient _itemService;
     private readonly IIncomeExpensesInputService _inputService;
+    private readonly IOrganizationDirectoryClient _organizationDirectory;
+    private readonly IIncomeExpensesItemClient _articleClient;
 
-    public UiWorkspacesController(
+    public IncomeExpensesWorkspaceService(
+        IIncomeExpensesInputService inputService,
         IOrganizationDirectoryClient organizationDirectory,
-        IIncomeExpensesItemClient itemService,
-        IIncomeExpensesInputService inputService)
+        IIncomeExpensesItemClient articleClient)
     {
-        _organizationDirectory = organizationDirectory;
-        _itemService = itemService;
         _inputService = inputService;
+        _organizationDirectory = organizationDirectory;
+        _articleClient = articleClient;
     }
 
-    [HttpGet("income-expenses")]
-    public async Task<IActionResult> GetIncomeExpenses(
-        [FromQuery] int year,
-        [FromQuery] int month,
-        [FromQuery] int? subdivisionId,
-        CancellationToken cancellationToken)
-    {
-        var inputs = await _inputService.GetListByMonthAsync(
-            year,
-            month,
-            subdivisionId,
-            null,
-            cancellationToken);
-        return Ok(new { inputs });
-    }
+    public async Task<IncomeExpensesWorkspaceDto> GetByMonthAsync(
+        int year,
+        int month,
+        int? subdivisionId,
+        CancellationToken cancellationToken = default) =>
+        new()
+        {
+            Inputs = await _inputService.GetListByMonthAsync(
+                year,
+                month,
+                subdivisionId,
+                null,
+                cancellationToken)
+        };
 
-    [HttpGet("income-expenses/form")]
-    public async Task<IActionResult> GetIncomeExpensesForm(
-        [FromQuery] ulong? id,
-        [FromQuery] IncomeExpensesTypes? typeId,
-        [FromQuery] DateOnly? operationDate,
-        CancellationToken cancellationToken)
+    public async Task<IncomeExpensesInputFormDto?> GetFormAsync(
+        ulong? id,
+        IncomeExpensesTypes? typeId,
+        DateOnly? operationDate,
+        CancellationToken cancellationToken = default)
     {
         var details = id is null
             ? null
             : await _inputService.GetDetailsByIdAsync(id.Value, cancellationToken);
         if (id is not null && details is null)
         {
-            return NotFound();
+            return null;
         }
 
         var resolvedType = details?.TypeId ?? typeId ?? IncomeExpensesTypes.Income;
         if (!Enum.IsDefined(resolvedType))
         {
-            return BadRequest(new { error = "Вид документа ввода указан неверно." });
+            throw new ArgumentException("Вид документа ввода указан неверно.", nameof(typeId));
         }
 
         var subdivisions = (await _organizationDirectory.GetAllSubdivisionsAsync(
@@ -72,9 +65,8 @@ public class UiWorkspacesController : ControllerBase
                 Name = x.Name
             })
             .ToList();
-        var items = await _itemService.GetAllAsync(cancellationToken);
-        var articleOptions = items
-            .Where(x => !x.IsFolder && x.TypeId == resolvedType)
+        var articleOptions = (await _articleClient.GetAllAsync(cancellationToken))
+            .Where(x => !x.IsFolder && x.TypeId == (int)resolvedType)
             .OrderBy(x => x.Name)
             .Select(x => new IncomeExpensesInputFormOptionDto
             {
@@ -94,10 +86,10 @@ public class UiWorkspacesController : ControllerBase
 
         if (details is not null)
         {
-            EnsureInputOption(
+            EnsureOption(
                 articleOptions,
                 details.Lines.Select(x => (x.ArticleId, x.ArticleName)));
-            EnsureInputOption(
+            EnsureOption(
                 subdivisions,
                 [(details.SubdivisionId, details.SubdivisionName)]);
         }
@@ -110,7 +102,7 @@ public class UiWorkspacesController : ControllerBase
             });
         }
 
-        return Ok(new IncomeExpensesInputFormDto
+        return new IncomeExpensesInputFormDto
         {
             Id = details?.Id,
             DocumentNumber = details?.DocumentNumber,
@@ -124,10 +116,10 @@ public class UiWorkspacesController : ControllerBase
             Lines = lines,
             Articles = articleOptions,
             Subdivisions = subdivisions
-        });
+        };
     }
 
-    private static void EnsureInputOption(
+    private static void EnsureOption(
         List<IncomeExpensesInputFormOptionDto> options,
         IEnumerable<(int Id, string Name)> required)
     {

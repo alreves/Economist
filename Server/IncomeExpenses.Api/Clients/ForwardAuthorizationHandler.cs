@@ -1,6 +1,6 @@
-namespace Api.Organization;
+namespace IncomeExpenses.Api.Clients;
 
-public class ForwardAuthorizationHandler : DelegatingHandler
+public sealed class ForwardAuthorizationHandler : DelegatingHandler
 {
     private readonly IHttpContextAccessor _httpContextAccessor;
 

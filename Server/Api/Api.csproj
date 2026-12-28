@@ -7,11 +7,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Confluent.Kafka" Version="2.8.0" />
-    <PackageReference Include="KafkaFlow" Version="4.2.0" />
-    <PackageReference Include="KafkaFlow.Extensions.Hosting" Version="4.2.0" />
-    <PackageReference Include="KafkaFlow.LogHandler.Microsoft" Version="4.2.0" />
-    <PackageReference Include="KafkaFlow.Microsoft.DependencyInjection" Version="4.2.0" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.6">

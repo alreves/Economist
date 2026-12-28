@@ -36,6 +36,7 @@ function authGate() {
           pathname.startsWith('/fixed-expenses-api/') ||
           pathname.startsWith('/register-api/') ||
           pathname.startsWith('/task-performance-api/') ||
+          pathname.startsWith('/income-expenses-api/') ||
           pathname.startsWith('/user-settings-api/') ||
           pathname.startsWith('/api/') ||
           pathname.startsWith('/connect/')
@@ -114,6 +115,11 @@ export default defineConfig({
         target: 'http://localhost:5040',
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/task-performance-api/, ''),
+      },
+      '/income-expenses-api': {
+        target: 'http://localhost:5041',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/income-expenses-api/, ''),
       },
       '/api': {
         target: 'http://localhost:5033',

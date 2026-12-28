@@ -1,13 +1,13 @@
 using System.Text;
 using Confluent.Kafka;
-using Economist.DataAccess;
+using IncomeExpenses.DataAccess;
 using KafkaFlow;
 using KafkaFlow.Producers;
 using Microsoft.EntityFrameworkCore;
 
-namespace Api.Messaging;
+namespace IncomeExpenses.Api.Messaging;
 
-public class OutboxRelay : BackgroundService
+public sealed class OutboxRelay : BackgroundService
 {
     private readonly IProducerAccessor _producerAccessor;
     private readonly IServiceScopeFactory _scopeFactory;
@@ -26,8 +26,7 @@ public class OutboxRelay : BackgroundService
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         var producer = _producerAccessor.GetProducer(
-            KafkaFlowRegistration.RegisterDocumentProducerName);
-
+            KafkaFlowRegistration.DocumentProducerName);
         while (!stoppingToken.IsCancellationRequested)
         {
             try
@@ -36,7 +35,7 @@ public class OutboxRelay : BackgroundService
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                _logger.LogError(ex, "Outbox publishing cycle failed");
+                _logger.LogError(ex, "Income/expense outbox publishing cycle failed");
             }
 
             await Task.Delay(TimeSpan.FromMilliseconds(500), stoppingToken);
@@ -48,13 +47,12 @@ public class OutboxRelay : BackgroundService
         CancellationToken cancellationToken)
     {
         using var scope = _scopeFactory.CreateScope();
-        var dbContext = scope.ServiceProvider.GetRequiredService<EconomistDbContext>();
+        var dbContext = scope.ServiceProvider.GetRequiredService<IncomeExpensesDbContext>();
         var messages = await dbContext.OutboxMessages
             .Where(x => x.ProcessedAt == null)
             .OrderBy(x => x.OccurredAt)
             .Take(100)
             .ToListAsync(cancellationToken);
-
         foreach (var message in messages)
         {
             try
@@ -62,7 +60,6 @@ public class OutboxRelay : BackgroundService
                 var headers = new MessageHeaders();
                 headers.SetString("message-id", message.Id.ToString());
                 headers.SetString("message-type", message.MessageType);
-
                 var delivery = await producer.ProduceAsync(
                     message.Topic,
                     message.MessageKey,

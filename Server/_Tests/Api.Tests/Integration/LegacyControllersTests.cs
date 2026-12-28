@@ -30,6 +30,9 @@ public class LegacyControllersTests : IClassFixture<ApiTestFactory>
     [InlineData("/api/subdivision-task-performance-documents")]
     [InlineData("/api/workspaces/subdivision-task-performance")]
     [InlineData("/api/workspaces/subdivision-task-performance/form")]
+    [InlineData("/api/income-expenses-inputs")]
+    [InlineData("/api/workspaces/income-expenses")]
+    [InlineData("/api/workspaces/income-expenses/form")]
     public async Task RemovedFacadeRoute_ReturnsNotFound(string route)
     {
         var response = await _client.GetAsync(route);

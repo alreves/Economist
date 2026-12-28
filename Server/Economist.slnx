@@ -8,6 +8,8 @@
   <Project Path="Economist.Messaging/Economist.Messaging.csproj" />
   <Project Path="FixedExpenses.Api/FixedExpenses.Api.csproj" />
   <Project Path="FixedExpenses.DataAccess/FixedExpenses.DataAccess.csproj" />
+  <Project Path="IncomeExpenses.Api/IncomeExpenses.Api.csproj" />
+  <Project Path="IncomeExpenses.DataAccess/IncomeExpenses.DataAccess.csproj" />
   <Project Path="Organization.Api/Organization.Api.csproj" />
   <Project Path="Organization.DataAccess/Organization.DataAccess.csproj" />
   <Project Path="Register.Api/Register.Api.csproj" />
@@ -20,6 +22,7 @@
   <Project Path="_Tests/Articles.Api.Tests/Articles.Api.Tests.csproj" />
   <Project Path="_Tests/Economist.Data.Tests/Economist.Data.Tests.csproj" />
   <Project Path="_Tests/FixedExpenses.Api.Tests/FixedExpenses.Api.Tests.csproj" />
+  <Project Path="_Tests/IncomeExpenses.Api.Tests/IncomeExpenses.Api.Tests.csproj" />
   <Project Path="_Tests/Organization.Api.Tests/Organization.Api.Tests.csproj" />
   <Project Path="_Tests/Register.Api.Tests/Register.Api.Tests.csproj" />
   <Project Path="_Tests/TaskPerformance.Api.Tests/TaskPerformance.Api.Tests.csproj" />

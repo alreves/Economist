@@ -1,0 +1,42 @@
+using IncomeExpenses.Api.Models;
+using IncomeExpenses.DataAccess.Entities;
+
+namespace IncomeExpenses.Api.Services;
+
+public interface IIncomeExpensesInputService
+{
+    Task<IReadOnlyList<IncomeExpensesInputDto>> GetByMonthAsync(
+        int year,
+        int month,
+        int? subdivisionId = null,
+        IncomeExpensesTypes? typeId = null,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<IncomeExpensesInputListItemDto>> GetListByMonthAsync(
+        int year,
+        int month,
+        int? subdivisionId = null,
+        IncomeExpensesTypes? typeId = null,
+        CancellationToken cancellationToken = default);
+
+    Task<IncomeExpensesInputDto?> GetByIdAsync(
+        ulong id,
+        CancellationToken cancellationToken = default);
+
+    Task<IncomeExpensesInputDetailsDto?> GetDetailsByIdAsync(
+        ulong id,
+        CancellationToken cancellationToken = default);
+
+    Task<IncomeExpensesInputDto> CreateAsync(
+        SaveIncomeExpensesInputDto model,
+        CancellationToken cancellationToken = default,
+        string? createdBy = null);
+
+    Task<IncomeExpensesInputDto?> UpdateAsync(
+        ulong id,
+        SaveIncomeExpensesInputDto model,
+        CancellationToken cancellationToken = default,
+        string? updatedBy = null);
+
+    Task<bool> DeleteAsync(ulong id, CancellationToken cancellationToken = default);
+}

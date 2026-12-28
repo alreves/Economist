@@ -1,14 +1,14 @@
-using Economist.Data.Models;
-using Economist.Data.Services;
-using Economist.DataAccess.Entities;
-using Api.Extensions;
+using IncomeExpenses.Api.Extensions;
+using IncomeExpenses.Api.Models;
+using IncomeExpenses.Api.Services;
+using IncomeExpenses.DataAccess.Entities;
 using Microsoft.AspNetCore.Mvc;
 
-namespace Api.Controllers;
+namespace IncomeExpenses.Api.Controllers;
 
 [ApiController]
 [Route("api/income-expenses-inputs")]
-public class IncomeExpensesInputsController : ControllerBase
+public sealed class IncomeExpensesInputsController : ControllerBase
 {
     private readonly IIncomeExpensesInputService _inputService;
 
@@ -27,13 +27,12 @@ public class IncomeExpensesInputsController : ControllerBase
     {
         try
         {
-            var inputs = await _inputService.GetListByMonthAsync(
+            return Ok(await _inputService.GetListByMonthAsync(
                 year,
                 month,
                 subdivisionId,
                 typeId,
-                cancellationToken);
-            return Ok(inputs);
+                cancellationToken));
         }
         catch (ArgumentException ex)
         {

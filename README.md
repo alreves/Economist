@@ -5,7 +5,7 @@ ASP.NET Core microservices with EF Core + PostgreSQL, a separate OpenIddict auth
 ## Structure
 
 - `Server/` — .NET solution and projects
-- `Api` — service owning income/expense input documents
+- `Api` — legacy rollback host; active business APIs now live in owning microservices
 - `Organization.Api` — organization microservice API (subdivisions, characteristics, their documents and register)
 - `Organization.DataAccess` — EF Core model and migrations for the organization database
 - `Articles.Api` — income/expense articles microservice backed by PostgreSQL and Redis
@@ -14,6 +14,8 @@ ASP.NET Core microservices with EF Core + PostgreSQL, a separate OpenIddict auth
 - `UserSettings.DataAccess` — EF Core model and migrations for the user settings database
 - `FixedExpenses.Api` — conditionally fixed expense document microservice
 - `FixedExpenses.DataAccess` — EF Core model and migrations for the fixed expenses database
+- `IncomeExpenses.Api` — income/expense input document microservice
+- `IncomeExpenses.DataAccess` — EF Core model and migrations for the income/expense database
 - `Register.Api` — income/expenses register microservice and Kafka projection consumer
 - `Register.DataAccess` — EF Core model and migrations for the register database
 - `TaskPerformance.Api` — subdivision task-performance document microservice
@@ -26,10 +28,11 @@ ASP.NET Core microservices with EF Core + PostgreSQL, a separate OpenIddict auth
 - `Articles.Api.Tests` — article cache and invalidation tests (xUnit + EF Core InMemory)
 - `UserSettings.Api.Tests` — user settings isolation and validation tests
 - `TaskPerformance.Api.Tests` — task-performance document and ready form tests
+- `IncomeExpenses.Api.Tests` — income/expense document, outbox and ready form tests
 - `Api.Tests` — API integration tests (WebApplicationFactory)
 - `Economist.slnx` — solution file
 - `Client/` — Vue 3 + Vite web UI (subdivisions, income/expense articles and monthly records)
-- `Dockerfile`, `Auth.Dockerfile`, `Organization.Dockerfile`, `Articles.Dockerfile`, `UserSettings.Dockerfile`, `FixedExpenses.Dockerfile`, `Register.Dockerfile`, `TaskPerformance.Dockerfile`, `Client/Dockerfile` / `docker-compose.yml` — containerized run with PostgreSQL, Redis and Kafka
+- `Dockerfile`, `Auth.Dockerfile`, `Organization.Dockerfile`, `Articles.Dockerfile`, `UserSettings.Dockerfile`, `FixedExpenses.Dockerfile`, `IncomeExpenses.Dockerfile`, `Register.Dockerfile`, `TaskPerformance.Dockerfile`, `Client/Dockerfile` / `docker-compose.yml` — containerized run with PostgreSQL, Redis and Kafka
 
 ## Authentication
 
@@ -58,7 +61,7 @@ The `Auth` server is a standalone OpenIddict authorization server:
   and deleting a group removes its unused subtree.
 - An input document (`IncomeExpensesInput`) belongs to one subdivision, one
   calendar date and one document type (income or expense). Income and expense
-  inputs are stored as separate documents.
+  inputs are stored as separate documents owned by `IncomeExpenses.Api`.
 - Input documents store the author and the last editor from the authenticated
   user. Register entries do not contain these audit fields.
 - An input line stores an article ID, its name snapshot and amount. The current
@@ -73,8 +76,8 @@ The `Auth` server is a standalone OpenIddict authorization server:
   human-readable document number.
   The UI distinguishes income inputs, expense inputs, and conditionally fixed
   expenses even when their numeric IDs are equal.
-- `GET /api/income-expenses-inputs?year=2026&month=12` returns editable input
-  documents owned by `Api`; the projected register is read directly from
+- The UI calls `IncomeExpenses.Api` directly through `/income-expenses-api`;
+  the projected register is read directly from
   `Register.Api` through `/register-api/api/workspaces/income-expenses-register`.
 - The UI edits input documents in a modal on the main income/expenses page. The
   read-only register, monthly totals and month/subdivision filters live on a
@@ -186,11 +189,9 @@ The `Auth` server is a standalone OpenIddict authorization server:
   `economist.income-expenses-register.v1.dlq` through a KafkaFlow producer;
   the source message is completed only after the dead-letter record is
   persisted.
-- On the first Kafka-enabled startup, the main API queues outbox snapshots for
-  existing income/expense inputs and legacy fixed expense documents that have
-  no outbox message yet. New fixed expense documents use the outbox owned by
-  `FixedExpenses.Api`. Both paths provide an idempotent backfill without writing
-  directly to the register database.
+- `IncomeExpenses.Api` and `FixedExpenses.Api` own transactional outboxes in
+  their respective databases. The legacy main API no longer publishes active
+  document events after extraction.
 - The UI reads the register from `Register.Api` through `/register-api`.
   `Register.Api` calls the internal Organization API and returns the complete
   screen DTO with entries and subdivision options.
@@ -223,6 +224,7 @@ docker build -t economist-organization:dev -f Organization.Dockerfile .
 docker build -t economist-articles:dev -f Articles.Dockerfile .
 docker build -t economist-user-settings:dev -f UserSettings.Dockerfile .
 docker build -t economist-fixed-expenses:dev -f FixedExpenses.Dockerfile .
+docker build -t economist-income-expenses:dev -f IncomeExpenses.Dockerfile .
 docker build -t economist-register:dev -f Register.Dockerfile .
 docker build -t economist-task-performance:dev -f TaskPerformance.Dockerfile .
 docker build -t economist-client:dev -f Client/Dockerfile Client
@@ -236,12 +238,14 @@ docker compose up -d --no-build
 - Articles API: http://localhost:8085
 - User settings API: http://localhost:8086
 - Task performance API: http://localhost:8087
+- Income expenses API: http://localhost:8088
 - Kafka external bootstrap server: `localhost:9094`
 - Register database: `localhost:5435`
 - Fixed expenses database: `localhost:5436`
 - Articles database: `localhost:5437`
 - User settings database: `localhost:5438`
 - Task performance database: `localhost:5439`
+- Income expenses database: `localhost:5440`
 - Auth: http://localhost:8090
 - UI: http://localhost:8081 (nginx serves the SPA and proxies main API, Auth and all microservice prefixes)
 
@@ -263,6 +267,9 @@ cd Server/UserSettings.Api && dotnet run
 # Task performance microservice (http://localhost:5040)
 cd Server/TaskPerformance.Api && dotnet run
 
+# Income expenses microservice (http://localhost:5041)
+cd Server/IncomeExpenses.Api && dotnet run
+
 # Register microservice (http://localhost:5036)
 cd Server/Register.Api && dotnet run
 
@@ -278,7 +285,7 @@ cd Client && npm install && npm run dev
 
 Kafka and the transactional outbox are enabled by the Compose environment. For a
 local Kafka-backed register, start Kafka on `localhost:9094` and set
-`Kafka__Enabled=true` for `Api`, `Register.Api` and `FixedExpenses.Api`.
+`Kafka__Enabled=true` for `IncomeExpenses.Api`, `FixedExpenses.Api` and `Register.Api`.
 
 The Vite dev server also checks `/api/account/me` before serving the UI and
 proxies each frontend API prefix to its owning service.
@@ -296,8 +303,8 @@ proxies each frontend API prefix to its owning service.
 - `Articles.Api` owns the `IncomeExpensesItems` hierarchy in the separate
   `articles` PostgreSQL database. The internal CRUD API is available at
   `/api/income-expenses-items`.
-- The UI calls `Articles.Api` directly through `/articles-api`. `Api` and
-  `FixedExpenses.Api` also use its internal API when their documents need
+- The UI calls `Articles.Api` directly through `/articles-api`.
+  `IncomeExpenses.Api` and `FixedExpenses.Api` also use its internal API when their documents need
   current article names and validation.
 - Article reads use the shared Redis instance with a 10-minute TTL. Keys are
   versioned as `articles:{version}:{query}` below the shared `economist:` prefix.
@@ -339,8 +346,9 @@ proxies each frontend API prefix to its owning service.
   the internal Organization API.
 - `TaskPerformance.Api` owns task-performance documents and resolves subdivision
   options through the internal Organization API.
-- `Api` owns only income/expense input documents. Its workspace endpoints call
-  Organization and Articles internally when those documents need reference data.
+- `IncomeExpenses.Api` owns input documents, lines, `ВД`/`ВР` numbering and its
+  outbox. It calls Organization and Articles internally for validation and ready
+  screen DTOs.
 - Save, update and delete operations remain explicit commands to the owning
   service; document list workspaces remain lightweight and edit forms use
   dedicated self-contained endpoints.

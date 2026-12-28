@@ -2,13 +2,13 @@ using Confluent.Kafka;
 using Economist.Messaging;
 using KafkaFlow;
 
-namespace Api.Messaging;
+namespace IncomeExpenses.Api.Messaging;
 
 public static class KafkaFlowRegistration
 {
-    public const string RegisterDocumentProducerName = "register-document-events";
+    public const string DocumentProducerName = "income-expense-input-events";
 
-    public static IServiceCollection AddRegisterDocumentKafkaFlow(
+    public static IServiceCollection AddIncomeExpensesKafkaFlow(
         this IServiceCollection services,
         IConfiguration configuration)
     {
@@ -21,19 +21,17 @@ public static class KafkaFlowRegistration
                 ?? throw new InvalidOperationException("Kafka:BootstrapServers is not configured."))
             .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         var topic = configuration["Kafka:Topic"] ?? MessagingTopics.IncomeExpensesRegister;
-
         services.AddKafkaFlowHostedService(kafka => kafka
             .UseMicrosoftLog()
             .AddCluster(cluster => cluster
                 .WithBrokers(brokers)
-                .AddProducer(RegisterDocumentProducerName, producer => producer
+                .AddProducer(DocumentProducerName, producer => producer
                     .DefaultTopic(topic)
                     .WithProducerConfig(new ProducerConfig
                     {
                         EnableIdempotence = true
                     })
                     .WithAcks(KafkaFlow.Acks.All))));
-
         return services;
     }
 }
