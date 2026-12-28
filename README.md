@@ -32,7 +32,7 @@ ASP.NET Core microservices with EF Core + PostgreSQL, a separate OpenIddict auth
 - `IncomeExpenses.Api.Tests` — income/expense document, outbox and ready form tests
 - `Economist.slnx` — solution file
 - `Client/` — Vue 3 + Vite web UI (subdivisions, income/expense articles and monthly records)
-- `Auth.Dockerfile`, `Organization.Dockerfile`, `Articles.Dockerfile`, `UserSettings.Dockerfile`, `FixedExpenses.Dockerfile`, `IncomeExpenses.Dockerfile`, `Register.Dockerfile`, `TaskPerformance.Dockerfile`, `Client/Dockerfile` / `docker-compose.yml` — containerized run with PostgreSQL, Redis and Kafka
+- Dockerfiles live beside their owning projects (`Server/Authentication/Auth/Dockerfile`, `Server/Microservices/<Domain>/<Service>.Api/Dockerfile`, `Client/Dockerfile`); `docker-compose.yml` connects them with PostgreSQL, Redis and Kafka
 
 ## Authentication
 
@@ -217,14 +217,14 @@ The `Auth` server is a standalone OpenIddict authorization server:
 ## Docker
 
 ```bash
-docker build -t economist-auth:dev -f Auth.Dockerfile .
-docker build -t economist-organization:dev -f Organization.Dockerfile .
-docker build -t economist-articles:dev -f Articles.Dockerfile .
-docker build -t economist-user-settings:dev -f UserSettings.Dockerfile .
-docker build -t economist-fixed-expenses:dev -f FixedExpenses.Dockerfile .
-docker build -t economist-income-expenses:dev -f IncomeExpenses.Dockerfile .
-docker build -t economist-register:dev -f Register.Dockerfile .
-docker build -t economist-task-performance:dev -f TaskPerformance.Dockerfile .
+docker build -t economist-auth:dev -f Server/Authentication/Auth/Dockerfile .
+docker build -t economist-organization:dev -f Server/Microservices/Organization/Organization.Api/Dockerfile .
+docker build -t economist-articles:dev -f Server/Microservices/Articles/Articles.Api/Dockerfile .
+docker build -t economist-user-settings:dev -f Server/Microservices/UserSettings/UserSettings.Api/Dockerfile .
+docker build -t economist-fixed-expenses:dev -f Server/Microservices/FixedExpenses/FixedExpenses.Api/Dockerfile .
+docker build -t economist-income-expenses:dev -f Server/Microservices/IncomeExpenses/IncomeExpenses.Api/Dockerfile .
+docker build -t economist-register:dev -f Server/Microservices/Register/Register.Api/Dockerfile .
+docker build -t economist-task-performance:dev -f Server/Microservices/TaskPerformance/TaskPerformance.Api/Dockerfile .
 docker build -t economist-client:dev -f Client/Dockerfile Client
 docker compose up -d --no-build
 ```

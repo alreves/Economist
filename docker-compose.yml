@@ -188,7 +188,7 @@ services:
   register:
     build:
       context: .
-      dockerfile: Register.Dockerfile
+      dockerfile: Server/Microservices/Register/Register.Api/Dockerfile
     image: economist-register:dev
     container_name: economist-register
     restart: unless-stopped
@@ -217,7 +217,7 @@ services:
   fixed-expenses:
     build:
       context: .
-      dockerfile: FixedExpenses.Dockerfile
+      dockerfile: Server/Microservices/FixedExpenses/FixedExpenses.Api/Dockerfile
     image: economist-fixed-expenses:dev
     container_name: economist-fixed-expenses
     restart: unless-stopped
@@ -248,7 +248,7 @@ services:
   articles:
     build:
       context: .
-      dockerfile: Articles.Dockerfile
+      dockerfile: Server/Microservices/Articles/Articles.Api/Dockerfile
     image: economist-articles:dev
     container_name: economist-articles
     restart: unless-stopped
@@ -270,7 +270,7 @@ services:
   user-settings:
     build:
       context: .
-      dockerfile: UserSettings.Dockerfile
+      dockerfile: Server/Microservices/UserSettings/UserSettings.Api/Dockerfile
     image: economist-user-settings:dev
     container_name: economist-user-settings
     restart: unless-stopped
@@ -289,7 +289,7 @@ services:
   task-performance:
     build:
       context: .
-      dockerfile: TaskPerformance.Dockerfile
+      dockerfile: Server/Microservices/TaskPerformance/TaskPerformance.Api/Dockerfile
     image: economist-task-performance:dev
     container_name: economist-task-performance
     restart: unless-stopped
@@ -312,7 +312,7 @@ services:
   income-expenses:
     build:
       context: .
-      dockerfile: IncomeExpenses.Dockerfile
+      dockerfile: Server/Microservices/IncomeExpenses/IncomeExpenses.Api/Dockerfile
     image: economist-income-expenses:dev
     container_name: economist-income-expenses
     restart: unless-stopped
@@ -343,7 +343,7 @@ services:
   organization:
     build:
       context: .
-      dockerfile: Organization.Dockerfile
+      dockerfile: Server/Microservices/Organization/Organization.Api/Dockerfile
     image: economist-organization:dev
     container_name: economist-organization
     restart: unless-stopped
@@ -366,7 +366,7 @@ services:
   auth:
     build:
       context: .
-      dockerfile: Auth.Dockerfile
+      dockerfile: Server/Authentication/Auth/Dockerfile
     image: economist-auth:dev
     container_name: economist-auth
     restart: unless-stopped
