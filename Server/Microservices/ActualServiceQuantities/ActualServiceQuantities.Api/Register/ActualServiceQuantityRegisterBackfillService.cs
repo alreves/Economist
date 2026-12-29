@@ -40,7 +40,11 @@ public sealed class ActualServiceQuantityRegisterBackfillService
             }
 
             var keys = documents
-                .Select(x => ActualServiceQuantityRegisterOutboxFactory.GetMessageKey(x.Id))
+                .SelectMany(x => new[]
+                {
+                    ActualServiceQuantityRegisterOutboxFactory.GetMessageKey(x.Id),
+                    ExpenseDistributionOutboxFactory.GetMessageKey(x.Id)
+                })
                 .ToList();
             var existingKeys = (await _dbContext.OutboxMessages
                     .AsNoTracking()
@@ -51,16 +55,23 @@ public sealed class ActualServiceQuantityRegisterBackfillService
 
             foreach (var document in documents)
             {
-                var key = ActualServiceQuantityRegisterOutboxFactory.GetMessageKey(
+                var actualRegisterKey = ActualServiceQuantityRegisterOutboxFactory.GetMessageKey(
                     document.Id);
-                if (existingKeys.Contains(key))
+                if (!existingKeys.Contains(actualRegisterKey))
                 {
-                    continue;
+                    _dbContext.OutboxMessages.Add(
+                        ActualServiceQuantityRegisterOutboxFactory.CreateForBackfill(document));
+                    inserted += 1;
                 }
 
-                _dbContext.OutboxMessages.Add(
-                    ActualServiceQuantityRegisterOutboxFactory.CreateForBackfill(document));
-                inserted += 1;
+                var distributionKey = ExpenseDistributionOutboxFactory.GetMessageKey(
+                    document.Id);
+                if (!existingKeys.Contains(distributionKey))
+                {
+                    _dbContext.OutboxMessages.Add(
+                        ExpenseDistributionOutboxFactory.CreateForBackfill(document));
+                    inserted += 1;
+                }
             }
 
             await _dbContext.SaveChangesAsync(cancellationToken);

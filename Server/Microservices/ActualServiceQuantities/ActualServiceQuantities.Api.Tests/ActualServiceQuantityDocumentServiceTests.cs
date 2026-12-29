@@ -82,14 +82,23 @@ public class ActualServiceQuantityDocumentServiceTests : IDisposable
         Assert.Null(created.UpdatedBy);
         Assert.Equal(1.25m, created.Lines.Single(x => x.RecipientSubdivisionId == surgery).Quantity);
         Assert.Equal(2.3457m, created.Lines.Single(x => x.RecipientSubdivisionId == therapy).Quantity);
-        var outbox = Assert.Single(await _dbContext.OutboxMessages.ToListAsync());
-        Assert.Equal(MessagingTopics.ActualServiceQuantitiesRegister, outbox.Topic);
+        var outboxMessages = await _dbContext.OutboxMessages.ToListAsync();
+        Assert.Equal(2, outboxMessages.Count);
+        var outbox = Assert.Single(
+            outboxMessages,
+            x => x.Topic == MessagingTopics.ActualServiceQuantitiesRegister);
         var integrationEvent = Deserialize(outbox.Payload);
         Assert.Equal(created.Id, integrationEvent.DocumentId);
         Assert.False(integrationEvent.Deleted);
         Assert.Equal(2, integrationEvent.Lines.Count);
         Assert.Equal(2.3457m, integrationEvent.Lines.Single(
             x => x.RecipientSubdivisionId == therapy).Quantity);
+        var distributionOutbox = Assert.Single(
+            outboxMessages,
+            x => x.Topic == MessagingTopics.ExpenseDistributionRegister);
+        var distributionEvent = DeserializeDistribution(distributionOutbox.Payload);
+        Assert.Equal(created.Id, distributionEvent.SourceDocumentId);
+        Assert.Equal(2, distributionEvent.Recipients.Count);
     }
 
     [Fact]
@@ -242,6 +251,7 @@ public class ActualServiceQuantityDocumentServiceTests : IDisposable
         Assert.Equal(3.75m, Assert.Single(updated.Lines).Quantity);
         Assert.Equal(1, await _dbContext.ActualServiceQuantityLines.CountAsync());
         var events = (await _dbContext.OutboxMessages
+                .Where(x => x.Topic == MessagingTopics.ActualServiceQuantitiesRegister)
                 .OrderBy(x => x.OccurredAt)
                 .ToListAsync())
             .Select(x => Deserialize(x.Payload))
@@ -309,6 +319,7 @@ public class ActualServiceQuantityDocumentServiceTests : IDisposable
         Assert.Empty(await _dbContext.ActualServiceQuantityDocuments.ToListAsync());
         Assert.Empty(await _dbContext.ActualServiceQuantityLines.ToListAsync());
         var events = (await _dbContext.OutboxMessages
+                .Where(x => x.Topic == MessagingTopics.ActualServiceQuantitiesRegister)
                 .OrderBy(x => x.OccurredAt)
                 .ToListAsync())
             .Select(x => Deserialize(x.Payload))
@@ -320,6 +331,12 @@ public class ActualServiceQuantityDocumentServiceTests : IDisposable
 
     private static ActualServiceQuantityRegisterChangedEvent Deserialize(string payload) =>
         JsonSerializer.Deserialize<ActualServiceQuantityRegisterChangedEvent>(
+            payload,
+            new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+
+    private static ExpenseDistributionRegisterChangedEvent DeserializeDistribution(
+        string payload) =>
+        JsonSerializer.Deserialize<ExpenseDistributionRegisterChangedEvent>(
             payload,
             new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
 

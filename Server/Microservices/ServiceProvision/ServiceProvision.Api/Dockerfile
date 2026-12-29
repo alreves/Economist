@@ -7,12 +7,16 @@ WORKDIR /src
 COPY Directory.Build.props Directory.Packages.props ./
 COPY Server/Economist.slnx Server/
 COPY Server/Shared/Economist.Documents/Economist.Documents.csproj Server/Shared/Economist.Documents/
+COPY Server/Shared/Economist.Messaging/Economist.Messaging.csproj Server/Shared/Economist.Messaging/
+COPY Server/Shared/Economist.Outbox/Economist.Outbox.csproj Server/Shared/Economist.Outbox/
 COPY Server/Microservices/ServiceProvision/ServiceProvision.Api/ServiceProvision.Api.csproj Server/Microservices/ServiceProvision/ServiceProvision.Api/
 COPY Server/Microservices/ServiceProvision/ServiceProvision.DataAccess/ServiceProvision.DataAccess.csproj Server/Microservices/ServiceProvision/ServiceProvision.DataAccess/
 RUN dotnet restore Server/Microservices/ServiceProvision/ServiceProvision.Api/ServiceProvision.Api.csproj
 COPY Server/Microservices/ServiceProvision/ServiceProvision.Api Server/Microservices/ServiceProvision/ServiceProvision.Api
 COPY Server/Microservices/ServiceProvision/ServiceProvision.DataAccess Server/Microservices/ServiceProvision/ServiceProvision.DataAccess
 COPY Server/Shared/Economist.Documents Server/Shared/Economist.Documents
+COPY Server/Shared/Economist.Messaging Server/Shared/Economist.Messaging
+COPY Server/Shared/Economist.Outbox Server/Shared/Economist.Outbox
 RUN dotnet publish Server/Microservices/ServiceProvision/ServiceProvision.Api/ServiceProvision.Api.csproj -c Release -o /app/publish /p:UseAppHost=false
 
 FROM runtime AS final

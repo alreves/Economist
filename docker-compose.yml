@@ -221,6 +221,24 @@ services:
       timeout: 5s
       retries: 10
 
+  expense-distribution-register-db:
+    image: postgres:17
+    container_name: economist-expense-distribution-register-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: expense_distribution_register
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5444:5432"
+    volumes:
+      - economist-expense-distribution-register-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d expense_distribution_register"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   income-expenses-db:
     image: postgres:17
     container_name: economist-income-expenses-db
@@ -352,16 +370,47 @@ services:
         condition: service_healthy
       organization:
         condition: service_started
+      kafka:
+        condition: service_healthy
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__ServiceProvisionDb: "Host=service-provision-db;Port=5432;Database=service_provision;Username=postgres;Password=postgres"
       OrganizationService__BaseUrl: "http://organization:8080/"
+      Kafka__Enabled: "true"
+      Kafka__BootstrapServers: "kafka:9092"
+      Kafka__Topic: "economist.expense-distribution-register.v1"
       Auth__Authority: "http://auth:8080"
       Auth__Audience: "economist-api"
       Auth__Issuer: "http://localhost:8090/"
       DocumentNumbering__TimeZone: "Europe/Moscow"
     ports:
       - "8087:8080"
+
+  expense-distribution-register:
+    build:
+      context: .
+      dockerfile: Server/Microservices/ExpenseDistributionRegister/ExpenseDistributionRegister.Api/Dockerfile
+    image: economist-expense-distribution-register:dev
+    container_name: economist-expense-distribution-register
+    restart: unless-stopped
+    depends_on:
+      expense-distribution-register-db:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__ExpenseDistributionRegisterDb: "Host=expense-distribution-register-db;Port=5432;Database=expense_distribution_register;Username=postgres;Password=postgres"
+      Kafka__Enabled: "true"
+      Kafka__BootstrapServers: "kafka:9092"
+      Kafka__Topic: "economist.expense-distribution-register.v1"
+      Kafka__GroupId: "expense-distribution-register"
+      Kafka__DeadLetterTopic: "economist.expense-distribution-register.v1.dlq"
+      Auth__Authority: "http://auth:8080"
+      Auth__Audience: "economist-api"
+      Auth__Issuer: "http://localhost:8090/"
+    ports:
+      - "8093:8080"
 
   actual-service-quantities:
     build:
@@ -541,6 +590,7 @@ services:
       - service-provision
       - actual-service-quantities
       - actual-service-quantities-register
+      - expense-distribution-register
       - service-cost-calculations
       - income-expenses
       - user-settings
@@ -558,6 +608,7 @@ volumes:
   economist-service-provision-pgdata:
   economist-actual-service-quantities-pgdata:
   economist-actual-service-quantities-register-pgdata:
+  economist-expense-distribution-register-pgdata:
   economist-service-cost-calculations-pgdata:
   economist-income-expenses-pgdata:
 

@@ -1,7 +1,10 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using Economist.Outbox;
+using ServiceProvision.Api.Messaging;
 using ServiceProvision.Api.Organization;
+using ServiceProvision.Api.Register;
 using ServiceProvision.Api.Services;
 using ServiceProvision.DataAccess;
 
@@ -30,6 +33,13 @@ builder.Services.AddScoped<
 builder.Services.AddScoped<
     ISubdivisionServiceProvisionWorkspaceService,
     SubdivisionServiceProvisionWorkspaceService>();
+builder.Services.AddScoped<ExpenseDistributionRegisterBackfillService>();
+builder.Services.AddServiceProvisionKafkaFlow(builder.Configuration);
+if (builder.Configuration.GetValue("Kafka:Enabled", false))
+{
+    builder.Services.AddOutboxRelay<ServiceProvisionDbContext>(
+        KafkaFlowRegistration.ProducerName);
+}
 
 var authAuthority = builder.Configuration["Auth:Authority"] ?? "http://localhost:5034";
 var authAudience = builder.Configuration["Auth:Audience"] ?? "economist-api";
@@ -68,6 +78,10 @@ using (var scope = app.Services.CreateScope())
     {
         await dbContext.Database.EnsureCreatedAsync();
     }
+
+    await scope.ServiceProvider
+        .GetRequiredService<ExpenseDistributionRegisterBackfillService>()
+        .BackfillAsync();
 }
 
 if (app.Environment.IsDevelopment())

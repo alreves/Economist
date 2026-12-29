@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ServiceProvision.Api.Models;
 using ServiceProvision.Api.Organization;
+using ServiceProvision.Api.Register;
 using ServiceProvision.DataAccess;
 using ServiceProvision.DataAccess.Entities;
 
@@ -198,6 +199,7 @@ public sealed class SubdivisionServiceProvisionDocumentService
             });
         }
 
+        AddExpenseDistributionOutboxMessage(document, false, now);
         _dbContext.SubdivisionServiceProvisionDocuments.Add(document);
         await _dbContext.SaveChangesAsync(cancellationToken);
         return MapToDto(document);
@@ -258,13 +260,15 @@ public sealed class SubdivisionServiceProvisionDocumentService
             _dbContext.SubdivisionServiceProvisionRecipients.Add(recipient);
         }
 
+        var now = DateTime.UtcNow;
         document.ExecutorSubdivisionId = model.ExecutorSubdivisionId;
         document.ExecutorSubdivisionName = subdivisions[model.ExecutorSubdivisionId].Name;
         document.DistributionMethodId = distributionMethod.Id;
         document.DistributionMethod = distributionMethod;
         document.PeriodMonth = periodMonth;
-        document.UpdatedAt = DateTime.UtcNow;
+        document.UpdatedAt = now;
         document.UpdatedBy = NormalizeActor(updatedBy);
+        AddExpenseDistributionOutboxMessage(document, false, now);
         await _dbContext.SaveChangesAsync(cancellationToken);
         return MapToDto(document);
     }
@@ -281,6 +285,7 @@ public sealed class SubdivisionServiceProvisionDocumentService
             return false;
         }
 
+        AddExpenseDistributionOutboxMessage(document, true, DateTime.UtcNow);
         foreach (var recipient in document.Recipients)
         {
             _dbContext.SubdivisionServiceProvisionRecipients.Remove(recipient);
@@ -290,6 +295,16 @@ public sealed class SubdivisionServiceProvisionDocumentService
         await _dbContext.SaveChangesAsync(cancellationToken);
         return true;
     }
+
+    private void AddExpenseDistributionOutboxMessage(
+        SubdivisionServiceProvisionDocument document,
+        bool deleted,
+        DateTime occurredAtUtc) =>
+        _dbContext.OutboxMessages.Add(
+            ExpenseDistributionOutboxFactory.CreateMessage(
+                document,
+                deleted,
+                occurredAtUtc));
 
     private IQueryable<SubdivisionServiceProvisionDocument> DetailsQuery() =>
         _dbContext.SubdivisionServiceProvisionDocuments

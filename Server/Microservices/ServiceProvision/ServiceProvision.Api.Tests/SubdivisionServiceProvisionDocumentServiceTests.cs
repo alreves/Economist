@@ -1,3 +1,5 @@
+using System.Text.Json;
+using Economist.Messaging;
 using Microsoft.EntityFrameworkCore;
 using ServiceProvision.Api.Models;
 using ServiceProvision.Api.Organization;
@@ -63,6 +65,12 @@ public class SubdivisionServiceProvisionDocumentServiceTests : IDisposable
         Assert.Equal(2, created.Recipients.Count);
         Assert.Equal("Анна Смирнова", created.CreatedBy);
         Assert.Null(created.UpdatedBy);
+        var outbox = Assert.Single(await _dbContext.OutboxMessages.ToListAsync());
+        Assert.Equal(MessagingTopics.ExpenseDistributionRegister, outbox.Topic);
+        var distributionEvent = Deserialize(outbox.Payload);
+        Assert.Equal(created.Id, distributionEvent.SourceDocumentId);
+        Assert.Equal(laboratory, distributionEvent.SourceSubdivisionId);
+        Assert.Equal(2, distributionEvent.Recipients.Count);
     }
 
     [Fact]
@@ -152,6 +160,14 @@ public class SubdivisionServiceProvisionDocumentServiceTests : IDisposable
         Assert.Equal("Анна Смирнова", updated.CreatedBy);
         Assert.Equal("Борис Иванов", updated.UpdatedBy);
         Assert.Equal(1, await _dbContext.SubdivisionServiceProvisionRecipients.CountAsync());
+        var events = (await _dbContext.OutboxMessages
+                .OrderBy(x => x.OccurredAt)
+                .ToListAsync())
+            .Select(x => Deserialize(x.Payload))
+            .ToList();
+        Assert.Equal(2, events.Count);
+        Assert.Equal(new DateOnly(2026, 12, 1), events[1].PeriodMonth);
+        Assert.Equal(surgery, Assert.Single(events[1].Recipients).RecipientSubdivisionId);
     }
 
     [Fact]
@@ -170,6 +186,14 @@ public class SubdivisionServiceProvisionDocumentServiceTests : IDisposable
         Assert.True(await _service.DeleteAsync(created.Id));
         Assert.Empty(await _dbContext.SubdivisionServiceProvisionDocuments.ToListAsync());
         Assert.Empty(await _dbContext.SubdivisionServiceProvisionRecipients.ToListAsync());
+        var events = (await _dbContext.OutboxMessages
+                .OrderBy(x => x.OccurredAt)
+                .ToListAsync())
+            .Select(x => Deserialize(x.Payload))
+            .ToList();
+        Assert.Equal(2, events.Count);
+        Assert.True(events[1].Deleted);
+        Assert.Empty(events[1].Recipients);
     }
 
     [Fact]
@@ -248,6 +272,11 @@ public class SubdivisionServiceProvisionDocumentServiceTests : IDisposable
         Assert.Contains(recent, x => x.Id == laboratory);
         Assert.DoesNotContain(recent, x => x.Id == therapy);
     }
+
+    private static ExpenseDistributionRegisterChangedEvent Deserialize(string payload) =>
+        JsonSerializer.Deserialize<ExpenseDistributionRegisterChangedEvent>(
+            payload,
+            new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
 
     private sealed class FakeOrganizationDirectoryClient : IOrganizationDirectoryClient
     {

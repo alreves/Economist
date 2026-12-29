@@ -16,6 +16,10 @@
   <Project Path="Microservices/ActualServiceQuantitiesRegister/ActualServiceQuantitiesRegister.DataAccess/ActualServiceQuantitiesRegister.DataAccess.csproj" />
   <Project Path="Microservices/ActualServiceQuantitiesRegister/ActualServiceQuantitiesRegister.Api.Tests/ActualServiceQuantitiesRegister.Api.Tests.csproj" />
 
+  <Project Path="Microservices/ExpenseDistributionRegister/ExpenseDistributionRegister.Api/ExpenseDistributionRegister.Api.csproj" />
+  <Project Path="Microservices/ExpenseDistributionRegister/ExpenseDistributionRegister.DataAccess/ExpenseDistributionRegister.DataAccess.csproj" />
+  <Project Path="Microservices/ExpenseDistributionRegister/ExpenseDistributionRegister.Api.Tests/ExpenseDistributionRegister.Api.Tests.csproj" />
+
   <Project Path="Microservices/ServiceCostCalculations/ServiceCostCalculations.Api/ServiceCostCalculations.Api.csproj" />
   <Project Path="Microservices/ServiceCostCalculations/ServiceCostCalculations.DataAccess/ServiceCostCalculations.DataAccess.csproj" />
   <Project Path="Microservices/ServiceCostCalculations/ServiceCostCalculations.Api.Tests/ServiceCostCalculations.Api.Tests.csproj" />

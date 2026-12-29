@@ -204,6 +204,7 @@ public sealed class ActualServiceQuantityDocumentService
         }
 
         AddRegisterOutboxMessage(document, false, now);
+        AddExpenseDistributionOutboxMessage(document, false, now);
         _dbContext.ActualServiceQuantityDocuments.Add(document);
         try
         {
@@ -294,6 +295,7 @@ public sealed class ActualServiceQuantityDocumentService
         document.UpdatedAt = now;
         document.UpdatedBy = NormalizeActor(updatedBy);
         AddRegisterOutboxMessage(document, false, now);
+        AddExpenseDistributionOutboxMessage(document, false, now);
         try
         {
             await _dbContext.SaveChangesAsync(cancellationToken);
@@ -320,7 +322,9 @@ public sealed class ActualServiceQuantityDocumentService
             return false;
         }
 
-        AddRegisterOutboxMessage(document, true, DateTime.UtcNow);
+        var deletedAt = DateTime.UtcNow;
+        AddRegisterOutboxMessage(document, true, deletedAt);
+        AddExpenseDistributionOutboxMessage(document, true, deletedAt);
         foreach (var line in document.Lines)
         {
             _dbContext.ActualServiceQuantityLines.Remove(line);
@@ -337,6 +341,16 @@ public sealed class ActualServiceQuantityDocumentService
         DateTime occurredAtUtc) =>
         _dbContext.OutboxMessages.Add(
             ActualServiceQuantityRegisterOutboxFactory.CreateMessage(
+                document,
+                deleted,
+                occurredAtUtc));
+
+    private void AddExpenseDistributionOutboxMessage(
+        ActualServiceQuantityDocument document,
+        bool deleted,
+        DateTime occurredAtUtc) =>
+        _dbContext.OutboxMessages.Add(
+            ExpenseDistributionOutboxFactory.CreateMessage(
                 document,
                 deleted,
                 occurredAtUtc));

@@ -59,9 +59,15 @@ public class ActualServiceQuantityRegisterBackfillServiceTests : IDisposable
         var firstRun = await backfill.BackfillAsync();
         var secondRun = await backfill.BackfillAsync();
 
-        Assert.Equal(1, firstRun);
+        Assert.Equal(2, firstRun);
         Assert.Equal(0, secondRun);
-        var outbox = Assert.Single(await _dbContext.OutboxMessages.ToListAsync());
-        Assert.Equal("actual-service-quantity:576460752303423489", outbox.MessageKey);
+        var outbox = await _dbContext.OutboxMessages.ToListAsync();
+        Assert.Equal(2, outbox.Count);
+        Assert.Contains(
+            outbox,
+            x => x.Topic == Economist.Messaging.MessagingTopics.ActualServiceQuantitiesRegister);
+        Assert.Contains(
+            outbox,
+            x => x.Topic == Economist.Messaging.MessagingTopics.ExpenseDistributionRegister);
     }
 }

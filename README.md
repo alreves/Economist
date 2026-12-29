@@ -25,6 +25,8 @@ ASP.NET Core (.NET 11) microservices with EF Core + PostgreSQL, a separate OpenI
 - `ActualServiceQuantities.DataAccess` — EF Core model and migrations for the actual service quantities database
 - `ActualServiceQuantitiesRegister.Api` — asynchronous full actual-service register microservice
 - `ActualServiceQuantitiesRegister.DataAccess` — EF Core model and migrations for the full actual-service register database
+- `ExpenseDistributionRegister.Api` — universal source-recipient expense-distribution register microservice
+- `ExpenseDistributionRegister.DataAccess` — EF Core model and migrations for the expense-distribution register database
 - `ServiceCostCalculations.Api` — monthly service-cost calculation document microservice
 - `ServiceCostCalculations.DataAccess` — EF Core model and migrations for the service-cost calculations database
 - `Economist.Documents` — shared system-wide `DocumentType` enum and document ID codec
@@ -39,6 +41,7 @@ ASP.NET Core (.NET 11) microservices with EF Core + PostgreSQL, a separate OpenI
 - `ServiceProvision.Api.Tests` — service-provision document and ready form tests
 - `ActualServiceQuantities.Api.Tests` — actual-service document and services directory tests
 - `ActualServiceQuantitiesRegister.Api.Tests` — asynchronous actual-service register projection and workspace tests
+- `ExpenseDistributionRegister.Api.Tests` — source-recipient contribution and deduplication tests
 - `ServiceCostCalculations.Api.Tests` — monthly cost-calculation document tests
 - `IncomeExpenses.Api.Tests` — income/expense document, outbox and ready form tests
 - `Economist.slnx` — solution file
@@ -178,6 +181,23 @@ The `Auth` server is a standalone OpenIddict authorization server:
 - The read-only UI at `/actual-service-quantities-register` calls the owning
   register service through `/actual-service-quantities-register-api`.
 
+## Expense distribution register
+
+- The new `ExpenseDistributionRegister.Api` owns the universal monthly register
+  of source-recipient pairs between subdivisions.
+- The public register rows contain only the period, source subdivision and
+  recipient subdivision. Internal contribution rows remember which source
+  documents produced each pair.
+- Both `Оказание услуг подразделениям` and
+  `Фактическое количество оказанных услуг` publish transactional outbox events
+  to `economist.expense-distribution-register.v1`.
+- A pair from different documents is stored once in the register. Deleting one
+  contributing document keeps the pair while another document still confirms
+  it; deleting the last contribution removes the row.
+- Existing documents are backfilled idempotently on service startup.
+- The read-only UI at `/expense-distribution-register` calls the owning service
+  through `/expense-distribution-register-api`.
+
 ## Service cost calculations
 
 - `ServiceCostCalculationDocument` is the monthly header document for service
@@ -293,9 +313,13 @@ The `Auth` server is a standalone OpenIddict authorization server:
   `ActualServiceQuantityRegisterChangedEvent`. Its consumer has the same
   versioned replace/tombstone semantics and a dedicated dead-letter topic
   `economist.actual-service-quantities-register.v1.dlq`.
+- The expense-distribution register uses
+  `economist.expense-distribution-register.v1`. It accepts contribution events
+  from multiple document types and materializes unique monthly pairs.
 - `IncomeExpenses.Api`, `FixedExpenses.Api`,
-  `ServiceCostCalculations.Api`, and `ActualServiceQuantities.Api` own
-  transactional outboxes in their respective databases.
+  `ServiceCostCalculations.Api`, `ActualServiceQuantities.Api`, and
+  `ServiceProvision.Api` own transactional outboxes in their respective
+  databases.
 - The UI reads the register from `Register.Api` through `/register-api`.
   `Register.Api` calls the internal Organization API and returns the complete
   screen DTO with entries and subdivision options.
@@ -338,6 +362,7 @@ docker build -t economist-register:dev -f Server/Microservices/Register/Register
 docker build -t economist-service-provision:dev -f Server/Microservices/ServiceProvision/ServiceProvision.Api/Dockerfile .
 docker build -t economist-actual-service-quantities:dev -f Server/Microservices/ActualServiceQuantities/ActualServiceQuantities.Api/Dockerfile .
 docker build -t economist-actual-service-quantities-register:dev -f Server/Microservices/ActualServiceQuantitiesRegister/ActualServiceQuantitiesRegister.Api/Dockerfile .
+docker build -t economist-expense-distribution-register:dev -f Server/Microservices/ExpenseDistributionRegister/ExpenseDistributionRegister.Api/Dockerfile .
 docker build -t economist-service-cost-calculations:dev -f Server/Microservices/ServiceCostCalculations/ServiceCostCalculations.Api/Dockerfile .
 docker build -t economist-client:dev -f Client/Dockerfile Client
 docker compose up -d --no-build
@@ -396,6 +421,9 @@ cd Server/Microservices/ActualServiceQuantities/ActualServiceQuantities.Api && d
 
 # Actual service quantities register microservice (http://localhost:5044)
 cd Server/Microservices/ActualServiceQuantitiesRegister/ActualServiceQuantitiesRegister.Api && dotnet run
+
+# Expense distribution register microservice (http://localhost:5045)
+cd Server/Microservices/ExpenseDistributionRegister/ExpenseDistributionRegister.Api && dotnet run
 
 # Service cost calculations microservice (http://localhost:5043)
 cd Server/Microservices/ServiceCostCalculations/ServiceCostCalculations.Api && dotnet run
@@ -460,6 +488,7 @@ proxies each frontend API prefix to its owning service.
   The actual-service document and directory use `/actual-service-quantities-api`.
   The complete actual-service register uses
   `/actual-service-quantities-register-api`.
+  The expense-distribution register uses `/expense-distribution-register-api`.
   Service cost calculations use `/service-cost-calculations-api`.
 - Each screen uses one ready workspace DTO from its owning service. The browser
   does not call internal service APIs or merge reference data from multiple
@@ -479,6 +508,8 @@ proxies each frontend API prefix to its owning service.
   documents and resolves subdivisions through the internal Organization API.
 - `ActualServiceQuantitiesRegister.Api` owns the full actual-service register
   read model and consumes document changes asynchronously.
+- `ExpenseDistributionRegister.Api` owns the deduplicated source-recipient
+  register and consumes contributions from multiple document types.
 - `ServiceCostCalculations.Api` owns monthly calculation documents and obtains
   monthly totals from the internal Actual Service Quantities API.
 - `IncomeExpenses.Api` owns input documents, lines, `ВД`/`ВР` numbering and its

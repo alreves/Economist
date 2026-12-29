@@ -9,6 +9,7 @@ import ServiceProvisionView from './views/ServiceProvisionView.vue'
 import ConditionallyFixedExpensesView from './views/ConditionallyFixedExpensesView.vue'
 import ActualServiceQuantitiesView from './views/ActualServiceQuantitiesView.vue'
 import ActualServiceQuantitiesRegisterView from './views/ActualServiceQuantitiesRegisterView.vue'
+import ExpenseDistributionRegisterView from './views/ExpenseDistributionRegisterView.vue'
 import ServiceCostCalculationsView from './views/ServiceCostCalculationsView.vue'
 import { isAuthenticated, redirectToLogin } from './auth/authStore'
 
@@ -62,6 +63,12 @@ const routes = [
     name: 'actual-service-quantities-register',
     component: ActualServiceQuantitiesRegisterView,
     meta: { title: 'Полные фактически оказанные услуги' },
+  },
+  {
+    path: '/expense-distribution-register',
+    name: 'expense-distribution-register',
+    component: ExpenseDistributionRegisterView,
+    meta: { title: 'Распределение расходов между подразделениями' },
   },
   {
     path: '/service-cost-calculations',

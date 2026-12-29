@@ -48,6 +48,11 @@ const registerLinks = [
     label: 'Полные фактически оказанные услуги',
     icon: 'fi-rr-clipboard-list',
   },
+  {
+    to: '/expense-distribution-register',
+    label: 'Распределение расходов между подразделениями',
+    icon: 'fi-rr-handshake',
+  },
 ]
 
 const organizationOpen = ref(
