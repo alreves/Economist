@@ -35,7 +35,7 @@ public class RegisterWorkspaceServiceTests : IDisposable
             1,
             false,
             new DateOnly(2026, 1, 15),
-            [new RegisterDocumentLine(10, "Гинекология", 5, "Аренда", 2, 600m)],
+            [new RegisterDocumentLine(10, "Гинекология", 5, "Аренда", 2, 600m, 1)],
             DateTime.UtcNow));
         var service = new RegisterWorkspaceService(
             new RegisterQueryService(_dbContext),
@@ -47,6 +47,8 @@ public class RegisterWorkspaceServiceTests : IDisposable
         Assert.Equal(600m, Assert.Single(workspace.Entries).Amount);
         Assert.Equal((int)DocumentType.IncomeExpensesInput, workspace.Entries[0].DocumentType);
         Assert.Equal("Ввод расхода", workspace.Entries[0].DocumentTypeName);
+        Assert.Equal((int)IncomeExpenseKind.Own, workspace.Entries[0].IncomeExpenseKindId);
+        Assert.Equal("Собственные", workspace.Entries[0].IncomeExpenseKindName);
         await Assert.ThrowsAsync<ArgumentException>(() =>
             service.GetByMonthAsync(2026, 13, null));
     }
@@ -62,7 +64,7 @@ public class RegisterWorkspaceServiceTests : IDisposable
             2,
             false,
             new DateOnly(2026, 1, 1),
-            [new RegisterDocumentLine(10, "Гинекология", 8, "Стоимость услуг", 2, 1250.50m)],
+            [new RegisterDocumentLine(10, "Гинекология", 8, "Стоимость услуг", 2, 1250.50m, 1)],
             DateTime.UtcNow));
         var service = new RegisterWorkspaceService(
             new RegisterQueryService(_dbContext),
@@ -73,6 +75,8 @@ public class RegisterWorkspaceServiceTests : IDisposable
         var entry = Assert.Single(workspace.Entries);
         Assert.Equal((int)DocumentType.ServiceCostCalculationDocument, entry.DocumentType);
         Assert.Equal("Расчёт стоимости услуг", entry.DocumentTypeName);
+        Assert.Equal((int)IncomeExpenseKind.Own, entry.IncomeExpenseKindId);
+        Assert.Equal("Собственные", entry.IncomeExpenseKindName);
         Assert.Null(entry.ConditionallyFixedExpenseDocumentId);
     }
 

@@ -1,4 +1,5 @@
 using Economist.Documents;
+using Economist.Messaging;
 using Microsoft.EntityFrameworkCore;
 using Register.Api.Models;
 using Register.DataAccess;
@@ -70,6 +71,8 @@ public class RegisterQueryService
             ArticleId = entry.ArticleId,
             ArticleName = entry.ArticleName,
             TypeId = entry.TypeId,
+            IncomeExpenseKindId = entry.IncomeExpenseKindId,
+            IncomeExpenseKindName = GetIncomeExpenseKindName(entry.IncomeExpenseKindId),
             OperationDate = entry.OperationDate,
             Amount = entry.Amount,
             CreatedAt = entry.CreatedAt,
@@ -95,5 +98,13 @@ public class RegisterQueryService
             DocumentType.ServiceCostCalculationDocument =>
                 "Расчёт стоимости услуг",
             _ => documentType.ToString()
+        };
+
+    private static string GetIncomeExpenseKindName(int incomeExpenseKindId) =>
+        incomeExpenseKindId switch
+        {
+            (int)IncomeExpenseKind.Own => "Собственные",
+            (int)IncomeExpenseKind.Indirect => "Косвенные",
+            _ => incomeExpenseKindId.ToString()
         };
 }

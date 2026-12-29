@@ -103,7 +103,8 @@ function sourceTypeClass(entry) {
             <th>Дата</th>
             <th>Подразделение</th>
             <th>Статья</th>
-            <th>Вид</th>
+            <th>Доход / расход</th>
+            <th>Вид дохода/расхода</th>
             <th>Сумма</th>
           </tr>
         </thead>
@@ -123,6 +124,14 @@ function sourceTypeClass(entry) {
             <td>
               <span class="type-badge" :class="`type-${entry.typeId}`">
                 {{ typeLabel(entry.typeId) }}
+              </span>
+            </td>
+            <td>
+              <span
+                class="kind-badge"
+                :class="entry.incomeExpenseKindId === 2 ? 'kind-indirect' : 'kind-own'"
+              >
+                {{ entry.incomeExpenseKindName }}
               </span>
             </td>
             <td
@@ -206,6 +215,25 @@ function sourceTypeClass(entry) {
 .source-service-cost-calculation {
   background: #e0e7ff;
   color: #3730a3;
+}
+
+.kind-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.kind-own {
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.kind-indirect {
+  background: #f3e8ff;
+  color: #7e22ce;
 }
 
 .amount-cell {

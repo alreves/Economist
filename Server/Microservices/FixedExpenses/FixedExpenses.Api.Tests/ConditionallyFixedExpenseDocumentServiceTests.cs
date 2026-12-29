@@ -60,6 +60,9 @@ public class ConditionallyFixedExpenseDocumentServiceTests : IDisposable
         Assert.Equal(created.Id, integrationEvent.DocumentId);
         Assert.Equal(3, integrationEvent.Lines.Count);
         Assert.Equal(1000m, integrationEvent.Lines.Sum(x => x.Amount));
+        Assert.All(
+            integrationEvent.Lines,
+            x => Assert.Equal((int)IncomeExpenseKind.Own, x.IncomeExpenseKindId));
     }
 
     [Fact]

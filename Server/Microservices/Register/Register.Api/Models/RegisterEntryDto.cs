@@ -15,6 +15,8 @@ public class RegisterEntryDto
     public int ArticleId { get; set; }
     public string ArticleName { get; set; } = string.Empty;
     public int TypeId { get; set; }
+    public int IncomeExpenseKindId { get; set; }
+    public string IncomeExpenseKindName { get; set; } = string.Empty;
     public DateOnly OperationDate { get; set; }
     public decimal Amount { get; set; }
     public DateTime CreatedAt { get; set; }

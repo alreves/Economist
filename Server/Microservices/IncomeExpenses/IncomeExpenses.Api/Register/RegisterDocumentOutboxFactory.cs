@@ -22,7 +22,8 @@ public static class RegisterDocumentOutboxFactory
                 line.ArticleId,
                 line.ArticleName,
                 (int)input.TypeId,
-                line.Amount)).ToList();
+                line.Amount,
+                (int)IncomeExpenseKind.Own)).ToList();
         var integrationEvent = new RegisterDocumentChangedEvent(
             Guid.NewGuid(),
             DocumentType.IncomeExpensesInput.ToString(),

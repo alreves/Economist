@@ -58,7 +58,8 @@ public static class RegisterDocumentOutboxFactory
                 line.ArticleId,
                 line.ArticleName,
                 (int)input.TypeId,
-                line.Amount)).ToList();
+                line.Amount,
+                (int)IncomeExpenseKind.Own)).ToList();
         var integrationEvent = new RegisterDocumentChangedEvent(
             Guid.NewGuid(),
             DocumentType.IncomeExpensesInput.ToString(),
@@ -89,7 +90,8 @@ public static class RegisterDocumentOutboxFactory
                 document.ArticleId,
                 document.Article.Name,
                 (int)IncomeExpensesTypes.Expenses,
-                allocation.Amount)).ToList();
+                allocation.Amount,
+                (int)IncomeExpenseKind.Own)).ToList();
         var integrationEvent = new RegisterDocumentChangedEvent(
             Guid.NewGuid(),
             DocumentType.ConditionallyFixedExpense.ToString(),

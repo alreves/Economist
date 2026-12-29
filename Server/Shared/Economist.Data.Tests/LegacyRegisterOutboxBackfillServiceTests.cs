@@ -114,10 +114,16 @@ public class LegacyRegisterOutboxBackfillServiceTests : IDisposable
         Assert.Equal(DocumentType.IncomeExpensesInput.ToString(), inputEvent.DocumentType);
         Assert.Equal(createdAt.Ticks, inputEvent.Version);
         Assert.Equal(750m, Assert.Single(inputEvent.Lines).Amount);
+        Assert.All(
+            inputEvent.Lines,
+            line => Assert.Equal((int)IncomeExpenseKind.Own, line.IncomeExpenseKindId));
 
         var fixedEvent = Assert.Single(events, x => x.DocumentId == fixedExpense.Id);
         Assert.Equal(DocumentType.ConditionallyFixedExpense.ToString(), fixedEvent.DocumentType);
         Assert.Equal(2, fixedEvent.Lines.Count);
         Assert.Equal(1000m, fixedEvent.Lines.Sum(x => x.Amount));
+        Assert.All(
+            fixedEvent.Lines,
+            line => Assert.Equal((int)IncomeExpenseKind.Own, line.IncomeExpenseKindId));
     }
 }

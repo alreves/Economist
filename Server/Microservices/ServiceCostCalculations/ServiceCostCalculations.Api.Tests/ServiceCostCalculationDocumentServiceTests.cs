@@ -182,7 +182,8 @@ public class ServiceCostCalculationDocumentServiceTests : IDisposable
                 5,
                 "Стоимость услуг",
                 2,
-                1250.50m)
+                1250.50m,
+                (int)IncomeExpenseKind.Own)
         ]);
         var processor = new ServiceCostCalculationProcessor(
             _dbContext,
@@ -319,7 +320,14 @@ public class ServiceCostCalculationDocumentServiceTests : IDisposable
             _dbContext,
             new FakeCalculator(
             [
-                new RegisterDocumentLine(11, "Терапия", 5, "Стоимость услуг", 2, 1250m)
+                new RegisterDocumentLine(
+                    11,
+                    "Терапия",
+                    5,
+                    "Стоимость услуг",
+                    2,
+                    1250m,
+                    (int)IncomeExpenseKind.Own)
             ]),
             NullLogger<ServiceCostCalculationProcessor>.Instance);
         await processingProcessor.ProcessAsync(processingCommand);

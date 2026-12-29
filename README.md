@@ -80,10 +80,15 @@ The `Auth` server is a standalone OpenIddict authorization server:
   microservice projects it into its own PostgreSQL database.
 - Register entries keep the article type (income or expense) as it was when the
   operation was registered, so later catalog changes do not rewrite history.
+- Every register entry also stores `IncomeExpenseKindId`: `1 — Собственные` or
+  `2 — Косвенные`. All current document producers explicitly write `1`.
+  Integration messages without the field are treated as own, and the database
+  migration fills existing entries with `1`. Unknown values are rejected and
+  sent to the dead-letter topic.
 - Every register entry has an explicit source document type, document ID and
   human-readable document number.
   The UI distinguishes income inputs, expense inputs, and conditionally fixed
-  expenses even when their numeric IDs are equal.
+  expenses, and service cost calculations even when their numeric IDs are equal.
 - The UI calls `IncomeExpenses.Api` directly through `/income-expenses-api`;
   the projected register is read directly from
   `Register.Api` through `/register-api/api/workspaces/income-expenses-register`.

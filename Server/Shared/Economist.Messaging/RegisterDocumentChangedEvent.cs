@@ -9,6 +9,12 @@ public static class MessagingTopics
         "economist.service-cost-calculations.cancellations.v1";
 }
 
+public enum IncomeExpenseKind
+{
+    Own = 1,
+    Indirect = 2
+}
+
 public sealed record RegisterDocumentChangedEvent(
     Guid EventId,
     string DocumentType,
@@ -26,4 +32,5 @@ public sealed record RegisterDocumentLine(
     int ArticleId,
     string ArticleName,
     int TypeId,
-    decimal Amount);
+    decimal Amount,
+    int IncomeExpenseKindId = (int)IncomeExpenseKind.Own);

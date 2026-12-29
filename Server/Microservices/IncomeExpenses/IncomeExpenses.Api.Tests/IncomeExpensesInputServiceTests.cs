@@ -64,6 +64,9 @@ public class IncomeExpensesInputServiceTests : IDisposable
         Assert.False(integrationEvent!.Deleted);
         Assert.Equal(2, integrationEvent.Lines.Count);
         Assert.All(integrationEvent.Lines, x => Assert.Equal(1, x.TypeId));
+        Assert.All(
+            integrationEvent.Lines,
+            x => Assert.Equal((int)IncomeExpenseKind.Own, x.IncomeExpenseKindId));
     }
 
     [Fact]

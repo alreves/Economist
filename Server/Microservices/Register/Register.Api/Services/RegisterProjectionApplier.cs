@@ -25,6 +25,13 @@ public sealed class RegisterProjectionApplier
             throw new InvalidDataException("Register integration event is invalid.");
         }
 
+        if (integrationEvent.Lines.Any(line =>
+                !Enum.IsDefined((IncomeExpenseKind)line.IncomeExpenseKindId)))
+        {
+            throw new InvalidDataException(
+                "Register integration event contains an unknown income/expense kind.");
+        }
+
         Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction? transaction = null;
         if (_dbContext.Database.IsRelational())
         {
@@ -66,6 +73,7 @@ public sealed class RegisterProjectionApplier
                         ArticleId = line.ArticleId,
                         ArticleName = line.ArticleName,
                         TypeId = line.TypeId,
+                        IncomeExpenseKindId = line.IncomeExpenseKindId,
                         OperationDate = integrationEvent.OperationDate,
                         Amount = line.Amount,
                         CreatedAt = now
