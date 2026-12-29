@@ -16,11 +16,6 @@ const organizationLinks = [
 const expenseLinks = [
   { to: '/income-expenses', label: 'Доходы и расходы', icon: 'fi-rr-money-bill-wave' },
   {
-    to: '/income-expenses-register',
-    label: 'Регистр доходов и расходов',
-    icon: 'fi-rr-book',
-  },
-  {
     to: '/conditionally-fixed-expenses',
     label: 'Условно-постоянные расходы',
     icon: 'fi-rr-receipt',
@@ -36,16 +31,23 @@ const expenseLinks = [
     icon: 'fi-rr-clipboard-list',
   },
   {
-    to: '/actual-service-quantities-register',
-    label: 'Полные фактически оказанные услуги',
-    icon: 'fi-rr-book',
-  },
-  {
     to: '/service-cost-calculations',
     label: 'Расчёт стоимости услуг',
     icon: 'fi-rr-calculator-money',
   },
   { to: '/income-expenses-items', label: 'Статьи', icon: 'fi-rr-folders' },
+]
+const registerLinks = [
+  {
+    to: '/income-expenses-register',
+    label: 'Доходы и расходы',
+    icon: 'fi-rr-book',
+  },
+  {
+    to: '/actual-service-quantities-register',
+    label: 'Полные фактически оказанные услуги',
+    icon: 'fi-rr-clipboard-list',
+  },
 ]
 
 const organizationOpen = ref(
@@ -58,6 +60,10 @@ const expenseOpen = ref(expenseLinks.some((item) => item.to === route.path))
 const expenseActive = computed(() =>
   expenseLinks.some((item) => item.to === route.path),
 )
+const registersOpen = ref(registerLinks.some((item) => item.to === route.path))
+const registersActive = computed(() =>
+  registerLinks.some((item) => item.to === route.path),
+)
 const user = computed(() => authStore.user)
 
 watch(
@@ -68,6 +74,9 @@ watch(
     }
     if (expenseLinks.some((item) => item.to === path)) {
       expenseOpen.value = true
+    }
+    if (registerLinks.some((item) => item.to === path)) {
+      registersOpen.value = true
     }
   },
 )
@@ -140,6 +149,42 @@ watch(
             <div v-show="expenseOpen" id="expenses-menu" class="menu-submenu">
               <RouterLink
                 v-for="item in expenseLinks"
+                :key="item.to"
+                :to="item.to"
+                class="menu-submenu-item"
+                exact-active-class="active"
+              >
+                <i class="fi menu-submenu-icon" :class="item.icon" aria-hidden="true"></i>
+                <span>{{ item.label }}</span>
+              </RouterLink>
+            </div>
+          </Transition>
+        </div>
+
+        <div
+          class="menu-group"
+          :class="{ open: registersOpen, active: registersActive }"
+        >
+          <button
+            class="menu-item menu-group-toggle"
+            type="button"
+            title="Регистры"
+            aria-label="Регистры"
+            :aria-expanded="registersOpen"
+            aria-controls="registers-menu"
+            @click="registersOpen = !registersOpen"
+          >
+            <i class="fi fi-rr-book menu-icon" aria-hidden="true"></i>
+            <span class="menu-group-label">Регистры</span>
+            <i
+              class="fi fi-rr-angle-small-right menu-group-arrow"
+              aria-hidden="true"
+            ></i>
+          </button>
+          <Transition name="menu-submenu">
+            <div v-show="registersOpen" id="registers-menu" class="menu-submenu">
+              <RouterLink
+                v-for="item in registerLinks"
                 :key="item.to"
                 :to="item.to"
                 class="menu-submenu-item"
