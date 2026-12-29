@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using ServiceCostCalculations.Api.Models;
 using ServiceCostCalculations.Api.Services;
 using ServiceCostCalculations.DataAccess;
+using ServiceCostCalculations.DataAccess.Entities;
 
 namespace ServiceCostCalculations.Api.Tests;
 
@@ -187,6 +188,7 @@ public class ServiceCostCalculationDocumentServiceTests : IDisposable
         ]);
         var processor = new ServiceCostCalculationProcessor(
             _dbContext,
+            new FakeHierarchyBuilder(),
             calculator,
             NullLogger<ServiceCostCalculationProcessor>.Instance);
 
@@ -225,6 +227,7 @@ public class ServiceCostCalculationDocumentServiceTests : IDisposable
         var command = await QueueProcessingAsync(created.Id);
         var processor = new ServiceCostCalculationProcessor(
             _dbContext,
+            new FakeHierarchyBuilder(),
             new FakeCalculator([]),
             NullLogger<ServiceCostCalculationProcessor>.Instance);
         await processor.ProcessAsync(command);
@@ -254,6 +257,7 @@ public class ServiceCostCalculationDocumentServiceTests : IDisposable
         var command = await QueueProcessingAsync(created.Id);
         var processor = new ServiceCostCalculationProcessor(
             _dbContext,
+            new FakeHierarchyBuilder(),
             new FakeCalculator([]),
             NullLogger<ServiceCostCalculationProcessor>.Instance);
         await processor.ProcessAsync(command);
@@ -286,6 +290,7 @@ public class ServiceCostCalculationDocumentServiceTests : IDisposable
         var processingCommand = await QueueProcessingAsync(created.Id);
         var processor = new ServiceCostCalculationProcessor(
             _dbContext,
+            new FakeHierarchyBuilder(),
             new FakeCalculator([]),
             NullLogger<ServiceCostCalculationProcessor>.Instance);
         await processor.ProcessAsync(processingCommand);
@@ -318,6 +323,7 @@ public class ServiceCostCalculationDocumentServiceTests : IDisposable
         var processingCommand = await QueueProcessingAsync(created.Id);
         var processingProcessor = new ServiceCostCalculationProcessor(
             _dbContext,
+            new FakeHierarchyBuilder(),
             new FakeCalculator(
             [
                 new RegisterDocumentLine(
@@ -386,5 +392,13 @@ public class ServiceCostCalculationDocumentServiceTests : IDisposable
             DateOnly periodMonth,
             CancellationToken cancellationToken = default) =>
             Task.FromResult(_lines);
+    }
+
+    private sealed class FakeHierarchyBuilder : IServiceCostCalculationHierarchyBuilder
+    {
+        public Task BuildAsync(
+            ServiceCostCalculationDocument document,
+            CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
     }
 }

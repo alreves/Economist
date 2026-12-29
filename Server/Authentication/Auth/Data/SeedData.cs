@@ -8,6 +8,7 @@ namespace Auth.Data;
 public static class SeedData
 {
     public const string WebClientId = "economist-web";
+    public const string ServiceClientId = "economist-service";
 
     public static async Task EnsureSeedAsync(IServiceProvider services, IConfiguration configuration)
     {
@@ -114,6 +115,39 @@ public static class SeedData
         {
             // Idempotent update: keep the descriptor in sync with configuration.
             await applications.UpdateAsync(existing, descriptor);
+        }
+
+        await EnsureServiceClientAsync(
+            applications,
+            configuration["Auth:ServiceClientSecret"] ?? "economist-service-secret");
+    }
+
+    private static async Task EnsureServiceClientAsync(
+        IOpenIddictApplicationManager manager,
+        string clientSecret)
+    {
+        var descriptor = new OpenIddictApplicationDescriptor
+        {
+            ClientId = ServiceClientId,
+            ClientType = ClientTypes.Confidential,
+            ClientSecret = clientSecret,
+            ConsentType = ConsentTypes.Systematic,
+            DisplayName = "Economist background services",
+            Permissions =
+            {
+                Permissions.Endpoints.Token,
+                Permissions.GrantTypes.ClientCredentials,
+                Permissions.Prefixes.Scope + "api"
+            }
+        };
+        var existing = await manager.FindByClientIdAsync(ServiceClientId);
+        if (existing is null)
+        {
+            await manager.CreateAsync(descriptor);
+        }
+        else
+        {
+            await manager.UpdateAsync(existing, descriptor);
         }
     }
 

@@ -113,6 +113,26 @@ public class AuthorizationController : Controller
         var request = HttpContext.GetOpenIddictServerRequest()
             ?? throw new InvalidOperationException("The OpenID Connect request cannot be retrieved.");
 
+        if (request.IsClientCredentialsGrantType())
+        {
+            var clientId = request.ClientId
+                ?? throw new InvalidOperationException("The client identifier is missing.");
+            var identity = new ClaimsIdentity(
+                authenticationType: OpenIddictServerAspNetCoreDefaults.AuthenticationScheme,
+                nameType: Claims.Name,
+                roleType: Claims.Role);
+            identity.AddClaim(Claims.Subject, clientId);
+            identity.AddClaim(Claims.Name, clientId);
+            identity.SetScopes(request.GetScopes());
+            identity.SetResources(await _scopeManager
+                .ListResourcesAsync(identity.GetScopes())
+                .ToListAsync());
+            identity.SetDestinations(_ => [Destinations.AccessToken]);
+            return SignIn(
+                new ClaimsPrincipal(identity),
+                OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
+        }
+
         if (request.IsAuthorizationCodeGrantType() || request.IsRefreshTokenGrantType())
         {
             var result = await HttpContext.AuthenticateAsync(OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);

@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
 import DocumentEditorTabs from '../components/DocumentEditorTabs.vue'
+import HierarchyGraph from '../components/HierarchyGraph.vue'
 import { serviceCostCalculationsApi } from '../api/serviceCostCalculations'
 import { uiWorkspacesApi } from '../api/uiWorkspaces'
 
@@ -61,6 +62,11 @@ const confirmationTitle = ref('')
 const confirmationMessage = ref('')
 const confirmationLabel = ref('Подтвердить')
 let confirmationResolver = null
+const showHierarchy = ref(false)
+const hierarchyLoading = ref(false)
+const hierarchyError = ref('')
+const hierarchyDocumentNumber = ref('')
+const hierarchy = reactive({ nodes: [], edges: [] })
 
 function askConfirmation({ title, message, confirmLabel = 'Подтвердить' }) {
   confirmationTitle.value = title
@@ -263,6 +269,29 @@ async function cancelProcessing(documentId) {
   }
 }
 
+async function openHierarchy(document) {
+  hierarchyDocumentNumber.value = document.documentNumber || ''
+  hierarchyError.value = ''
+  hierarchy.nodes = []
+  hierarchy.edges = []
+  showHierarchy.value = true
+  hierarchyLoading.value = true
+  try {
+    const data = await serviceCostCalculationsApi.getHierarchy(document.id)
+    hierarchy.nodes = data.nodes
+    hierarchy.edges = data.edges
+  } catch (e) {
+    hierarchyError.value = e.message
+  } finally {
+    hierarchyLoading.value = false
+  }
+}
+
+function closeHierarchy() {
+  showHierarchy.value = false
+  hierarchyError.value = ''
+}
+
 function stopProcessingPolling() {
   if (processingPollTimer !== null) {
     clearTimeout(processingPollTimer)
@@ -369,6 +398,16 @@ onBeforeUnmount(stopProcessingPolling)
                 </button>
                 <button
                   v-if="documentIsProcessed"
+                  class="icon-button"
+                  type="button"
+                  title="Показать иерархию распределения"
+                  aria-label="Показать иерархию распределения"
+                  @click="openHierarchy(calculationDocument)"
+                >
+                  <i class="fi fi-rr-sitemap" aria-hidden="true"></i>
+                </button>
+                <button
+                  v-if="documentIsProcessed"
                   class="icon-button danger"
                   type="button"
                   title="Отменить обработку"
@@ -441,6 +480,16 @@ onBeforeUnmount(stopProcessingPolling)
               >
                 <i class="fi fi-rr-play" aria-hidden="true"></i>
               </button>
+              <button
+                v-if="editingId !== null && formIsProcessed"
+                class="icon-button"
+                type="button"
+                title="Показать иерархию распределения"
+                aria-label="Показать иерархию распределения"
+                @click="openHierarchy({ id: editingId, documentNumber: editingNumber })"
+              >
+                <i class="fi fi-rr-sitemap" aria-hidden="true"></i>
+              </button>
                 <button
                   v-if="formIsProcessed"
                   class="icon-button danger"
@@ -510,6 +559,44 @@ onBeforeUnmount(stopProcessingPolling)
               </div>
             </DocumentEditorTabs>
           </form>
+        </div>
+      </div>
+    </Teleport>
+
+    <Teleport to="body">
+      <div
+        v-if="showHierarchy"
+        class="hierarchy-modal-backdrop"
+        @click.self="closeHierarchy"
+      >
+        <div
+          v-resize-persist="'service-cost-calculation-hierarchy'"
+          class="card document-modal hierarchy-modal resizable-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="service-cost-hierarchy-title"
+        >
+          <div class="modal-header">
+            <h2 id="service-cost-hierarchy-title" class="modal-title">
+              Иерархия распределения расходов {{ hierarchyDocumentNumber }}
+            </h2>
+            <button
+              class="icon-button modal-close"
+              type="button"
+              title="Закрыть"
+              aria-label="Закрыть"
+              @click="closeHierarchy"
+            >
+              <i class="fi fi-rr-cross-small" aria-hidden="true"></i>
+            </button>
+          </div>
+          <p v-if="hierarchyLoading" class="muted">Загрузка иерархии…</p>
+          <p v-else-if="hierarchyError" class="error">{{ hierarchyError }}</p>
+          <HierarchyGraph
+            v-else
+            :nodes="hierarchy.nodes"
+            :edges="hierarchy.edges"
+          />
         </div>
       </div>
     </Teleport>
@@ -601,6 +688,23 @@ onBeforeUnmount(stopProcessingPolling)
   max-height: calc(100vh - 40px);
   overflow-y: auto;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
+}
+
+.hierarchy-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1050;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(15, 23, 42, 0.5);
+}
+
+.hierarchy-modal {
+  width: min(1100px, 100%);
+  min-width: min(760px, calc(100vw - 40px));
+  max-width: calc(100vw - 40px);
 }
 
 .modal-header,

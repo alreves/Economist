@@ -16,7 +16,7 @@ partial class ServiceCostCalculationsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228213413_RemoveServiceCostCalculationLines";
+    public override string LastMigrationId => "20261229115334_AddExpenseDistributionHierarchyRegister";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -140,6 +140,48 @@ partial class ServiceCostCalculationsDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("DocumentNumberSequences");
             });
 
+        modelBuilder.Entity("ServiceCostCalculations.DataAccess.Entities.ExpenseDistributionHierarchyRegisterEntry", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<int>("Level")
+                    .HasColumnType("integer");
+
+                b.Property<int?>("ParentSubdivisionId")
+                    .HasColumnType("integer");
+
+                b.Property<string>("ParentSubdivisionName")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.Property<DateOnly>("PeriodMonth")
+                    .HasColumnType("date");
+
+                b.Property<decimal>("ServiceCostCalculationDocumentId")
+                    .HasColumnType("numeric(20,0)");
+
+                b.Property<int>("SubdivisionId")
+                    .HasColumnType("integer");
+
+                b.Property<string>("SubdivisionName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ServiceCostCalculationDocumentId");
+
+                b.HasIndex("ServiceCostCalculationDocumentId", "ParentSubdivisionId", "SubdivisionId")
+                    .HasDatabaseName("IX_ExpenseDistributionHierarchyRegisterEntries_ServiceCostCal~1");
+
+                b.ToTable("ExpenseDistributionHierarchyRegisterEntries");
+            });
+
         modelBuilder.Entity("ServiceCostCalculations.DataAccess.Entities.ServiceCostCalculationDocument", b =>
             {
                 b.Property<decimal>("Id")
@@ -185,6 +227,17 @@ partial class ServiceCostCalculationsDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("CK_ServiceCostCalculationDocuments_Status", "\"Status\" BETWEEN 1 AND 3");
                     });
+            });
+
+        modelBuilder.Entity("ServiceCostCalculations.DataAccess.Entities.ExpenseDistributionHierarchyRegisterEntry", b =>
+            {
+                b.HasOne("ServiceCostCalculations.DataAccess.Entities.ServiceCostCalculationDocument", "ServiceCostCalculationDocument")
+                    .WithMany()
+                    .HasForeignKey("ServiceCostCalculationDocumentId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("ServiceCostCalculationDocument");
             });
 #pragma warning restore 612, 618
     }

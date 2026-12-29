@@ -53,6 +53,7 @@ builder.Services.AddOpenIddict()
 
         options.AllowAuthorizationCodeFlow()
             .AllowRefreshTokenFlow()
+            .AllowClientCredentialsFlow()
             .RequireProofKeyForCodeExchange();
 
         options.RegisterScopes("openid", "profile", "email", "offline_access", "api");

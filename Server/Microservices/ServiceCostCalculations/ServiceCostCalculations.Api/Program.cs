@@ -25,6 +25,25 @@ builder.Services
         client.BaseAddress = new Uri(actualServiceQuantitiesBaseUrl);
     })
     .AddHttpMessageHandler<ForwardAuthorizationHandler>();
+var authAuthority = builder.Configuration["Auth:Authority"] ?? "http://localhost:5034";
+builder.Services.AddSingleton(provider => new ServiceTokenProvider(
+    new HttpClient
+    {
+        BaseAddress = new Uri(authAuthority.TrimEnd('/') + "/")
+    },
+    builder.Configuration));
+builder.Services.AddTransient<ServiceAccessTokenHandler>();
+var expenseDistributionRegisterBaseUrl =
+    (builder.Configuration["ExpenseDistributionRegisterService:BaseUrl"]
+        ?? "http://localhost:5045").TrimEnd('/') + "/";
+builder.Services
+    .AddHttpClient<
+        IExpenseDistributionRegisterClient,
+        HttpExpenseDistributionRegisterClient>(client =>
+    {
+        client.BaseAddress = new Uri(expenseDistributionRegisterBaseUrl);
+    })
+    .AddHttpMessageHandler<ServiceAccessTokenHandler>();
 builder.Services.AddScoped<IDocumentIdService, DocumentIdService>();
 builder.Services.AddScoped<IDocumentNumberService, DocumentNumberService>();
 builder.Services.AddScoped<
@@ -37,6 +56,10 @@ builder.Services.AddScoped<
     IServiceCostCalculationProcessor,
     ServiceCostCalculationProcessor>();
 builder.Services.AddScoped<
+    IServiceCostCalculationHierarchyBuilder,
+    ServiceCostCalculationHierarchyBuilder>();
+builder.Services.AddScoped<ServiceCostCalculationHierarchyService>();
+builder.Services.AddScoped<
     IServiceCostCalculationCancellationProcessor,
     ServiceCostCalculationCancellationProcessor>();
 builder.Services.AddScoped<
@@ -47,9 +70,9 @@ if (builder.Configuration.GetValue("Kafka:Enabled", false))
 {
     builder.Services.AddOutboxRelay<ServiceCostCalculationsDbContext>(
         KafkaFlowRegistration.CommandProducerName);
+    builder.Services.AddHostedService<ServiceCostCalculationHierarchyBackfillService>();
 }
 
-var authAuthority = builder.Configuration["Auth:Authority"] ?? "http://localhost:5034";
 var authAudience = builder.Configuration["Auth:Audience"] ?? "economist-api";
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>

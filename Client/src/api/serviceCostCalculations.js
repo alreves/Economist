@@ -63,4 +63,8 @@ export const serviceCostCalculationsApi = {
   cancelProcessing(id) {
     return request(`${BASE_URL}/${id}/processing/cancel`, { method: 'POST' })
   },
+
+  getHierarchy(id) {
+    return request(`${BASE_URL}/${id}/hierarchy`)
+  },
 }

@@ -15,6 +15,9 @@ public class ServiceCostCalculationsDbContext : DbContext, IOutboxDbContext
     public DbSet<ServiceCostCalculationDocument> ServiceCostCalculationDocuments =>
         Set<ServiceCostCalculationDocument>();
 
+    public DbSet<ExpenseDistributionHierarchyRegisterEntry> ExpenseDistributionHierarchyRegisterEntries =>
+        Set<ExpenseDistributionHierarchyRegisterEntry>();
+
     public DbSet<DocumentIdSequence> DocumentIdSequences => Set<DocumentIdSequence>();
 
     public DbSet<DocumentNumberSequence> DocumentNumberSequences => Set<DocumentNumberSequence>();
@@ -47,6 +50,28 @@ public class ServiceCostCalculationsDbContext : DbContext, IOutboxDbContext
             entity.Property(x => x.CreatedBy).HasMaxLength(200);
             entity.Property(x => x.UpdatedBy).HasMaxLength(200);
             entity.HasIndex(x => x.PeriodMonth).IsUnique();
+        });
+
+        modelBuilder.Entity<ExpenseDistributionHierarchyRegisterEntry>(entity =>
+        {
+            entity.ToTable("ExpenseDistributionHierarchyRegisterEntries");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.ServiceCostCalculationDocumentId)
+                .HasColumnType("numeric(20,0)");
+            entity.Property(x => x.PeriodMonth).HasColumnType("date");
+            entity.Property(x => x.ParentSubdivisionName).HasMaxLength(200);
+            entity.Property(x => x.SubdivisionName).IsRequired().HasMaxLength(200);
+            entity.HasOne(x => x.ServiceCostCalculationDocument)
+                .WithMany()
+                .HasForeignKey(x => x.ServiceCostCalculationDocumentId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(x => x.ServiceCostCalculationDocumentId);
+            entity.HasIndex(x => new
+            {
+                x.ServiceCostCalculationDocumentId,
+                x.ParentSubdivisionId,
+                x.SubdivisionId
+            });
         });
 
         modelBuilder.Entity<DocumentIdSequence>(entity =>

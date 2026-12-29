@@ -44,6 +44,12 @@ public sealed class ServiceCostCalculationCancellationProcessor
         }
 
         var now = DateTime.UtcNow;
+        var hierarchyEntries = await _dbContext
+            .ExpenseDistributionHierarchyRegisterEntries
+            .Where(x => x.ServiceCostCalculationDocumentId == document.Id)
+            .ToListAsync(cancellationToken);
+        _dbContext.ExpenseDistributionHierarchyRegisterEntries.RemoveRange(
+            hierarchyEntries);
         ServiceCostCalculationRegisterOutboxFactory.AddMessage(
             _dbContext,
             document,

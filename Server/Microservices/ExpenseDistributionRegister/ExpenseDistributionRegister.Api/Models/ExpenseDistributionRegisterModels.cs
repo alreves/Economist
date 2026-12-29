@@ -19,3 +19,14 @@ public sealed class ExpenseDistributionRegisterEntryDto
 
     public string RecipientSubdivisionName { get; set; } = string.Empty;
 }
+
+public sealed class ExpenseDistributionRegisterPairDto
+{
+    public int SourceSubdivisionId { get; set; }
+
+    public string SourceSubdivisionName { get; set; } = string.Empty;
+
+    public int RecipientSubdivisionId { get; set; }
+
+    public string RecipientSubdivisionName { get; set; } = string.Empty;
+}

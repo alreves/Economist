@@ -9,15 +9,18 @@ namespace ServiceCostCalculations.Api.Services;
 public sealed class ServiceCostCalculationProcessor : IServiceCostCalculationProcessor
 {
     private readonly ServiceCostCalculationsDbContext _dbContext;
+    private readonly IServiceCostCalculationHierarchyBuilder _hierarchyBuilder;
     private readonly IServiceCostCalculationCalculator _calculator;
     private readonly ILogger<ServiceCostCalculationProcessor> _logger;
 
     public ServiceCostCalculationProcessor(
         ServiceCostCalculationsDbContext dbContext,
+        IServiceCostCalculationHierarchyBuilder hierarchyBuilder,
         IServiceCostCalculationCalculator calculator,
         ILogger<ServiceCostCalculationProcessor> logger)
     {
         _dbContext = dbContext;
+        _hierarchyBuilder = hierarchyBuilder;
         _calculator = calculator;
         _logger = logger;
     }
@@ -52,6 +55,7 @@ public sealed class ServiceCostCalculationProcessor : IServiceCostCalculationPro
             await _dbContext.SaveChangesAsync(cancellationToken);
         }
 
+        await _hierarchyBuilder.BuildAsync(document, cancellationToken);
         var lines = await _calculator.CalculateAsync(
             document.PeriodMonth,
             cancellationToken);

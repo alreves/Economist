@@ -55,6 +55,8 @@ The `Auth` server is a standalone OpenIddict authorization server:
 - OIDC discovery is not exposed; endpoints are `/connect/authorize`, `/connect/token`,
   `/connect/userinfo`, `/connect/endsession`.
 - Public client `economist-web` (authorization code flow with PKCE, refresh tokens).
+- Confidential client `economist-service` uses client credentials for background
+  service-to-service calls to protected internal APIs.
 - Demo users are seeded: `admin` and `user` with password `Passw0rd!` (see `Seed:DemoPassword`).
 - The web UI itself is served only after authentication. Nginx (and the Vite
   dev server) validates the login cookie through `/api/account/me` before
@@ -209,6 +211,17 @@ The `Auth` server is a standalone OpenIddict authorization server:
 - Processing starts from the play action in the document list or edit form.
   The command atomically changes status to `2 — В обработке` and writes a
   `ServiceCostCalculationRequestedEvent` to the transactional outbox.
+- Step 1 of processing reads the monthly pairs from
+  `ExpenseDistributionRegister.Api` through its internal API using a
+  service-to-service OAuth client-credentials token. It builds a directed
+  acyclic graph with one or more roots. A node level is the longest path from
+  any root, so every edge goes from a lower level to a higher one; cycles block
+  processing with an explicit error.
+- The hierarchy is stored in the dedicated
+  `ExpenseDistributionHierarchyRegisterEntries` register inside the
+  service-cost calculation database. Root nodes have level `0`, every edge
+  records its parent and child levels, and reprocessing atomically replaces the
+  previous hierarchy snapshot.
 - KafkaFlow publishes and consumes
   `economist.service-cost-calculations.commands.v1`. The processor calls the
   calculation service, writes the resulting register lines and the
@@ -236,7 +249,9 @@ The `Auth` server is a standalone OpenIddict authorization server:
   returns ready list and form DTOs through `/service-cost-calculations-api`.
 - The UI at `/service-cost-calculations` filters by calendar month and allows
   creating, viewing, processing, cancelling, reprocessing, and deleting the
-  single monthly document.
+  single monthly document. A processed document exposes an icon action that
+  renders the stored hierarchy as a directed SVG graph, including multiple
+  roots and explicit subdivision levels.
 
 ## Conditionally fixed expenses
 
