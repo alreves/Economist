@@ -147,8 +147,11 @@ The `Auth` server is a standalone OpenIddict authorization server:
 - `ActualServiceQuantityDocument` records a monthly source subdivision, one
   provided service, and one or more recipient subdivisions with fractional
   quantities rounded to four decimal places.
-- A source cannot receive its own services, recipients cannot repeat, and only
-  one document is allowed for the same source, month, and service.
+- A source cannot receive its own services and recipients cannot repeat inside
+  one document. A source may have any number of documents in a month, even for
+  the same service, but the same source–recipient pair may occur only once per
+  calendar month across all documents. The service validates this rule and the
+  database enforces it with a unique index.
 - `ProvidedServices` is a hierarchical directory of groups and service items.
   Only service items can be selected in documents; moving groups excludes
   the moved group and its descendants as possible parents.

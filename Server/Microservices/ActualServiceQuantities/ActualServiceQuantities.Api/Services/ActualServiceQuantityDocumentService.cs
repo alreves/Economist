@@ -4,6 +4,7 @@ using ActualServiceQuantities.Api.Register;
 using ActualServiceQuantities.DataAccess;
 using ActualServiceQuantities.DataAccess.Entities;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace ActualServiceQuantities.Api.Services;
 
@@ -159,10 +160,11 @@ public sealed class ActualServiceQuantityDocumentService
         var periodMonth = ValidateModel(model);
         var service = await ResolveProvidedServiceAsync(model.ProvidedServiceId, cancellationToken);
         var subdivisions = await ResolveSubdivisionsAsync(model, cancellationToken);
-        await EnsurePeriodIsAvailableAsync(
+        await EnsureRecipientsAreAvailableAsync(
             model.SourceSubdivisionId,
-            model.ProvidedServiceId,
+            subdivisions[model.SourceSubdivisionId].Name,
             periodMonth,
+            model.Lines.Select(x => x.RecipientSubdivisionId).ToList(),
             null,
             cancellationToken);
         var documentId = await _documentIdService.CreateDocumentIdAsync(
@@ -193,6 +195,8 @@ public sealed class ActualServiceQuantityDocumentService
             var subdivision = subdivisions[line.RecipientSubdivisionId];
             document.Lines.Add(new ActualServiceQuantityLine
             {
+                SourceSubdivisionId = model.SourceSubdivisionId,
+                PeriodMonth = periodMonth,
                 RecipientSubdivisionId = subdivision.Id,
                 RecipientSubdivisionName = subdivision.Name,
                 Quantity = RoundQuantity(line.Quantity)
@@ -201,7 +205,17 @@ public sealed class ActualServiceQuantityDocumentService
 
         AddRegisterOutboxMessage(document, false, now);
         _dbContext.ActualServiceQuantityDocuments.Add(document);
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (IsRecipientPairConflict(ex))
+        {
+            throw new InvalidOperationException(
+                "Для одного из получателей уже зарегистрирован документ от этого источника в выбранном месяце.",
+                ex);
+        }
+
         return MapToDto(document);
     }
 
@@ -222,10 +236,11 @@ public sealed class ActualServiceQuantityDocumentService
 
         var service = await ResolveProvidedServiceAsync(model.ProvidedServiceId, cancellationToken);
         var subdivisions = await ResolveSubdivisionsAsync(model, cancellationToken);
-        await EnsurePeriodIsAvailableAsync(
+        await EnsureRecipientsAreAvailableAsync(
             model.SourceSubdivisionId,
-            model.ProvidedServiceId,
+            subdivisions[model.SourceSubdivisionId].Name,
             periodMonth,
+            model.Lines.Select(x => x.RecipientSubdivisionId).ToList(),
             id,
             cancellationToken);
 
@@ -248,6 +263,8 @@ public sealed class ActualServiceQuantityDocumentService
                 requestedLine.RecipientSubdivisionId,
                 out var existingLine))
             {
+                existingLine.SourceSubdivisionId = model.SourceSubdivisionId;
+                existingLine.PeriodMonth = periodMonth;
                 existingLine.Quantity = quantity;
                 continue;
             }
@@ -257,6 +274,8 @@ public sealed class ActualServiceQuantityDocumentService
             {
                 DocumentId = document.Id,
                 Document = document,
+                SourceSubdivisionId = model.SourceSubdivisionId,
+                PeriodMonth = periodMonth,
                 RecipientSubdivisionId = subdivision.Id,
                 RecipientSubdivisionName = subdivision.Name,
                 Quantity = quantity
@@ -275,7 +294,17 @@ public sealed class ActualServiceQuantityDocumentService
         document.UpdatedAt = now;
         document.UpdatedBy = NormalizeActor(updatedBy);
         AddRegisterOutboxMessage(document, false, now);
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (IsRecipientPairConflict(ex))
+        {
+            throw new InvalidOperationException(
+                "Для одного из получателей уже зарегистрирован документ от этого источника в выбранном месяце.",
+                ex);
+        }
+
         return MapToDto(document);
     }
 
@@ -359,25 +388,40 @@ public sealed class ActualServiceQuantityDocumentService
         return subdivisions;
     }
 
-    private async Task EnsurePeriodIsAvailableAsync(
+    private async Task EnsureRecipientsAreAvailableAsync(
         int sourceSubdivisionId,
-        int providedServiceId,
+        string sourceSubdivisionName,
         DateOnly periodMonth,
+        IReadOnlyCollection<int> recipientSubdivisionIds,
         ulong? excludedDocumentId,
         CancellationToken cancellationToken)
     {
-        var exists = await _dbContext.ActualServiceQuantityDocuments.AnyAsync(
-            x => x.SourceSubdivisionId == sourceSubdivisionId
-                && x.ProvidedServiceId == providedServiceId
-                && x.PeriodMonth == periodMonth
-                && (!excludedDocumentId.HasValue || x.Id != excludedDocumentId.Value),
-            cancellationToken);
-        if (exists)
+        var conflicts = await (
+                from document in _dbContext.ActualServiceQuantityDocuments.AsNoTracking()
+                where document.SourceSubdivisionId == sourceSubdivisionId
+                    && document.PeriodMonth == periodMonth
+                    && (!excludedDocumentId.HasValue
+                        || document.Id != excludedDocumentId.Value)
+                from line in document.Lines
+                where recipientSubdivisionIds.Contains(line.RecipientSubdivisionId)
+                select line.RecipientSubdivisionName)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        if (conflicts.Count > 0)
         {
             throw new InvalidOperationException(
-                "Для этого подразделения, услуги и месяца документ уже создан.");
+                $"Для источника «{sourceSubdivisionName}» в месяце "
+                + $"{periodMonth:MM.yyyy} уже зарегистрированы получатели: "
+                + $"{string.Join(", ", conflicts)}.");
         }
     }
+
+    private static bool IsRecipientPairConflict(DbUpdateException exception) =>
+        exception.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation,
+            ConstraintName: "UX_ActualServiceQuantityLines_SourceMonthRecipient"
+        };
 
     private static DateOnly ValidateModel(SaveActualServiceQuantityDocumentDto model)
     {

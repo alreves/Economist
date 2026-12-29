@@ -8,6 +8,10 @@ public class ActualServiceQuantityLine
 
     public ActualServiceQuantityDocument Document { get; set; } = null!;
 
+    public int SourceSubdivisionId { get; set; }
+
+    public DateOnly PeriodMonth { get; set; }
+
     public int RecipientSubdivisionId { get; set; }
 
     public string RecipientSubdivisionName { get; set; } = string.Empty;

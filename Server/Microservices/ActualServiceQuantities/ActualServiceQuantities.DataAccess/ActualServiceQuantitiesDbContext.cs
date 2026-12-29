@@ -63,13 +63,6 @@ public class ActualServiceQuantitiesDbContext : DbContext, IOutboxDbContext
             entity.HasIndex(x => x.PeriodMonth);
             entity.HasIndex(x => x.SourceSubdivisionId);
             entity.HasIndex(x => x.ProvidedServiceId);
-            entity.HasIndex(x => new
-                {
-                    x.SourceSubdivisionId,
-                    x.PeriodMonth,
-                    x.ProvidedServiceId
-                })
-                .IsUnique();
         });
 
         modelBuilder.Entity<ActualServiceQuantityLine>(entity =>
@@ -77,6 +70,7 @@ public class ActualServiceQuantitiesDbContext : DbContext, IOutboxDbContext
             entity.ToTable("ActualServiceQuantityLines");
             entity.HasKey(x => x.Id);
             entity.Property(x => x.DocumentId).HasColumnType("numeric(20,0)");
+            entity.Property(x => x.PeriodMonth).HasColumnType("date");
             entity.Property(x => x.RecipientSubdivisionName).IsRequired().HasMaxLength(200);
             entity.Property(x => x.Quantity).HasColumnType("numeric(18,4)");
             entity.HasOne(x => x.Document)
@@ -86,6 +80,14 @@ public class ActualServiceQuantitiesDbContext : DbContext, IOutboxDbContext
             entity.HasIndex(x => x.DocumentId);
             entity.HasIndex(x => x.RecipientSubdivisionId);
             entity.HasIndex(x => new { x.DocumentId, x.RecipientSubdivisionId }).IsUnique();
+            entity.HasIndex(x => new
+                {
+                    x.SourceSubdivisionId,
+                    x.PeriodMonth,
+                    x.RecipientSubdivisionId
+                })
+                .IsUnique()
+                .HasDatabaseName("UX_ActualServiceQuantityLines_SourceMonthRecipient");
         });
 
         modelBuilder.Entity<DocumentIdSequence>(entity =>

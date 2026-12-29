@@ -16,7 +16,7 @@ partial class ActualServiceQuantitiesDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261229101242_AddActualServiceQuantityRegisterOutbox";
+    public override string LastMigrationId => "20261229103133_UseSourceRecipientMonthlyUniqueness";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -81,9 +81,6 @@ partial class ActualServiceQuantitiesDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("SourceSubdivisionId");
 
-                b.HasIndex("SourceSubdivisionId", "PeriodMonth", "ProvidedServiceId")
-                    .IsUnique();
-
                 b.ToTable("ActualServiceQuantityDocuments");
             });
 
@@ -98,6 +95,9 @@ partial class ActualServiceQuantitiesDbContextModelSnapshot : ModelSnapshot
                 b.Property<decimal>("DocumentId")
                     .HasColumnType("numeric(20,0)");
 
+                b.Property<DateOnly>("PeriodMonth")
+                    .HasColumnType("date");
+
                 b.Property<decimal>("Quantity")
                     .HasColumnType("numeric(18,4)");
 
@@ -109,6 +109,9 @@ partial class ActualServiceQuantitiesDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(200)
                     .HasColumnType("character varying(200)");
 
+                b.Property<int>("SourceSubdivisionId")
+                    .HasColumnType("integer");
+
                 b.HasKey("Id");
 
                 b.HasIndex("DocumentId");
@@ -117,6 +120,10 @@ partial class ActualServiceQuantitiesDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("DocumentId", "RecipientSubdivisionId")
                     .IsUnique();
+
+                b.HasIndex("SourceSubdivisionId", "PeriodMonth", "RecipientSubdivisionId")
+                    .IsUnique()
+                    .HasDatabaseName("UX_ActualServiceQuantityLines_SourceMonthRecipient");
 
                 b.ToTable("ActualServiceQuantityLines");
             });

@@ -122,22 +122,91 @@ public class ActualServiceQuantityDocumentServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task CreateAsync_RejectsDuplicatePeriodSourceAndService()
+    public async Task CreateAsync_AllowsMultipleDocumentsForSourceWithDistinctRecipients()
+    {
+        var source = _organization.AddSubdivision("Лаборатория");
+        var firstRecipient = _organization.AddSubdivision("Терапия");
+        var secondRecipient = _organization.AddSubdivision("Хирургия");
+
+        var first = await _service.CreateAsync(new SaveActualServiceQuantityDocumentDto
+        {
+            PeriodMonth = new DateOnly(2026, 12, 1),
+            SourceSubdivisionId = source,
+            ProvidedServiceId = _serviceId,
+            Lines = [new() { RecipientSubdivisionId = firstRecipient, Quantity = 1 }]
+        });
+        var second = await _service.CreateAsync(new SaveActualServiceQuantityDocumentDto
+        {
+            PeriodMonth = new DateOnly(2026, 12, 1),
+            SourceSubdivisionId = source,
+            ProvidedServiceId = _serviceId,
+            Lines = [new() { RecipientSubdivisionId = secondRecipient, Quantity = 2 }]
+        });
+
+        Assert.NotEqual(first.Id, second.Id);
+        Assert.Equal(2, await _dbContext.ActualServiceQuantityDocuments.CountAsync());
+    }
+
+    [Fact]
+    public async Task CreateAsync_RejectsAlreadyRegisteredSourceRecipientPairInMonth()
     {
         var source = _organization.AddSubdivision("Лаборатория");
         var recipient = _organization.AddSubdivision("Терапия");
-        var model = new SaveActualServiceQuantityDocumentDto
+
+        await _service.CreateAsync(new SaveActualServiceQuantityDocumentDto
         {
             PeriodMonth = new DateOnly(2026, 12, 1),
             SourceSubdivisionId = source,
             ProvidedServiceId = _serviceId,
             Lines = [new() { RecipientSubdivisionId = recipient, Quantity = 1 }]
-        };
+        });
 
-        await _service.CreateAsync(model);
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.CreateAsync(new SaveActualServiceQuantityDocumentDto
+            {
+                PeriodMonth = new DateOnly(2026, 12, 1),
+                SourceSubdivisionId = source,
+                ProvidedServiceId = _serviceId,
+                Lines = [new() { RecipientSubdivisionId = recipient, Quantity = 2 }]
+            }));
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => _service.CreateAsync(model));
+        Assert.Contains("уже зарегистрированы получатели", exception.Message);
         Assert.Single(await _dbContext.ActualServiceQuantityDocuments.ToListAsync());
+    }
+
+    [Fact]
+    public async Task UpdateAsync_RejectsRecipientAlreadyUsedByAnotherSourceDocumentInMonth()
+    {
+        var source = _organization.AddSubdivision("Лаборатория");
+        var firstRecipient = _organization.AddSubdivision("Терапия");
+        var occupiedRecipient = _organization.AddSubdivision("Хирургия");
+        await _service.CreateAsync(new SaveActualServiceQuantityDocumentDto
+        {
+            PeriodMonth = new DateOnly(2026, 12, 1),
+            SourceSubdivisionId = source,
+            ProvidedServiceId = _serviceId,
+            Lines = [new() { RecipientSubdivisionId = occupiedRecipient, Quantity = 1 }]
+        });
+        var second = await _service.CreateAsync(new SaveActualServiceQuantityDocumentDto
+        {
+            PeriodMonth = new DateOnly(2026, 12, 1),
+            SourceSubdivisionId = source,
+            ProvidedServiceId = _serviceId,
+            Lines = [new() { RecipientSubdivisionId = firstRecipient, Quantity = 1 }]
+        });
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.UpdateAsync(
+                second.Id,
+                new SaveActualServiceQuantityDocumentDto
+                {
+                    PeriodMonth = new DateOnly(2026, 12, 1),
+                    SourceSubdivisionId = source,
+                    ProvidedServiceId = _serviceId,
+                    Lines = [new() { RecipientSubdivisionId = occupiedRecipient, Quantity = 2 }]
+                }));
+
+        Assert.Contains("уже зарегистрированы получатели", exception.Message);
     }
 
     [Fact]
