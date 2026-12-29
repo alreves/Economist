@@ -29,6 +29,12 @@ public interface ISubdivisionServiceProvisionDocumentService
     Task<IReadOnlyList<ServiceProvisionDistributionMethodDto>> GetDistributionMethodsAsync(
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<ServiceProvisionMonthDistributionMethodDto>>
+        GetMonthDistributionMethodsAsync(
+            int year,
+            int month,
+            CancellationToken cancellationToken = default);
+
     Task<SubdivisionServiceProvisionDocumentDto> CreateAsync(
         SaveSubdivisionServiceProvisionDocumentDto model,
         CancellationToken cancellationToken = default,

@@ -138,7 +138,9 @@ The `Auth` server is a standalone OpenIddict authorization server:
   It does not store service descriptions or amounts.
 - Every document has a required distribution method. Available methods are
   stored in `ServiceProvisionDistributionMethods` and may be added only by
-  database migrations. The initial method is `1 — Пропорционально доходам`.
+  database migrations. The available methods are
+  `1 — Пропорционально доходам` and
+  `2 — Пропорционально количеству оказанных услуг`.
 - A subdivision cannot be both executor and recipient, and only one document
   per executor and month is allowed. This keeps later cost calculations
   unambiguous.
@@ -219,15 +221,32 @@ The `Auth` server is a standalone OpenIddict authorization server:
   processing with an explicit error.
 - The hierarchy is stored in the dedicated
   `ExpenseDistributionHierarchyRegisterEntries` register inside the
-  service-cost calculation database. Root nodes have level `0`, every edge
+  service-cost calculation database. Root nodes have level `1`, every edge
   records its parent and child levels, and reprocessing atomically replaces the
   previous hierarchy snapshot.
+- Step 2 reads the raw monthly income/expense register through its authenticated
+  internal API and walks the hierarchy starting at level `1`. For each
+  subdivision it calculates `expenses - income`; a positive remainder is
+  treated as uncovered cost.
+- Uncovered cost is reversed on the source subdivision as a negative indirect
+  expense and distributed to its child subdivisions as positive indirect
+  expenses. The cascade proceeds level by level so child allocations are
+  included in the next level’s calculation.
+- The transfer method comes from the source subdivision’s service-provision
+  document for the calculated month. Method `1` uses child income as weights.
+  Method `2` sums the factual quantities of all services provided by the source
+  to each direct child through the authenticated Actual Service Quantities
+  internal API. If the source has no service-provision document, factual service
+  quantities are used when they exist. With positive quantity weights, a child
+  without provided services gets no share. If the selected method has no usable
+  weights, the calculation falls back to child income and then to equal shares.
+- Each source expense article is preserved, and rounding is performed in
+  kopecks with a deterministic remainder.
 - KafkaFlow publishes and consumes
   `economist.service-cost-calculations.commands.v1`. The processor calls the
   calculation service, writes the resulting register lines and the
-  `3 — Обработан` status to its outbox and database in one transaction. The
-  calculation methodology is still a placeholder, so it currently returns no
-  register lines. A repeated start is blocked while status is already `2`.
+  `3 — Обработан` status to its outbox and database in one transaction. A
+  repeated start is blocked while status is already `2`.
 - A processed document can be cancelled asynchronously from the undo action.
   Cancellation has its own KafkaFlow command consumer on
   `economist.service-cost-calculations.cancellations.v1` and its own processor.

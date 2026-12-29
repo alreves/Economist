@@ -182,3 +182,10 @@ public class SubdivisionServiceProvisionWorkspaceDto
 {
     public IReadOnlyList<SubdivisionServiceProvisionDocumentListItemDto> Documents { get; set; } = [];
 }
+
+public sealed class ServiceProvisionMonthDistributionMethodDto
+{
+    public int ExecutorSubdivisionId { get; set; }
+
+    public int DistributionMethodId { get; set; }
+}

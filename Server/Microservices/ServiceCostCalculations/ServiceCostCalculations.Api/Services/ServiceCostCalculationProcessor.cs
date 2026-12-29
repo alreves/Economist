@@ -56,7 +56,9 @@ public sealed class ServiceCostCalculationProcessor : IServiceCostCalculationPro
         }
 
         await _hierarchyBuilder.BuildAsync(document, cancellationToken);
+        await _dbContext.SaveChangesAsync(cancellationToken);
         var lines = await _calculator.CalculateAsync(
+            document.Id,
             document.PeriodMonth,
             cancellationToken);
         var now = DateTime.UtcNow;

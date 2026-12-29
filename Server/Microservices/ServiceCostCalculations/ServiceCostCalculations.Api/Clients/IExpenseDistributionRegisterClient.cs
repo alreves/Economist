@@ -4,7 +4,8 @@ public sealed record ExpenseDistributionPair(
     int SourceSubdivisionId,
     string SourceSubdivisionName,
     int RecipientSubdivisionId,
-    string RecipientSubdivisionName);
+    string RecipientSubdivisionName,
+    int? RecipientLevel);
 
 public interface IExpenseDistributionRegisterClient
 {

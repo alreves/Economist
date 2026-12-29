@@ -16,6 +16,7 @@ builder.Services.AddDbContext<ExpenseDistributionRegisterDbContext>(
     options => options.UseNpgsql(connectionString));
 builder.Services.AddScoped<ExpenseDistributionRegisterProjectionApplier>();
 builder.Services.AddScoped<ExpenseDistributionRegisterWorkspaceService>();
+builder.Services.AddScoped<ExpenseDistributionRegisterLevelBackfillService>();
 builder.Services.AddExpenseDistributionRegisterKafkaFlow(builder.Configuration);
 
 var authAuthority = builder.Configuration["Auth:Authority"] ?? "http://localhost:5034";
@@ -56,6 +57,10 @@ using (var scope = app.Services.CreateScope())
     {
         await dbContext.Database.EnsureCreatedAsync();
     }
+
+    await scope.ServiceProvider
+        .GetRequiredService<ExpenseDistributionRegisterLevelBackfillService>()
+        .BackfillAsync();
 }
 
 if (app.Environment.IsDevelopment())

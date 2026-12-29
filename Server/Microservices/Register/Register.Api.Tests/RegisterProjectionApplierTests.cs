@@ -113,6 +113,20 @@ public class RegisterProjectionApplierTests : IDisposable
     }
 
     [Fact]
+    public async Task ApplyAsync_StoresNegativeIndirectExpenseReversal()
+    {
+        await _applier.ApplyAsync(CreateEvent(version: 42, lines:
+        [
+            new RegisterDocumentLine(10, "Гинекология", 5, "Аренда", 2, -1250m, 2)
+        ]));
+
+        var entry = Assert.Single(await _dbContext.Entries.ToListAsync());
+        Assert.Equal(-1250m, entry.Amount);
+        Assert.Equal(2, entry.TypeId);
+        Assert.Equal(2, entry.IncomeExpenseKindId);
+    }
+
+    [Fact]
     public async Task ApplyAsync_TreatsLegacyEventWithoutKindAsOwn()
     {
         const string payload = """

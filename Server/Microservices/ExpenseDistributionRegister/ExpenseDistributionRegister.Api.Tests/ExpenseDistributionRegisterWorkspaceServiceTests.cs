@@ -38,13 +38,45 @@ public class ExpenseDistributionRegisterWorkspaceServiceTests : IDisposable
                 "Хирургия",
                 [new ExpenseDistributionRegisterRecipient(11, "Терапия")],
                 DateTime.UtcNow));
+        await new ExpenseDistributionRegisterProjectionApplier(_dbContext).ApplyAsync(
+            new ExpenseDistributionRegisterChangedEvent(
+                Guid.NewGuid(),
+                "ActualServiceQuantityDocument",
+                101,
+                "КУ000001",
+                1,
+                false,
+                new DateOnly(2026, 12, 1),
+                11,
+                "Терапия",
+                [new ExpenseDistributionRegisterRecipient(12, "Лаборатория")],
+                DateTime.UtcNow));
+        await new ExpenseDistributionRegisterProjectionApplier(_dbContext).ApplyAsync(
+            new ExpenseDistributionRegisterChangedEvent(
+                Guid.NewGuid(),
+                "ServiceProvision",
+                102,
+                "ОУ000002",
+                1,
+                false,
+                new DateOnly(2026, 12, 1),
+                13,
+                "Диагностика",
+                [new ExpenseDistributionRegisterRecipient(12, "Лаборатория")],
+                DateTime.UtcNow));
         var service = new ExpenseDistributionRegisterWorkspaceService(_dbContext);
 
         var workspace = await service.GetByMonthAsync(2026, 12);
 
-        var entry = Assert.Single(workspace.Entries);
-        Assert.Equal("Хирургия", entry.SourceSubdivisionName);
-        Assert.Equal("Терапия", entry.RecipientSubdivisionName);
+        Assert.Equal(3, workspace.Entries.Count);
+        var first = Assert.Single(
+            workspace.Entries,
+            x => x.SourceSubdivisionId == 10);
+        Assert.Equal("Терапия", first.RecipientSubdivisionName);
+        Assert.Equal(2, first.Level);
+        Assert.All(
+            workspace.Entries.Where(x => x.RecipientSubdivisionId == 12),
+            x => Assert.Equal(3, x.Level));
         Assert.Empty((await service.GetByMonthAsync(2027, 1)).Entries);
         await Assert.ThrowsAsync<ArgumentException>(
             () => service.GetByMonthAsync(2026, 13));

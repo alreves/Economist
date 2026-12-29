@@ -34,7 +34,8 @@ public sealed class InternalExpenseDistributionRegisterController : ControllerBa
                     SourceSubdivisionId = entry.SourceSubdivisionId,
                     SourceSubdivisionName = entry.SourceSubdivisionName,
                     RecipientSubdivisionId = entry.RecipientSubdivisionId,
-                    RecipientSubdivisionName = entry.RecipientSubdivisionName
+                    RecipientSubdivisionName = entry.RecipientSubdivisionName,
+                    Level = entry.Level
                 }).ToList());
         }
         catch (ArgumentException ex)

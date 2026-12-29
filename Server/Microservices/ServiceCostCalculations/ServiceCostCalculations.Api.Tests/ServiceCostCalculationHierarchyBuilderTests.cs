@@ -43,9 +43,9 @@ public class ServiceCostCalculationHierarchyBuilderTests : IDisposable
     {
         _client.Pairs =
         [
-            Pair(1, "Корень A", 2, "Узел B"),
-            Pair(2, "Узел B", 4, "Общий D"),
-            Pair(3, "Корень C", 4, "Общий D")
+            Pair(1, "Корень A", 2, "Узел B", 2),
+            Pair(2, "Узел B", 4, "Общий D", 3),
+            Pair(3, "Корень C", 4, "Общий D", 3)
         ];
 
         await _builder.BuildAsync(_document);
@@ -57,16 +57,16 @@ public class ServiceCostCalculationHierarchyBuilderTests : IDisposable
             .ThenBy(x => x.ParentSubdivisionId)
             .ToListAsync();
         Assert.Equal(5, entries.Count);
-        Assert.Equal(0, Assert.Single(entries, x => x.SubdivisionId == 1).Level);
+        Assert.Equal(1, Assert.Single(entries, x => x.SubdivisionId == 1).Level);
         Assert.Null(Assert.Single(entries, x => x.SubdivisionId == 1).ParentSubdivisionId);
-        Assert.Equal(0, Assert.Single(entries, x => x.SubdivisionId == 3).Level);
-        Assert.Equal(1, Assert.Single(entries, x => x.SubdivisionId == 2).Level);
+        Assert.Equal(1, Assert.Single(entries, x => x.SubdivisionId == 3).Level);
+        Assert.Equal(2, Assert.Single(entries, x => x.SubdivisionId == 2).Level);
         Assert.Equal(
-            [2, 2],
+            [3, 3],
             entries.Where(x => x.SubdivisionId == 4).Select(x => x.Level).ToList());
-        Assert.Equal(2, entries.Single(
+        Assert.Equal(3, entries.Single(
             x => x.SubdivisionId == 4 && x.ParentSubdivisionId == 2).Level);
-        Assert.Equal(2, entries.Single(
+        Assert.Equal(3, entries.Single(
             x => x.SubdivisionId == 4 && x.ParentSubdivisionId == 3).Level);
     }
 
@@ -75,8 +75,8 @@ public class ServiceCostCalculationHierarchyBuilderTests : IDisposable
     {
         _client.Pairs =
         [
-            Pair(1, "A", 2, "B"),
-            Pair(2, "B", 1, "A")
+            Pair(1, "A", 2, "B", null),
+            Pair(2, "B", 1, "A", null)
         ];
 
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
@@ -91,8 +91,8 @@ public class ServiceCostCalculationHierarchyBuilderTests : IDisposable
     {
         _client.Pairs =
         [
-            Pair(1, "A", 2, "B"),
-            Pair(1, "A", 3, "C")
+            Pair(1, "A", 2, "B", 2),
+            Pair(1, "A", 3, "C", 2)
         ];
         await _builder.BuildAsync(_document);
         await _dbContext.SaveChangesAsync();
@@ -102,10 +102,10 @@ public class ServiceCostCalculationHierarchyBuilderTests : IDisposable
 
         Assert.NotNull(graph);
         Assert.Equal(3, graph!.Nodes.Count);
-        Assert.Equal(0, graph.Nodes.Single(x => x.SubdivisionId == 1).Level);
+        Assert.Equal(1, graph.Nodes.Single(x => x.SubdivisionId == 1).Level);
         Assert.All(
             graph.Nodes.Where(x => x.SubdivisionId != 1),
-            x => Assert.Equal(1, x.Level));
+            x => Assert.Equal(2, x.Level));
         Assert.Equal(2, graph.Edges.Count);
     }
 
@@ -113,8 +113,9 @@ public class ServiceCostCalculationHierarchyBuilderTests : IDisposable
         int sourceId,
         string sourceName,
         int recipientId,
-        string recipientName) =>
-        new(sourceId, sourceName, recipientId, recipientName);
+        string recipientName,
+        int? recipientLevel = null) =>
+        new(sourceId, sourceName, recipientId, recipientName, recipientLevel);
 
     private sealed class FakeRegisterClient : IExpenseDistributionRegisterClient
     {

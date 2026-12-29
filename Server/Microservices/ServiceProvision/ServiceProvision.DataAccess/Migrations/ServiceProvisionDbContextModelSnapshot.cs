@@ -159,6 +159,11 @@ partial class ServiceProvisionDbContextModelSnapshot : ModelSnapshot
                     {
                         Id = 1,
                         Name = "Пропорционально доходам"
+                    },
+                    new
+                    {
+                        Id = 2,
+                        Name = "Пропорционально количеству оказанных услуг"
                     });
             });
 

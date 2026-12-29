@@ -18,12 +18,6 @@ public static class ServiceCostCalculationRegisterOutboxFactory
         DateTime occurredAtUtc)
     {
         var occurredAt = AsUtc(occurredAtUtc);
-        IReadOnlyList<RegisterDocumentLine> normalizedLines = deleted
-            ? []
-            : lines.Select(line => line with
-            {
-                IncomeExpenseKindId = (int)IncomeExpenseKind.Own
-            }).ToList();
         var integrationEvent = new RegisterDocumentChangedEvent(
             Guid.NewGuid(),
             DocumentType.ServiceCostCalculationDocument.ToString(),
@@ -32,7 +26,7 @@ public static class ServiceCostCalculationRegisterOutboxFactory
             occurredAt.Ticks,
             deleted,
             document.PeriodMonth,
-            normalizedLines,
+            deleted ? [] : lines,
             occurredAt);
         dbContext.OutboxMessages.Add(OutboxMessage.Create(
             MessagingTopics.IncomeExpensesRegister,

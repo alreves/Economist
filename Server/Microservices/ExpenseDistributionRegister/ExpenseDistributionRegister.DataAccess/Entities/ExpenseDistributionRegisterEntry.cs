@@ -13,4 +13,6 @@ public class ExpenseDistributionRegisterEntry
     public int RecipientSubdivisionId { get; set; }
 
     public string RecipientSubdivisionName { get; set; } = string.Empty;
+
+    public int? Level { get; set; }
 }

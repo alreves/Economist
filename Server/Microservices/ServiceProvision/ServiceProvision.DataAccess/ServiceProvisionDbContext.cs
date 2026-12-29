@@ -59,11 +59,17 @@ public class ServiceProvisionDbContext : DbContext, IOutboxDbContext
             entity.HasKey(x => x.Id);
             entity.Property(x => x.Id).ValueGeneratedNever();
             entity.Property(x => x.Name).IsRequired().HasMaxLength(200);
-            entity.HasData(new ServiceProvisionDistributionMethod
-            {
-                Id = 1,
-                Name = "Пропорционально доходам"
-            });
+            entity.HasData(
+                new ServiceProvisionDistributionMethod
+                {
+                    Id = 1,
+                    Name = "Пропорционально доходам"
+                },
+                new ServiceProvisionDistributionMethod
+                {
+                    Id = 2,
+                    Name = "Пропорционально количеству оказанных услуг"
+                });
         });
 
         modelBuilder.Entity<SubdivisionServiceProvisionRecipient>(entity =>

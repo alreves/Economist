@@ -70,6 +70,10 @@ public sealed class ExpenseDistributionRegisterProjectionApplier
                 .Concat(newByKey.Keys)
                 .Distinct()
                 .ToList();
+            var affectedPeriods = affectedKeys
+                .Select(x => x.PeriodMonth)
+                .Distinct()
+                .ToList();
             foreach (var key in affectedKeys)
             {
                 var remaining = await _dbContext.Contributions
@@ -111,6 +115,9 @@ public sealed class ExpenseDistributionRegisterProjectionApplier
                 entry.RecipientSubdivisionName = preferred.RecipientSubdivisionName;
             }
 
+            await _dbContext.SaveChangesAsync(cancellationToken);
+            await RecomputeLevelsAsync(affectedPeriods, cancellationToken);
+
             var now = DateTime.UtcNow;
             if (state is null)
             {
@@ -137,6 +144,26 @@ public sealed class ExpenseDistributionRegisterProjectionApplier
             if (transaction is not null)
             {
                 await transaction.DisposeAsync();
+            }
+        }
+    }
+
+    private async Task RecomputeLevelsAsync(
+        IReadOnlyCollection<DateOnly> periods,
+        CancellationToken cancellationToken)
+    {
+        foreach (var period in periods)
+        {
+            var entries = await _dbContext.Entries
+                .Where(x => x.PeriodMonth == period)
+                .ToListAsync(cancellationToken);
+            var levels = ExpenseDistributionRegisterLevelCalculator.Calculate(entries);
+            foreach (var entry in entries)
+            {
+                entry.Level = levels is not null
+                    && levels.TryGetValue(entry.RecipientSubdivisionId, out var level)
+                        ? level
+                        : null;
             }
         }
     }

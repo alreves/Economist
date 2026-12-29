@@ -152,6 +152,26 @@ public sealed class SubdivisionServiceProvisionDocumentService
             })
             .ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<ServiceProvisionMonthDistributionMethodDto>>
+        GetMonthDistributionMethodsAsync(
+            int year,
+            int month,
+            CancellationToken cancellationToken = default)
+    {
+        ValidateMonth(year, month);
+        var periodMonth = new DateOnly(year, month, 1);
+        return await _dbContext.SubdivisionServiceProvisionDocuments
+            .AsNoTracking()
+            .Where(x => x.PeriodMonth == periodMonth)
+            .OrderBy(x => x.ExecutorSubdivisionId)
+            .Select(x => new ServiceProvisionMonthDistributionMethodDto
+            {
+                ExecutorSubdivisionId = x.ExecutorSubdivisionId,
+                DistributionMethodId = x.DistributionMethodId
+            })
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<SubdivisionServiceProvisionDocumentDto> CreateAsync(
         SaveSubdivisionServiceProvisionDocumentDto model,
         CancellationToken cancellationToken = default,

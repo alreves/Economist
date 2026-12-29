@@ -128,6 +128,40 @@ public class SubdivisionServiceProvisionDocumentServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task CreateAsync_AcceptsServiceQuantityDistributionMethod()
+    {
+        const string methodName = "Пропорционально количеству оказанных услуг";
+        _dbContext.ServiceProvisionDistributionMethods.Add(
+            new ServiceProvisionDistributionMethod
+            {
+                Id = 2,
+                Name = methodName
+            });
+        await _dbContext.SaveChangesAsync();
+        var executor = _organization.AddSubdivision("Лаборатория");
+        var recipient = _organization.AddSubdivision("Терапия");
+
+        var created = await _service.CreateAsync(
+            new SaveSubdivisionServiceProvisionDocumentDto
+            {
+                ExecutorSubdivisionId = executor,
+                DistributionMethodId = 2,
+                PeriodMonth = new DateOnly(2026, 12, 1),
+                RecipientSubdivisionIds = [recipient]
+            });
+
+        Assert.Equal(2, created.DistributionMethodId);
+        Assert.Equal(methodName, created.DistributionMethodName);
+        Assert.Contains(
+            await _service.GetDistributionMethodsAsync(),
+            x => x.Id == 2 && x.Name == methodName);
+        var methods = await _service.GetMonthDistributionMethodsAsync(2026, 12);
+        var monthMethod = Assert.Single(methods);
+        Assert.Equal(executor, monthMethod.ExecutorSubdivisionId);
+        Assert.Equal(2, monthMethod.DistributionMethodId);
+    }
+
+    [Fact]
     public async Task UpdateAsync_ReplacesRecipientsAndKeepsAuditHistory()
     {
         var executor = _organization.AddSubdivision("Лаборатория");

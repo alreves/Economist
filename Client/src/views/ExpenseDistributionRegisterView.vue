@@ -63,12 +63,14 @@ onMounted(loadWorkspace)
           <tr>
             <th>Источник</th>
             <th>Приёмник</th>
+            <th>Уровень</th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="entry in entries" :key="entry.id">
             <td>{{ entry.sourceSubdivisionName }}</td>
             <td>{{ entry.recipientSubdivisionName }}</td>
+            <td class="level-cell">{{ entry.level ?? '—' }}</td>
           </tr>
         </tbody>
       </table>
@@ -90,5 +92,10 @@ onMounted(loadWorkspace)
 
 .table-card {
   overflow-x: auto;
+}
+
+.level-cell {
+  font-variant-numeric: tabular-nums;
+  text-align: center;
 }
 </style>

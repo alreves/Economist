@@ -28,7 +28,8 @@ public sealed class ExpenseDistributionRegisterWorkspaceService
         var entries = await _dbContext.Entries
             .AsNoTracking()
             .Where(x => x.PeriodMonth == periodMonth)
-            .OrderBy(x => x.SourceSubdivisionName)
+            .OrderBy(x => x.Level)
+            .ThenBy(x => x.SourceSubdivisionName)
             .ThenBy(x => x.RecipientSubdivisionName)
             .Select(x => new ExpenseDistributionRegisterEntryDto
             {
@@ -37,7 +38,8 @@ public sealed class ExpenseDistributionRegisterWorkspaceService
                 SourceSubdivisionId = x.SourceSubdivisionId,
                 SourceSubdivisionName = x.SourceSubdivisionName,
                 RecipientSubdivisionId = x.RecipientSubdivisionId,
-                RecipientSubdivisionName = x.RecipientSubdivisionName
+                RecipientSubdivisionName = x.RecipientSubdivisionName,
+                Level = x.Level
             })
             .ToListAsync(cancellationToken);
         return new ExpenseDistributionRegisterWorkspaceDto

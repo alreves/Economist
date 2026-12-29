@@ -18,6 +18,8 @@ public sealed class ExpenseDistributionRegisterEntryDto
     public int RecipientSubdivisionId { get; set; }
 
     public string RecipientSubdivisionName { get; set; } = string.Empty;
+
+    public int? Level { get; set; }
 }
 
 public sealed class ExpenseDistributionRegisterPairDto
@@ -29,4 +31,6 @@ public sealed class ExpenseDistributionRegisterPairDto
     public int RecipientSubdivisionId { get; set; }
 
     public string RecipientSubdivisionName { get; set; } = string.Empty;
+
+    public int? Level { get; set; }
 }

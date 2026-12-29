@@ -389,6 +389,7 @@ public class ServiceCostCalculationDocumentServiceTests : IDisposable
         }
 
         public Task<IReadOnlyList<RegisterDocumentLine>> CalculateAsync(
+            ulong documentId,
             DateOnly periodMonth,
             CancellationToken cancellationToken = default) =>
             Task.FromResult(_lines);

@@ -39,7 +39,7 @@ public sealed class ServiceCostCalculationHierarchyBuilder
             if (node.Parents.Count == 0)
             {
                 _dbContext.ExpenseDistributionHierarchyRegisterEntries.Add(
-                    CreateEntry(document, null, node, 0));
+                    CreateEntry(document, null, node, 1));
                 continue;
             }
 
@@ -71,48 +71,18 @@ public sealed class ServiceCostCalculationHierarchyBuilder
                 nodesById,
                 pair.RecipientSubdivisionId,
                 pair.RecipientSubdivisionName);
+            if (pair.RecipientLevel is not int recipientLevel || recipientLevel < 1)
+            {
+                throw new InvalidOperationException(
+                    "Иерархия распределения расходов содержит цикл или уровень получателя не рассчитан в регистре.");
+            }
+
+            child.Level = Math.Max(child.Level, recipientLevel);
             if (child.Parents.Add(pair.SourceSubdivisionId))
             {
                 nodesById[pair.SourceSubdivisionId].Children.Add(
                     pair.RecipientSubdivisionId);
             }
-        }
-
-        var indegrees = nodesById.ToDictionary(
-            x => x.Key,
-            x => x.Value.Parents.Count);
-        var queue = new Queue<int>(
-            indegrees
-                .Where(x => x.Value == 0)
-                .Select(x => x.Key)
-                .Order());
-        foreach (var node in nodesById.Values)
-        {
-            node.Level = 0;
-        }
-
-        var processed = 0;
-        while (queue.Count > 0)
-        {
-            var nodeId = queue.Dequeue();
-            processed += 1;
-            var node = nodesById[nodeId];
-            foreach (var childId in node.Children.Order())
-            {
-                var child = nodesById[childId];
-                child.Level = Math.Max(child.Level, node.Level + 1);
-                indegrees[childId] -= 1;
-                if (indegrees[childId] == 0)
-                {
-                    queue.Enqueue(childId);
-                }
-            }
-        }
-
-        if (processed != nodesById.Count)
-        {
-            throw new InvalidOperationException(
-                "Иерархия распределения расходов содержит цикл.");
         }
 
         return new Graph(nodesById);
@@ -165,7 +135,7 @@ public sealed class ServiceCostCalculationHierarchyBuilder
 
         public HashSet<int> Children { get; } = [];
 
-        public int Level { get; set; }
+        public int Level { get; set; } = 1;
     }
 
     private sealed class Graph

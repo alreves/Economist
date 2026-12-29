@@ -480,6 +480,10 @@ services:
         condition: service_started
       expense-distribution-register:
         condition: service_started
+      service-provision:
+        condition: service_started
+      register:
+        condition: service_started
       kafka:
         condition: service_healthy
     environment:
@@ -487,6 +491,8 @@ services:
       ConnectionStrings__ServiceCostCalculationsDb: "Host=service-cost-calculations-db;Port=5432;Database=service_cost_calculations;Username=postgres;Password=postgres"
       ActualServiceQuantitiesService__BaseUrl: "http://actual-service-quantities:8080/"
       ExpenseDistributionRegisterService__BaseUrl: "http://expense-distribution-register:8080/"
+      ServiceProvisionService__BaseUrl: "http://service-provision:8080/"
+      RegisterService__BaseUrl: "http://register:8080/"
       Kafka__Enabled: "true"
       Kafka__BootstrapServers: "kafka:9092"
       Kafka__Topic: "economist.service-cost-calculations.commands.v1"

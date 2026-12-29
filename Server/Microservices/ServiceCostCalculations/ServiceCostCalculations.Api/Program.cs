@@ -16,15 +16,6 @@ builder.Services.AddDbContext<ServiceCostCalculationsDbContext>(
     options => options.UseNpgsql(connectionString));
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddTransient<ForwardAuthorizationHandler>();
-var actualServiceQuantitiesBaseUrl =
-    (builder.Configuration["ActualServiceQuantitiesService:BaseUrl"]
-        ?? "http://localhost:5042").TrimEnd('/') + "/";
-builder.Services
-    .AddHttpClient<IActualServiceQuantityClient, HttpActualServiceQuantityClient>(client =>
-    {
-        client.BaseAddress = new Uri(actualServiceQuantitiesBaseUrl);
-    })
-    .AddHttpMessageHandler<ForwardAuthorizationHandler>();
 var authAuthority = builder.Configuration["Auth:Authority"] ?? "http://localhost:5034";
 builder.Services.AddSingleton(provider => new ServiceTokenProvider(
     new HttpClient
@@ -33,6 +24,24 @@ builder.Services.AddSingleton(provider => new ServiceTokenProvider(
     },
     builder.Configuration));
 builder.Services.AddTransient<ServiceAccessTokenHandler>();
+var actualServiceQuantitiesBaseUrl =
+    (builder.Configuration["ActualServiceQuantitiesService:BaseUrl"]
+        ?? "http://localhost:5042").TrimEnd('/') + "/";
+builder.Services
+    .AddHttpClient<IActualServiceQuantityClient, HttpActualServiceQuantityClient>(client =>
+    {
+        client.BaseAddress = new Uri(actualServiceQuantitiesBaseUrl);
+    })
+    .AddHttpMessageHandler<ServiceAccessTokenHandler>();
+var serviceProvisionBaseUrl =
+    (builder.Configuration["ServiceProvisionService:BaseUrl"]
+        ?? "http://localhost:5040").TrimEnd('/') + "/";
+builder.Services
+    .AddHttpClient<IServiceProvisionClient, HttpServiceProvisionClient>(client =>
+    {
+        client.BaseAddress = new Uri(serviceProvisionBaseUrl);
+    })
+    .AddHttpMessageHandler<ServiceAccessTokenHandler>();
 var expenseDistributionRegisterBaseUrl =
     (builder.Configuration["ExpenseDistributionRegisterService:BaseUrl"]
         ?? "http://localhost:5045").TrimEnd('/') + "/";
@@ -42,6 +51,15 @@ builder.Services
         HttpExpenseDistributionRegisterClient>(client =>
     {
         client.BaseAddress = new Uri(expenseDistributionRegisterBaseUrl);
+    })
+    .AddHttpMessageHandler<ServiceAccessTokenHandler>();
+var registerBaseUrl =
+    (builder.Configuration["RegisterService:BaseUrl"]
+        ?? "http://localhost:5036").TrimEnd('/') + "/";
+builder.Services
+    .AddHttpClient<IRegisterLedgerClient, HttpRegisterLedgerClient>(client =>
+    {
+        client.BaseAddress = new Uri(registerBaseUrl);
     })
     .AddHttpMessageHandler<ServiceAccessTokenHandler>();
 builder.Services.AddScoped<IDocumentIdService, DocumentIdService>();

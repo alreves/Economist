@@ -16,7 +16,7 @@ partial class ExpenseDistributionRegisterDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261229112643_InitialExpenseDistributionRegister";
+    public override string LastMigrationId => "20261229141553_PersistExpenseDistributionLevel";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -79,6 +79,9 @@ partial class ExpenseDistributionRegisterDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer");
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<int?>("Level")
+                    .HasColumnType("integer");
 
                 b.Property<DateOnly>("PeriodMonth")
                     .HasColumnType("date");

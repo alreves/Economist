@@ -25,7 +25,8 @@ public sealed class HttpExpenseDistributionRegisterClient
                 item.SourceSubdivisionId,
                 item.SourceSubdivisionName,
                 item.RecipientSubdivisionId,
-                item.RecipientSubdivisionName))
+                item.RecipientSubdivisionName,
+                item.Level))
             .ToList();
     }
 
@@ -35,5 +36,6 @@ public sealed class HttpExpenseDistributionRegisterClient
         public string SourceSubdivisionName { get; set; } = string.Empty;
         public int RecipientSubdivisionId { get; set; }
         public string RecipientSubdivisionName { get; set; } = string.Empty;
+        public int? Level { get; set; }
     }
 }
