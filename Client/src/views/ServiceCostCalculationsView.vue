@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import ConfirmDialog from '../components/ConfirmDialog.vue'
 import DocumentEditorTabs from '../components/DocumentEditorTabs.vue'
 import { serviceCostCalculationsApi } from '../api/serviceCostCalculations'
 import { uiWorkspacesApi } from '../api/uiWorkspaces'
@@ -55,6 +56,28 @@ const form = reactive({
 })
 let formRequestId = 0
 let processingPollTimer = null
+const showConfirmation = ref(false)
+const confirmationTitle = ref('')
+const confirmationMessage = ref('')
+const confirmationLabel = ref('Подтвердить')
+let confirmationResolver = null
+
+function askConfirmation({ title, message, confirmLabel = 'Подтвердить' }) {
+  confirmationTitle.value = title
+  confirmationMessage.value = message
+  confirmationLabel.value = confirmLabel
+  showConfirmation.value = true
+  return new Promise((resolve) => {
+    confirmationResolver = resolve
+  })
+}
+
+function resolveConfirmation(confirmed) {
+  showConfirmation.value = false
+  const resolve = confirmationResolver
+  confirmationResolver = null
+  resolve?.(confirmed)
+}
 
 const createActionTitle = computed(() =>
   calculationDocument.value
@@ -181,7 +204,15 @@ async function save() {
 }
 
 async function remove(document) {
-  if (!confirm(`Удалить документ расчёта ${document.documentNumber}?`)) return
+  const removesRegisterEntries = document.statusName === 'Обработан'
+  const confirmed = await askConfirmation({
+    title: 'Удалить документ?',
+    message: removesRegisterEntries
+      ? `Документ ${document.documentNumber} и его записи в регистре доходов и расходов будут удалены.`
+      : `Документ ${document.documentNumber} будет удалён.`,
+    confirmLabel: 'Удалить',
+  })
+  if (!confirmed) return
 
   error.value = ''
   try {
@@ -209,7 +240,13 @@ async function startProcessing(documentId) {
 }
 
 async function cancelProcessing(documentId) {
-  if (!confirm('Отменить обработку документа и удалить результат из регистра?')) return
+  const confirmed = await askConfirmation({
+    title: 'Отменить обработку?',
+    message:
+      'Документ вернётся в статус «Новый», а его записи будут удалены из регистра доходов и расходов.',
+    confirmLabel: 'Отменить обработку',
+  })
+  if (!confirmed) return
 
   error.value = ''
   if (showForm.value) formError.value = ''
@@ -476,6 +513,16 @@ onBeforeUnmount(stopProcessingPolling)
         </div>
       </div>
     </Teleport>
+
+    <ConfirmDialog
+      :open="showConfirmation"
+      :title="confirmationTitle"
+      :message="confirmationMessage"
+      :confirm-label="confirmationLabel"
+      danger
+      @confirm="resolveConfirmation(true)"
+      @cancel="resolveConfirmation(false)"
+    />
   </div>
 </template>
 
