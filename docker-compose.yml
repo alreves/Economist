@@ -185,6 +185,24 @@ services:
       timeout: 5s
       retries: 10
 
+  actual-service-quantities-register-db:
+    image: postgres:17
+    container_name: economist-actual-service-quantities-register-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: actual_service_quantities_register
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5443:5432"
+    volumes:
+      - economist-actual-service-quantities-register-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d actual_service_quantities_register"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   service-cost-calculations-db:
     image: postgres:17
     container_name: economist-service-cost-calculations-db
@@ -357,16 +375,47 @@ services:
         condition: service_healthy
       organization:
         condition: service_started
+      kafka:
+        condition: service_healthy
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__ActualServiceQuantitiesDb: "Host=actual-service-quantities-db;Port=5432;Database=actual_service_quantities;Username=postgres;Password=postgres"
       OrganizationService__BaseUrl: "http://organization:8080/"
+      Kafka__Enabled: "true"
+      Kafka__BootstrapServers: "kafka:9092"
+      Kafka__Topic: "economist.actual-service-quantities-register.v1"
       Auth__Authority: "http://auth:8080"
       Auth__Audience: "economist-api"
       Auth__Issuer: "http://localhost:8090/"
       DocumentNumbering__TimeZone: "Europe/Moscow"
     ports:
       - "8089:8080"
+
+  actual-service-quantities-register:
+    build:
+      context: .
+      dockerfile: Server/Microservices/ActualServiceQuantitiesRegister/ActualServiceQuantitiesRegister.Api/Dockerfile
+    image: economist-actual-service-quantities-register:dev
+    container_name: economist-actual-service-quantities-register
+    restart: unless-stopped
+    depends_on:
+      actual-service-quantities-register-db:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__ActualServiceQuantitiesRegisterDb: "Host=actual-service-quantities-register-db;Port=5432;Database=actual_service_quantities_register;Username=postgres;Password=postgres"
+      Kafka__Enabled: "true"
+      Kafka__BootstrapServers: "kafka:9092"
+      Kafka__Topic: "economist.actual-service-quantities-register.v1"
+      Kafka__GroupId: "actual-service-quantities-register"
+      Kafka__DeadLetterTopic: "economist.actual-service-quantities-register.v1.dlq"
+      Auth__Authority: "http://auth:8080"
+      Auth__Audience: "economist-api"
+      Auth__Issuer: "http://localhost:8090/"
+    ports:
+      - "8092:8080"
 
   service-cost-calculations:
     build:
@@ -491,6 +540,7 @@ services:
       - register
       - service-provision
       - actual-service-quantities
+      - actual-service-quantities-register
       - service-cost-calculations
       - income-expenses
       - user-settings
@@ -507,6 +557,7 @@ volumes:
   economist-user-settings-pgdata:
   economist-service-provision-pgdata:
   economist-actual-service-quantities-pgdata:
+  economist-actual-service-quantities-register-pgdata:
   economist-service-cost-calculations-pgdata:
   economist-income-expenses-pgdata:
 

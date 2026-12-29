@@ -1,9 +1,10 @@
+using Economist.Outbox;
 using ActualServiceQuantities.DataAccess.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace ActualServiceQuantities.DataAccess;
 
-public class ActualServiceQuantitiesDbContext : DbContext
+public class ActualServiceQuantitiesDbContext : DbContext, IOutboxDbContext
 {
     public ActualServiceQuantitiesDbContext(
         DbContextOptions<ActualServiceQuantitiesDbContext> options)
@@ -24,6 +25,8 @@ public class ActualServiceQuantitiesDbContext : DbContext
     public DbSet<DocumentNumberSequence> DocumentNumberSequences => Set<DocumentNumberSequence>();
 
     public DbSet<DocumentNumberRegistry> DocumentNumberRegistries => Set<DocumentNumberRegistry>();
+
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -112,5 +115,7 @@ public class ActualServiceQuantitiesDbContext : DbContext
             entity.Property(x => x.Number).IsRequired().HasMaxLength(12);
             entity.HasIndex(x => new { x.Year, x.Number }).IsUnique();
         });
+
+        modelBuilder.ConfigureOutbox();
     }
 }

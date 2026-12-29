@@ -36,6 +36,11 @@ const expenseLinks = [
     icon: 'fi-rr-clipboard-list',
   },
   {
+    to: '/actual-service-quantities-register',
+    label: 'Полные фактически оказанные услуги',
+    icon: 'fi-rr-book',
+  },
+  {
     to: '/service-cost-calculations',
     label: 'Расчёт стоимости услуг',
     icon: 'fi-rr-calculator-money',

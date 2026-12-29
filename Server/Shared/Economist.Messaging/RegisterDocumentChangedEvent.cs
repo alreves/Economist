@@ -7,6 +7,8 @@ public static class MessagingTopics
         "economist.service-cost-calculations.commands.v1";
     public const string ServiceCostCalculationCancellations =
         "economist.service-cost-calculations.cancellations.v1";
+    public const string ActualServiceQuantitiesRegister =
+        "economist.actual-service-quantities-register.v1";
 }
 
 public enum IncomeExpenseKind

@@ -1,5 +1,6 @@
 using ActualServiceQuantities.Api.Models;
 using ActualServiceQuantities.Api.Organization;
+using ActualServiceQuantities.Api.Register;
 using ActualServiceQuantities.DataAccess;
 using ActualServiceQuantities.DataAccess.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -198,6 +199,7 @@ public sealed class ActualServiceQuantityDocumentService
             });
         }
 
+        AddRegisterOutboxMessage(document, false, now);
         _dbContext.ActualServiceQuantityDocuments.Add(document);
         await _dbContext.SaveChangesAsync(cancellationToken);
         return MapToDto(document);
@@ -263,14 +265,16 @@ public sealed class ActualServiceQuantityDocumentService
             _dbContext.ActualServiceQuantityLines.Add(line);
         }
 
+        var now = DateTime.UtcNow;
         document.PeriodMonth = periodMonth;
         document.SourceSubdivisionId = model.SourceSubdivisionId;
         document.SourceSubdivisionName = subdivisions[model.SourceSubdivisionId].Name;
         document.ProvidedServiceId = service.Id;
         document.ProvidedService = service;
         document.ProvidedServiceName = service.Name;
-        document.UpdatedAt = DateTime.UtcNow;
+        document.UpdatedAt = now;
         document.UpdatedBy = NormalizeActor(updatedBy);
+        AddRegisterOutboxMessage(document, false, now);
         await _dbContext.SaveChangesAsync(cancellationToken);
         return MapToDto(document);
     }
@@ -287,6 +291,7 @@ public sealed class ActualServiceQuantityDocumentService
             return false;
         }
 
+        AddRegisterOutboxMessage(document, true, DateTime.UtcNow);
         foreach (var line in document.Lines)
         {
             _dbContext.ActualServiceQuantityLines.Remove(line);
@@ -296,6 +301,16 @@ public sealed class ActualServiceQuantityDocumentService
         await _dbContext.SaveChangesAsync(cancellationToken);
         return true;
     }
+
+    private void AddRegisterOutboxMessage(
+        ActualServiceQuantityDocument document,
+        bool deleted,
+        DateTime occurredAtUtc) =>
+        _dbContext.OutboxMessages.Add(
+            ActualServiceQuantityRegisterOutboxFactory.CreateMessage(
+                document,
+                deleted,
+                occurredAtUtc));
 
     private IQueryable<ActualServiceQuantityDocument> DetailsQuery() =>
         _dbContext.ActualServiceQuantityDocuments

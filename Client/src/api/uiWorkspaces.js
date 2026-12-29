@@ -8,6 +8,8 @@ const REGISTER_WORKSPACES = '/register-api/api/workspaces'
 const SERVICE_PROVISION_WORKSPACES = '/service-provision-api/api/workspaces'
 const ACTUAL_SERVICE_QUANTITIES_WORKSPACES =
   '/actual-service-quantities-api/api/workspaces'
+const ACTUAL_SERVICE_QUANTITIES_REGISTER_WORKSPACES =
+  '/actual-service-quantities-register-api/api/workspaces'
 const SERVICE_COST_CALCULATIONS_WORKSPACES =
   '/service-cost-calculations-api/api/workspaces'
 
@@ -115,6 +117,13 @@ export const uiWorkspacesApi = {
     return get(ACTUAL_SERVICE_QUANTITIES_WORKSPACES, 'actual-service-quantities/form', {
       id,
       periodMonth,
+    })
+  },
+
+  getActualServiceQuantitiesRegister(year, month) {
+    return get(ACTUAL_SERVICE_QUANTITIES_REGISTER_WORKSPACES, 'actual-service-quantities-register', {
+      year,
+      month,
     })
   },
 

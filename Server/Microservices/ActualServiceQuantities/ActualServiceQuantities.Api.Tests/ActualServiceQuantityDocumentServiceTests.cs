@@ -1,8 +1,10 @@
+using System.Text.Json;
 using ActualServiceQuantities.Api.Models;
 using ActualServiceQuantities.Api.Organization;
 using ActualServiceQuantities.Api.Services;
 using ActualServiceQuantities.DataAccess;
 using ActualServiceQuantities.DataAccess.Entities;
+using Economist.Messaging;
 using Microsoft.EntityFrameworkCore;
 
 namespace ActualServiceQuantities.Api.Tests;
@@ -80,6 +82,14 @@ public class ActualServiceQuantityDocumentServiceTests : IDisposable
         Assert.Null(created.UpdatedBy);
         Assert.Equal(1.25m, created.Lines.Single(x => x.RecipientSubdivisionId == surgery).Quantity);
         Assert.Equal(2.3457m, created.Lines.Single(x => x.RecipientSubdivisionId == therapy).Quantity);
+        var outbox = Assert.Single(await _dbContext.OutboxMessages.ToListAsync());
+        Assert.Equal(MessagingTopics.ActualServiceQuantitiesRegister, outbox.Topic);
+        var integrationEvent = Deserialize(outbox.Payload);
+        Assert.Equal(created.Id, integrationEvent.DocumentId);
+        Assert.False(integrationEvent.Deleted);
+        Assert.Equal(2, integrationEvent.Lines.Count);
+        Assert.Equal(2.3457m, integrationEvent.Lines.Single(
+            x => x.RecipientSubdivisionId == therapy).Quantity);
     }
 
     [Fact]
@@ -162,6 +172,14 @@ public class ActualServiceQuantityDocumentServiceTests : IDisposable
         Assert.Equal("Борис Иванов", updated.UpdatedBy);
         Assert.Equal(3.75m, Assert.Single(updated.Lines).Quantity);
         Assert.Equal(1, await _dbContext.ActualServiceQuantityLines.CountAsync());
+        var events = (await _dbContext.OutboxMessages
+                .OrderBy(x => x.OccurredAt)
+                .ToListAsync())
+            .Select(x => Deserialize(x.Payload))
+            .ToList();
+        Assert.Equal(2, events.Count);
+        Assert.True(events[1].Version > events[0].Version);
+        Assert.Equal(3.75m, Assert.Single(events[1].Lines).Quantity);
     }
 
     [Fact]
@@ -221,7 +239,20 @@ public class ActualServiceQuantityDocumentServiceTests : IDisposable
         Assert.True(await _service.DeleteAsync(created.Id));
         Assert.Empty(await _dbContext.ActualServiceQuantityDocuments.ToListAsync());
         Assert.Empty(await _dbContext.ActualServiceQuantityLines.ToListAsync());
+        var events = (await _dbContext.OutboxMessages
+                .OrderBy(x => x.OccurredAt)
+                .ToListAsync())
+            .Select(x => Deserialize(x.Payload))
+            .ToList();
+        Assert.Equal(2, events.Count);
+        Assert.True(events[1].Deleted);
+        Assert.Empty(events[1].Lines);
     }
+
+    private static ActualServiceQuantityRegisterChangedEvent Deserialize(string payload) =>
+        JsonSerializer.Deserialize<ActualServiceQuantityRegisterChangedEvent>(
+            payload,
+            new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
 
     private sealed class FakeOrganizationDirectoryClient : IOrganizationDirectoryClient
     {

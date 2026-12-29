@@ -8,6 +8,7 @@ import IncomeExpensesRegisterView from './views/IncomeExpensesRegisterView.vue'
 import ServiceProvisionView from './views/ServiceProvisionView.vue'
 import ConditionallyFixedExpensesView from './views/ConditionallyFixedExpensesView.vue'
 import ActualServiceQuantitiesView from './views/ActualServiceQuantitiesView.vue'
+import ActualServiceQuantitiesRegisterView from './views/ActualServiceQuantitiesRegisterView.vue'
 import ServiceCostCalculationsView from './views/ServiceCostCalculationsView.vue'
 import { isAuthenticated, redirectToLogin } from './auth/authStore'
 
@@ -55,6 +56,12 @@ const routes = [
     name: 'actual-service-quantities',
     component: ActualServiceQuantitiesView,
     meta: { title: 'Фактическое количество оказанных услуг' },
+  },
+  {
+    path: '/actual-service-quantities-register',
+    name: 'actual-service-quantities-register',
+    component: ActualServiceQuantitiesRegisterView,
+    meta: { title: 'Полные фактически оказанные услуги' },
   },
   {
     path: '/service-cost-calculations',

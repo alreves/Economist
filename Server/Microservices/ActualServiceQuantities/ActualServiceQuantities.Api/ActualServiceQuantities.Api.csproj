@@ -6,6 +6,12 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Confluent.Kafka" />
+    <PackageReference Include="KafkaFlow" />
+    <PackageReference Include="KafkaFlow.Extensions.Hosting" />
+    <PackageReference Include="KafkaFlow.LogHandler.Microsoft" />
+    <PackageReference Include="KafkaFlow.Microsoft.DependencyInjection" />
+    <PackageReference Include="KafkaFlow.Serializer.JsonCore" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
     <PackageReference Include="Microsoft.Bcl.Cryptography" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
@@ -17,6 +23,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\ActualServiceQuantities.DataAccess\ActualServiceQuantities.DataAccess.csproj" />
+    <ProjectReference Include="..\..\..\Shared\Economist.Messaging\Economist.Messaging.csproj" />
+    <ProjectReference Include="..\..\..\Shared\Economist.Outbox\Economist.Outbox.csproj" />
   </ItemGroup>
 
 </Project>

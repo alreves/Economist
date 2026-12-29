@@ -23,6 +23,8 @@ ASP.NET Core (.NET 11) microservices with EF Core + PostgreSQL, a separate OpenI
 - `ServiceProvision.DataAccess` — EF Core model and migrations for the service-provision database
 - `ActualServiceQuantities.Api` — actual service quantities and hierarchical services directory microservice
 - `ActualServiceQuantities.DataAccess` — EF Core model and migrations for the actual service quantities database
+- `ActualServiceQuantitiesRegister.Api` — asynchronous full actual-service register microservice
+- `ActualServiceQuantitiesRegister.DataAccess` — EF Core model and migrations for the full actual-service register database
 - `ServiceCostCalculations.Api` — monthly service-cost calculation document microservice
 - `ServiceCostCalculations.DataAccess` — EF Core model and migrations for the service-cost calculations database
 - `Economist.Documents` — shared system-wide `DocumentType` enum and document ID codec
@@ -36,6 +38,7 @@ ASP.NET Core (.NET 11) microservices with EF Core + PostgreSQL, a separate OpenI
 - `UserSettings.Api.Tests` — user settings isolation and validation tests
 - `ServiceProvision.Api.Tests` — service-provision document and ready form tests
 - `ActualServiceQuantities.Api.Tests` — actual-service document and services directory tests
+- `ActualServiceQuantitiesRegister.Api.Tests` — asynchronous actual-service register projection and workspace tests
 - `ServiceCostCalculations.Api.Tests` — monthly cost-calculation document tests
 - `IncomeExpenses.Api.Tests` — income/expense document, outbox and ready form tests
 - `Economist.slnx` — solution file
@@ -158,6 +161,19 @@ The `Auth` server is a standalone OpenIddict authorization server:
   branch together; the independent form endpoint resolves subdivisions through
   the internal Organization API.
 - The UI at `/actual-service-quantities` combines document and services tabs.
+- Every create, update and delete of an actual quantity document adds a
+  transactional outbox message. KafkaFlow publishes
+  `economist.actual-service-quantities-register.v1` to
+  `ActualServiceQuantitiesRegister.Api`.
+- Existing documents without an outbox message are backfilled idempotently
+  during service startup, so introducing the register does not require manual
+  document re-saving.
+- The separate `actual_service_quantities_register` database stores the full
+  register entries by source subdivision, service and recipient subdivision.
+  The consumer replaces the whole document projection on updates and removes it
+  on deletions; duplicate and stale versions are ignored.
+- The read-only UI at `/actual-service-quantities-register` calls the owning
+  register service through `/actual-service-quantities-register-api`.
 
 ## Service cost calculations
 
@@ -233,8 +249,9 @@ The `Auth` server is a standalone OpenIddict authorization server:
 
 ## Kafka and transactional outbox
 
-- The shared topic is `economist.income-expenses-register.v1`. The message key
-  is the stable source key (`income-expenses-input:{id}`,
+- The income/expense register uses
+  `economist.income-expenses-register.v1`. Its message key is the stable source
+  key (`income-expenses-input:{id}`,
   `conditionally-fixed-expense:{id}`, or `service-cost-calculation:{id}`), so
   all changes for one document preserve their Kafka order.
 - `RegisterDocumentChangedEvent` carries an event ID, source type, unsigned
@@ -268,12 +285,19 @@ The `Auth` server is a standalone OpenIddict authorization server:
   `economist.income-expenses-register.v1.dlq` through a KafkaFlow producer;
   the source message is completed only after the dead-letter record is
   persisted.
-- `IncomeExpenses.Api`, `FixedExpenses.Api`, and
-  `ServiceCostCalculations.Api` own transactional outboxes in their respective
-  databases.
+- The full actual-service register uses
+  `economist.actual-service-quantities-register.v1` and
+  `ActualServiceQuantityRegisterChangedEvent`. Its consumer has the same
+  versioned replace/tombstone semantics and a dedicated dead-letter topic
+  `economist.actual-service-quantities-register.v1.dlq`.
+- `IncomeExpenses.Api`, `FixedExpenses.Api`,
+  `ServiceCostCalculations.Api`, and `ActualServiceQuantities.Api` own
+  transactional outboxes in their respective databases.
 - The UI reads the register from `Register.Api` through `/register-api`.
   `Register.Api` calls the internal Organization API and returns the complete
   screen DTO with entries and subdivision options.
+- `ActualServiceQuantitiesRegister.Api` owns the complete actual-service
+  register and returns its ready monthly workspace directly.
 
 ## Document identifiers
 
@@ -310,6 +334,7 @@ docker build -t economist-income-expenses:dev -f Server/Microservices/IncomeExpe
 docker build -t economist-register:dev -f Server/Microservices/Register/Register.Api/Dockerfile .
 docker build -t economist-service-provision:dev -f Server/Microservices/ServiceProvision/ServiceProvision.Api/Dockerfile .
 docker build -t economist-actual-service-quantities:dev -f Server/Microservices/ActualServiceQuantities/ActualServiceQuantities.Api/Dockerfile .
+docker build -t economist-actual-service-quantities-register:dev -f Server/Microservices/ActualServiceQuantitiesRegister/ActualServiceQuantitiesRegister.Api/Dockerfile .
 docker build -t economist-service-cost-calculations:dev -f Server/Microservices/ServiceCostCalculations/ServiceCostCalculations.Api/Dockerfile .
 docker build -t economist-client:dev -f Client/Dockerfile Client
 docker compose up -d --no-build
@@ -365,6 +390,9 @@ cd Server/Microservices/FixedExpenses/FixedExpenses.Api && dotnet run
 
 # Actual service quantities microservice (http://localhost:5042)
 cd Server/Microservices/ActualServiceQuantities/ActualServiceQuantities.Api && dotnet run
+
+# Actual service quantities register microservice (http://localhost:5044)
+cd Server/Microservices/ActualServiceQuantitiesRegister/ActualServiceQuantitiesRegister.Api && dotnet run
 
 # Service cost calculations microservice (http://localhost:5043)
 cd Server/Microservices/ServiceCostCalculations/ServiceCostCalculations.Api && dotnet run
@@ -427,6 +455,8 @@ proxies each frontend API prefix to its owning service.
   `/articles-api`, `/fixed-expenses-api`, `/register-api` and
   `/service-provision-api`, `/income-expenses-api` and `/user-settings-api`.
   The actual-service document and directory use `/actual-service-quantities-api`.
+  The complete actual-service register uses
+  `/actual-service-quantities-register-api`.
   Service cost calculations use `/service-cost-calculations-api`.
 - Each screen uses one ready workspace DTO from its owning service. The browser
   does not call internal service APIs or merge reference data from multiple
@@ -444,6 +474,8 @@ proxies each frontend API prefix to its owning service.
   options through the internal Organization API.
 - `ActualServiceQuantities.Api` owns the services hierarchy and actual quantity
   documents and resolves subdivisions through the internal Organization API.
+- `ActualServiceQuantitiesRegister.Api` owns the full actual-service register
+  read model and consumes document changes asynchronously.
 - `ServiceCostCalculations.Api` owns monthly calculation documents and obtains
   monthly totals from the internal Actual Service Quantities API.
 - `IncomeExpenses.Api` owns input documents, lines, `ВД`/`ВР` numbering and its
