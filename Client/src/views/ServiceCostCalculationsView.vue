@@ -1,10 +1,13 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
 import DocumentEditorTabs from '../components/DocumentEditorTabs.vue'
-import HierarchyGraph from '../components/HierarchyGraph.vue'
 import { serviceCostCalculationsApi } from '../api/serviceCostCalculations'
 import { uiWorkspacesApi } from '../api/uiWorkspaces'
+
+const HierarchyGraph = defineAsyncComponent(
+  () => import('../components/HierarchyGraph.vue'),
+)
 
 const periodFormatter = new Intl.DateTimeFormat('ru-RU', {
   month: 'long',
