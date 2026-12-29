@@ -36,6 +36,12 @@ builder.Services.AddScoped<
 builder.Services.AddScoped<
     IServiceCostCalculationProcessor,
     ServiceCostCalculationProcessor>();
+builder.Services.AddScoped<
+    IServiceCostCalculationCancellationProcessor,
+    ServiceCostCalculationCancellationProcessor>();
+builder.Services.AddScoped<
+    IServiceCostCalculationCalculator,
+    ServiceCostCalculationCalculator>();
 builder.Services.AddServiceCostCalculationsKafkaFlow(builder.Configuration);
 if (builder.Configuration.GetValue("Kafka:Enabled", false))
 {

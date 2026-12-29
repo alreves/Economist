@@ -31,4 +31,8 @@ public interface IServiceCostCalculationDocumentService
     Task<ServiceCostCalculationProcessingResultDto?> RequestProcessingAsync(
         ulong id,
         CancellationToken cancellationToken = default);
+
+    Task<ServiceCostCalculationProcessingResultDto?> RequestCancellationAsync(
+        ulong id,
+        CancellationToken cancellationToken = default);
 }

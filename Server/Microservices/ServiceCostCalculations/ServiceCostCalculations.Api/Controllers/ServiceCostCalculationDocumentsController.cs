@@ -64,12 +64,6 @@ public sealed class ServiceCostCalculationDocumentsController : ControllerBase
         {
             return Conflict(new { error = ex.Message });
         }
-        catch (HttpRequestException ex)
-        {
-            return StatusCode(
-                StatusCodes.Status502BadGateway,
-                new { error = $"Не удалось получить фактические количества услуг: {ex.Message}" });
-        }
     }
 
     [HttpPost("{id:long}/processing")]
@@ -80,6 +74,24 @@ public sealed class ServiceCostCalculationDocumentsController : ControllerBase
         try
         {
             var result = await _service.RequestProcessingAsync(id, cancellationToken);
+            return result is null
+                ? NotFound()
+                : AcceptedAtAction(nameof(GetById), new { id = result.Id }, result);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { error = ex.Message });
+        }
+    }
+
+    [HttpPost("{id:long}/processing/cancel")]
+    public async Task<ActionResult<ServiceCostCalculationProcessingResultDto>> CancelProcessing(
+        ulong id,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var result = await _service.RequestCancellationAsync(id, cancellationToken);
             return result is null
                 ? NotFound()
                 : AcceptedAtAction(nameof(GetById), new { id = result.Id }, result);
@@ -113,15 +125,20 @@ public sealed class ServiceCostCalculationDocumentsController : ControllerBase
         {
             return Conflict(new { error = ex.Message });
         }
-        catch (HttpRequestException ex)
-        {
-            return StatusCode(
-                StatusCodes.Status502BadGateway,
-                new { error = $"Не удалось получить фактические количества услуг: {ex.Message}" });
-        }
     }
 
     [HttpDelete("{id:long}")]
-    public async Task<IActionResult> Delete(ulong id, CancellationToken cancellationToken) =>
-        await _service.DeleteAsync(id, cancellationToken) ? NoContent() : NotFound();
+    public async Task<IActionResult> Delete(ulong id, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await _service.DeleteAsync(id, cancellationToken)
+                ? NoContent()
+                : NotFound();
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { error = ex.Message });
+        }
+    }
 }

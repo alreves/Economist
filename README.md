@@ -166,20 +166,33 @@ The `Auth` server is a standalone OpenIddict authorization server:
   The command atomically changes status to `2 — В обработке` and writes a
   `ServiceCostCalculationRequestedEvent` to the transactional outbox.
 - KafkaFlow publishes and consumes
-  `economist.service-cost-calculations.commands.v1`. The processor is currently
-  a scaffold; after its placeholder work completes, it changes status to
-  `3 — Обработан`. A repeated start is blocked while status is already `2`.
-- Creating or recalculating a document snapshots the total actual quantities
-  for that month, grouped by source subdivision, provided service, and recipient
-  subdivision. Monetary amounts and tariff rules are intentionally not part of
-  this initial document stub.
+  `economist.service-cost-calculations.commands.v1`. The processor calls the
+  calculation service, writes the resulting register lines and the
+  `3 — Обработан` status to its outbox and database in one transaction. The
+  calculation methodology is still a placeholder, so it currently returns no
+  register lines. A repeated start is blocked while status is already `2`.
+- A processed document can be cancelled asynchronously from the undo action.
+  Cancellation has its own KafkaFlow command consumer on
+  `economist.service-cost-calculations.cancellations.v1` and its own processor.
+  The processor publishes a register tombstone and returns the document to
+  `1 — Новый` without invoking the calculation service. Duplicate cancellation
+  commands are ignored.
+- The document stores only its monthly header, status, audit fields, numbering
+  and integration metadata. It does not store calculation lines or a snapshot
+  of actual service quantities. Results are written only to the shared
+  income/expense register.
+- Reprocessing publishes a new register version that replaces the previous
+  calculation result. A processed document must be cancelled before its month
+  can be edited. Deleting a processed document publishes a tombstone that
+  removes its result from the register.
 - Documents and `РС` numbering are owned by `ServiceCostCalculations.Api` in a
   separate `service_cost_calculations` database. Document type code `6` is used.
 - The service obtains monthly totals from the internal API of
   `ActualServiceQuantities.Api`, forwarding the authenticated user token, and
   returns ready list and form DTOs through `/service-cost-calculations-api`.
 - The UI at `/service-cost-calculations` filters by calendar month and allows
-  creating, viewing, recalculating, and deleting the single monthly document.
+  creating, viewing, processing, cancelling, reprocessing, and deleting the
+  single monthly document.
 
 ## Conditionally fixed expenses
 
@@ -216,9 +229,9 @@ The `Auth` server is a standalone OpenIddict authorization server:
 ## Kafka and transactional outbox
 
 - The shared topic is `economist.income-expenses-register.v1`. The message key
-  is the stable source key (`income-expenses-input:{id}` or
-  `conditionally-fixed-expense:{id}`), so all changes for one document preserve
-  their Kafka order.
+  is the stable source key (`income-expenses-input:{id}`,
+  `conditionally-fixed-expense:{id}`, or `service-cost-calculation:{id}`), so
+  all changes for one document preserve their Kafka order.
 - `RegisterDocumentChangedEvent` carries an event ID, source type, unsigned
   document ID and number, a monotonic version, a deletion flag, operation date
   and a complete list of register lines. A deleted document is represented by
@@ -250,8 +263,9 @@ The `Auth` server is a standalone OpenIddict authorization server:
   `economist.income-expenses-register.v1.dlq` through a KafkaFlow producer;
   the source message is completed only after the dead-letter record is
   persisted.
-- `IncomeExpenses.Api` and `FixedExpenses.Api` own transactional outboxes in
-  their respective databases.
+- `IncomeExpenses.Api`, `FixedExpenses.Api`, and
+  `ServiceCostCalculations.Api` own transactional outboxes in their respective
+  databases.
 - The UI reads the register from `Register.Api` through `/register-api`.
   `Register.Api` calls the internal Organization API and returns the complete
   screen DTO with entries and subdivision options.

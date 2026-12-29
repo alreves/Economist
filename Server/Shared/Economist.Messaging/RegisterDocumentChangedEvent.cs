@@ -5,6 +5,8 @@ public static class MessagingTopics
     public const string IncomeExpensesRegister = "economist.income-expenses-register.v1";
     public const string ServiceCostCalculationCommands =
         "economist.service-cost-calculations.commands.v1";
+    public const string ServiceCostCalculationCancellations =
+        "economist.service-cost-calculations.cancellations.v1";
 }
 
 public sealed record RegisterDocumentChangedEvent(

@@ -64,10 +64,6 @@ public class ServiceCostCalculationDocumentListItemDto
     public string DocumentNumber { get; set; } = string.Empty;
 
     public string StatusName { get; set; } = string.Empty;
-
-    public int LineCount { get; set; }
-
-    public decimal TotalQuantity { get; set; }
 }
 
 public class ServiceCostCalculationDocumentDto
@@ -85,10 +81,6 @@ public class ServiceCostCalculationDocumentDto
 
     public string StatusName { get; set; } = string.Empty;
 
-    public IReadOnlyList<ServiceCostCalculationLineDto> Lines { get; set; } = [];
-
-    public decimal TotalQuantity { get; set; }
-
     public DateTime CreatedAt { get; set; }
 
     public string? CreatedBy { get; set; }
@@ -96,25 +88,6 @@ public class ServiceCostCalculationDocumentDto
     public DateTime? UpdatedAt { get; set; }
 
     public string? UpdatedBy { get; set; }
-}
-
-public class ServiceCostCalculationLineDto
-{
-    public int Id { get; set; }
-
-    public int SourceSubdivisionId { get; set; }
-
-    public string SourceSubdivisionName { get; set; } = string.Empty;
-
-    public int ProvidedServiceId { get; set; }
-
-    public string ProvidedServiceName { get; set; } = string.Empty;
-
-    public int RecipientSubdivisionId { get; set; }
-
-    public string RecipientSubdivisionName { get; set; } = string.Empty;
-
-    public decimal Quantity { get; set; }
 }
 
 public class SaveServiceCostCalculationDocumentDto
@@ -138,10 +111,6 @@ public class ServiceCostCalculationDocumentFormDto
     public int StatusId { get; set; }
 
     public string StatusName { get; set; } = string.Empty;
-
-    public IReadOnlyList<ServiceCostCalculationLineDto> Lines { get; set; } = [];
-
-    public decimal TotalQuantity { get; set; }
 }
 public class ServiceCostCalculationsWorkspaceDto
 {

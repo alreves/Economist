@@ -15,9 +15,6 @@ public class ServiceCostCalculationsDbContext : DbContext, IOutboxDbContext
     public DbSet<ServiceCostCalculationDocument> ServiceCostCalculationDocuments =>
         Set<ServiceCostCalculationDocument>();
 
-    public DbSet<ServiceCostCalculationLine> ServiceCostCalculationLines =>
-        Set<ServiceCostCalculationLine>();
-
     public DbSet<DocumentIdSequence> DocumentIdSequences => Set<DocumentIdSequence>();
 
     public DbSet<DocumentNumberSequence> DocumentNumberSequences => Set<DocumentNumberSequence>();
@@ -50,30 +47,6 @@ public class ServiceCostCalculationsDbContext : DbContext, IOutboxDbContext
             entity.Property(x => x.CreatedBy).HasMaxLength(200);
             entity.Property(x => x.UpdatedBy).HasMaxLength(200);
             entity.HasIndex(x => x.PeriodMonth).IsUnique();
-        });
-
-        modelBuilder.Entity<ServiceCostCalculationLine>(entity =>
-        {
-            entity.ToTable("ServiceCostCalculationLines");
-            entity.HasKey(x => x.Id);
-            entity.Property(x => x.DocumentId).HasColumnType("numeric(20,0)");
-            entity.Property(x => x.SourceSubdivisionName).IsRequired().HasMaxLength(200);
-            entity.Property(x => x.ProvidedServiceName).IsRequired().HasMaxLength(200);
-            entity.Property(x => x.RecipientSubdivisionName).IsRequired().HasMaxLength(200);
-            entity.Property(x => x.Quantity).HasColumnType("numeric(18,4)");
-            entity.HasOne(x => x.Document)
-                .WithMany(x => x.Lines)
-                .HasForeignKey(x => x.DocumentId)
-                .OnDelete(DeleteBehavior.Cascade);
-            entity.HasIndex(x => x.DocumentId);
-            entity.HasIndex(x => new
-                {
-                    x.DocumentId,
-                    x.SourceSubdivisionId,
-                    x.ProvidedServiceId,
-                    x.RecipientSubdivisionId
-                })
-                .IsUnique();
         });
 
         modelBuilder.Entity<DocumentIdSequence>(entity =>

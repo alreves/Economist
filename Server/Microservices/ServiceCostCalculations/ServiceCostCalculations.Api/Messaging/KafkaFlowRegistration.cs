@@ -27,6 +27,10 @@ public static class KafkaFlowRegistration
             ?? MessagingTopics.ServiceCostCalculationCommands;
         var groupId = configuration["Kafka:GroupId"]
             ?? "service-cost-calculation-processor";
+        var cancellationTopic = configuration["Kafka:CancellationTopic"]
+            ?? MessagingTopics.ServiceCostCalculationCancellations;
+        var cancellationGroupId = configuration["Kafka:CancellationGroupId"]
+            ?? "service-cost-calculation-cancellation-processor";
         services.AddKafkaFlowHostedService(kafka => kafka
             .UseMicrosoftLog()
             .AddCluster(cluster => cluster
@@ -48,7 +52,18 @@ public static class KafkaFlowRegistration
                         .AddSingleTypeDeserializer<ServiceCostCalculationRequestedEvent, JsonCoreDeserializer>(
                             _ => new JsonCoreDeserializer(JsonOptions))
                         .AddTypedHandlers(handlers => handlers
-                            .AddHandler<ServiceCostCalculationProcessingHandler>())))));
+                            .AddHandler<ServiceCostCalculationProcessingHandler>())))
+                .AddConsumer(consumer => consumer
+                    .Topic(cancellationTopic)
+                    .WithGroupId(cancellationGroupId)
+                    .WithAutoOffsetReset(KafkaFlow.AutoOffsetReset.Earliest)
+                    .WithBufferSize(100)
+                    .WithWorkersCount(1)
+                    .AddMiddlewares(middlewares => middlewares
+                        .AddSingleTypeDeserializer<ServiceCostCalculationCancellationRequestedEvent, JsonCoreDeserializer>(
+                            _ => new JsonCoreDeserializer(JsonOptions))
+                        .AddTypedHandlers(handlers => handlers
+                            .AddHandler<ServiceCostCalculationCancellationHandler>())))));
         return services;
     }
 }

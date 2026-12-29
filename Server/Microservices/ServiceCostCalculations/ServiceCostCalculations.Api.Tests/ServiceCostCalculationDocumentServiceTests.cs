@@ -1,9 +1,8 @@
 using System.Text.Json;
-using Economist.Messaging;
 using Economist.Documents;
-using Microsoft.Extensions.Logging.Abstractions;
+using Economist.Messaging;
 using Microsoft.EntityFrameworkCore;
-using ServiceCostCalculations.Api.Clients;
+using Microsoft.Extensions.Logging.Abstractions;
 using ServiceCostCalculations.Api.Models;
 using ServiceCostCalculations.Api.Services;
 using ServiceCostCalculations.DataAccess;
@@ -12,8 +11,9 @@ namespace ServiceCostCalculations.Api.Tests;
 
 public class ServiceCostCalculationDocumentServiceTests : IDisposable
 {
+    private static readonly JsonSerializerOptions JsonOptions =
+        new(JsonSerializerDefaults.Web);
     private readonly ServiceCostCalculationsDbContext _dbContext;
-    private readonly FakeActualServiceQuantityClient _actualServiceQuantities = new();
     private readonly ServiceCostCalculationDocumentService _service;
 
     public ServiceCostCalculationDocumentServiceTests()
@@ -25,8 +25,7 @@ public class ServiceCostCalculationDocumentServiceTests : IDisposable
         _service = new ServiceCostCalculationDocumentService(
             _dbContext,
             new DocumentIdService(_dbContext),
-            new DocumentNumberService(_dbContext),
-            _actualServiceQuantities);
+            new DocumentNumberService(_dbContext));
     }
 
     public void Dispose()
@@ -35,15 +34,8 @@ public class ServiceCostCalculationDocumentServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task CreateAsync_AggregatesActualQuantitiesForCalendarMonth()
+    public async Task CreateAsync_StoresOnlyDocumentHeader()
     {
-        _actualServiceQuantities.SetMonthTotals(2026, 12,
-        [
-            Total(10, "Хирургия", 4, "Перевязка", 11, "Терапия", 1.25m),
-            Total(10, "Хирургия", 4, "Перевязка", 11, "Терапия", 0.5m),
-            Total(10, "Хирургия", 4, "Перевязка", 12, "Лаборатория", 2.75m)
-        ]);
-
         var created = await _service.CreateAsync(
             new SaveServiceCostCalculationDocumentDto
             {
@@ -56,10 +48,9 @@ public class ServiceCostCalculationDocumentServiceTests : IDisposable
         Assert.Equal(new DateOnly(2026, 12, 1), created.PeriodMonth);
         Assert.Equal(1, created.StatusId);
         Assert.Equal("Новый", created.StatusName);
-        Assert.Equal(2, created.Lines.Count);
-        Assert.Equal(1.75m, created.Lines.Single(x => x.RecipientSubdivisionId == 11).Quantity);
-        Assert.Equal(4.5m, created.TotalQuantity);
         Assert.Equal("Анна Смирнова", created.CreatedBy);
+        Assert.Single(await _dbContext.ServiceCostCalculationDocuments.ToListAsync());
+        Assert.Empty(await _dbContext.OutboxMessages.ToListAsync());
     }
 
     [Fact]
@@ -81,10 +72,6 @@ public class ServiceCostCalculationDocumentServiceTests : IDisposable
     [Fact]
     public async Task Workspace_ReturnsDocumentSummaryAndIndependentForm()
     {
-        _actualServiceQuantities.SetMonthTotals(2026, 12,
-        [
-            Total(10, "Хирургия", 4, "Перевязка", 11, "Терапия", 3.125m)
-        ]);
         var created = await _service.CreateAsync(
             new SaveServiceCostCalculationDocumentDto
             {
@@ -102,30 +89,18 @@ public class ServiceCostCalculationDocumentServiceTests : IDisposable
         Assert.NotNull(workspace.Document);
         Assert.Equal(created.Id, workspace.Document!.Id);
         Assert.Equal("Новый", workspace.Document.StatusName);
-        Assert.Equal(1, workspace.Document.LineCount);
-        Assert.Equal(3.125m, workspace.Document.TotalQuantity);
         Assert.NotNull(form);
         Assert.Equal("Анна Смирнова", form!.CreatedBy);
         Assert.Equal(1, form.StatusId);
         Assert.Equal("Новый", form.StatusName);
-        Assert.Equal(3.125m, Assert.Single(form.Lines).Quantity);
         Assert.NotNull(createForm);
         Assert.Equal(new DateOnly(2027, 1, 1), createForm!.PeriodMonth);
         Assert.Equal(1, createForm.StatusId);
-        Assert.Empty(createForm.Lines);
     }
 
     [Fact]
-    public async Task UpdateAsync_RecalculatesSnapshotAndMovesMonth()
+    public async Task UpdateAsync_ChangesMonthWithoutCreatingResultData()
     {
-        _actualServiceQuantities.SetMonthTotals(2026, 12,
-        [
-            Total(10, "Хирургия", 4, "Перевязка", 11, "Терапия", 1m)
-        ]);
-        _actualServiceQuantities.SetMonthTotals(2027, 1,
-        [
-            Total(10, "Хирургия", 4, "Перевязка", 12, "Лаборатория", 2.5m)
-        ]);
         var created = await _service.CreateAsync(
             new SaveServiceCostCalculationDocumentDto
             {
@@ -145,21 +120,16 @@ public class ServiceCostCalculationDocumentServiceTests : IDisposable
         Assert.Equal(new DateOnly(2027, 1, 1), updated!.PeriodMonth);
         Assert.Equal(1, updated.StatusId);
         Assert.Equal("Новый", updated.StatusName);
-        Assert.Equal(12, Assert.Single(updated.Lines).RecipientSubdivisionId);
-        Assert.Equal(2.5m, updated.TotalQuantity);
         Assert.Equal("Анна Смирнова", updated.CreatedBy);
         Assert.Equal("Борис Иванов", updated.UpdatedBy);
         Assert.Null(await _service.GetByMonthAsync(2026, 12));
         Assert.NotNull(await _service.GetByMonthAsync(2027, 1));
+        Assert.Empty(await _dbContext.OutboxMessages.ToListAsync());
     }
 
     [Fact]
-    public async Task DeleteAsync_RemovesDocumentAndSnapshotLines()
+    public async Task DeleteAsync_RemovesDocument()
     {
-        _actualServiceQuantities.SetMonthTotals(2026, 12,
-        [
-            Total(10, "Хирургия", 4, "Перевязка", 11, "Терапия", 1m)
-        ]);
         var created = await _service.CreateAsync(
             new SaveServiceCostCalculationDocumentDto
             {
@@ -168,7 +138,6 @@ public class ServiceCostCalculationDocumentServiceTests : IDisposable
 
         Assert.True(await _service.DeleteAsync(created.Id));
         Assert.Empty(await _dbContext.ServiceCostCalculationDocuments.ToListAsync());
-        Assert.Empty(await _dbContext.ServiceCostCalculationLines.ToListAsync());
     }
 
     [Fact]
@@ -188,11 +157,8 @@ public class ServiceCostCalculationDocumentServiceTests : IDisposable
         var outbox = Assert.Single(await _dbContext.OutboxMessages.ToListAsync());
         Assert.Equal(MessagingTopics.ServiceCostCalculationCommands, outbox.Topic);
         Assert.Equal(nameof(ServiceCostCalculationRequestedEvent), outbox.MessageType);
-        var message = JsonSerializer.Deserialize<ServiceCostCalculationRequestedEvent>(
-            outbox.Payload,
-            new JsonSerializerOptions(JsonSerializerDefaults.Web));
-        Assert.NotNull(message);
-        Assert.Equal(created.Id, message!.DocumentId);
+        var message = Deserialize<ServiceCostCalculationRequestedEvent>(outbox.Payload);
+        Assert.Equal(created.Id, message.DocumentId);
 
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => _service.RequestProcessingAsync(created.Id));
@@ -200,66 +166,217 @@ public class ServiceCostCalculationDocumentServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task ProcessingHandler_CompletesDocumentAndIgnoresDuplicateCommand()
+    public async Task ProcessingHandler_WritesCalculationOnlyToRegisterAndCompletes()
     {
         var created = await _service.CreateAsync(
             new SaveServiceCostCalculationDocumentDto
             {
                 PeriodMonth = new DateOnly(2026, 12, 1)
             });
-        await _service.RequestProcessingAsync(created.Id);
-        var message = JsonSerializer.Deserialize<ServiceCostCalculationRequestedEvent>(
-            (await _dbContext.OutboxMessages.SingleAsync()).Payload,
-            new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+        var command = await QueueProcessingAsync(created.Id);
+        var calculator = new FakeCalculator(
+        [
+            new RegisterDocumentLine(
+                11,
+                "Терапия",
+                5,
+                "Стоимость услуг",
+                2,
+                1250.50m)
+        ]);
         var processor = new ServiceCostCalculationProcessor(
             _dbContext,
+            calculator,
             NullLogger<ServiceCostCalculationProcessor>.Instance);
 
-        await processor.ProcessAsync(message);
-        await processor.ProcessAsync(message);
+        await processor.ProcessAsync(command);
+        await processor.ProcessAsync(command);
 
         var processed = await _service.GetByIdAsync(created.Id);
         Assert.NotNull(processed);
         Assert.Equal(3, processed!.StatusId);
         Assert.Equal("Обработан", processed.StatusName);
+        var registerOutbox = await _dbContext.OutboxMessages.SingleAsync(
+            x => x.Topic == MessagingTopics.IncomeExpensesRegister);
+        var registerEvent = Deserialize<RegisterDocumentChangedEvent>(
+            registerOutbox.Payload);
+        Assert.Equal(
+            DocumentType.ServiceCostCalculationDocument.ToString(),
+            registerEvent.DocumentType);
+        Assert.Equal(created.Id, registerEvent.DocumentId);
+        Assert.Equal(created.DocumentNumber, registerEvent.DocumentNumber);
+        Assert.False(registerEvent.Deleted);
+        Assert.Equal(created.PeriodMonth, registerEvent.OperationDate);
+        var line = Assert.Single(registerEvent.Lines);
+        Assert.Equal(11, line.SubdivisionId);
+        Assert.Equal(1250.50m, line.Amount);
+        Assert.Equal(2, await _dbContext.OutboxMessages.CountAsync());
     }
 
-    private static ActualServiceQuantityTotal Total(
-        int sourceId,
-        string sourceName,
-        int serviceId,
-        string serviceName,
-        int recipientId,
-        string recipientName,
-        decimal quantity) =>
-        new(
-            sourceId,
-            sourceName,
-            serviceId,
-            serviceName,
-            recipientId,
-            recipientName,
-            quantity);
-
-    private sealed class FakeActualServiceQuantityClient : IActualServiceQuantityClient
+    [Fact]
+    public async Task DeleteProcessedDocument_PublishesRegisterTombstone()
     {
-        private readonly Dictionary<(int Year, int Month), IReadOnlyList<ActualServiceQuantityTotal>> _totals = [];
+        var created = await _service.CreateAsync(
+            new SaveServiceCostCalculationDocumentDto
+            {
+                PeriodMonth = new DateOnly(2026, 12, 1)
+            });
+        var command = await QueueProcessingAsync(created.Id);
+        var processor = new ServiceCostCalculationProcessor(
+            _dbContext,
+            new FakeCalculator([]),
+            NullLogger<ServiceCostCalculationProcessor>.Instance);
+        await processor.ProcessAsync(command);
 
-        public void SetMonthTotals(
-            int year,
-            int month,
-            IReadOnlyList<ActualServiceQuantityTotal> totals)
+        Assert.True(await _service.DeleteAsync(created.Id));
+
+        Assert.Empty(await _dbContext.ServiceCostCalculationDocuments.ToListAsync());
+        var registerMessages = await _dbContext.OutboxMessages
+            .Where(x => x.Topic == MessagingTopics.IncomeExpensesRegister)
+            .OrderBy(x => x.OccurredAt)
+            .ToListAsync();
+        var tombstone = Deserialize<RegisterDocumentChangedEvent>(
+            registerMessages[^1].Payload);
+        Assert.True(tombstone.Deleted);
+        Assert.Empty(tombstone.Lines);
+        Assert.Equal(created.Id, tombstone.DocumentId);
+    }
+
+    [Fact]
+    public async Task UpdateProcessedDocument_RequiresCancellationBeforeEditing()
+    {
+        var created = await _service.CreateAsync(
+            new SaveServiceCostCalculationDocumentDto
+            {
+                PeriodMonth = new DateOnly(2026, 12, 1)
+            });
+        var command = await QueueProcessingAsync(created.Id);
+        var processor = new ServiceCostCalculationProcessor(
+            _dbContext,
+            new FakeCalculator([]),
+            NullLogger<ServiceCostCalculationProcessor>.Instance);
+        await processor.ProcessAsync(command);
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.UpdateAsync(
+                created.Id,
+                new SaveServiceCostCalculationDocumentDto
+                {
+                    PeriodMonth = new DateOnly(2027, 1, 1)
+                }));
+
+        Assert.Contains("отмените обработку", exception.Message);
+        var document = await _service.GetByIdAsync(created.Id);
+        Assert.NotNull(document);
+        Assert.Equal(3, document!.StatusId);
+        Assert.Equal(new DateOnly(2026, 12, 1), document.PeriodMonth);
+    }
+
+    [Fact]
+    public async Task RequestCancellationAsync_QueuesSeparateCommandForProcessedDocument()
+    {
+        var created = await _service.CreateAsync(
+            new SaveServiceCostCalculationDocumentDto
+            {
+                PeriodMonth = new DateOnly(2026, 12, 1)
+            });
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.RequestCancellationAsync(created.Id));
+        var processingCommand = await QueueProcessingAsync(created.Id);
+        var processor = new ServiceCostCalculationProcessor(
+            _dbContext,
+            new FakeCalculator([]),
+            NullLogger<ServiceCostCalculationProcessor>.Instance);
+        await processor.ProcessAsync(processingCommand);
+
+        var result = await _service.RequestCancellationAsync(created.Id);
+
+        Assert.NotNull(result);
+        Assert.Equal(2, result!.StatusId);
+        Assert.Equal("В обработке", result.StatusName);
+        var outbox = await _dbContext.OutboxMessages.SingleAsync(
+            x => x.Topic == MessagingTopics.ServiceCostCalculationCancellations);
+        Assert.Equal(
+            nameof(ServiceCostCalculationCancellationRequestedEvent),
+            outbox.MessageType);
+        var message = Deserialize<ServiceCostCalculationCancellationRequestedEvent>(
+            outbox.Payload);
+        Assert.Equal(created.Id, message.DocumentId);
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.RequestCancellationAsync(created.Id));
+    }
+
+    [Fact]
+    public async Task CancellationProcessor_RemovesRegisterResultAndReturnsDocumentToNew()
+    {
+        var created = await _service.CreateAsync(
+            new SaveServiceCostCalculationDocumentDto
+            {
+                PeriodMonth = new DateOnly(2026, 12, 1)
+            });
+        var processingCommand = await QueueProcessingAsync(created.Id);
+        var processingProcessor = new ServiceCostCalculationProcessor(
+            _dbContext,
+            new FakeCalculator(
+            [
+                new RegisterDocumentLine(11, "Терапия", 5, "Стоимость услуг", 2, 1250m)
+            ]),
+            NullLogger<ServiceCostCalculationProcessor>.Instance);
+        await processingProcessor.ProcessAsync(processingCommand);
+        await _service.RequestCancellationAsync(created.Id);
+        var cancellationOutbox = await _dbContext.OutboxMessages.SingleAsync(
+            x => x.Topic == MessagingTopics.ServiceCostCalculationCancellations);
+        var cancellationMessage =
+            Deserialize<ServiceCostCalculationCancellationRequestedEvent>(
+                cancellationOutbox.Payload);
+        var cancellationProcessor = new ServiceCostCalculationCancellationProcessor(
+            _dbContext,
+            NullLogger<ServiceCostCalculationCancellationProcessor>.Instance);
+
+        await cancellationProcessor.CancelAsync(cancellationMessage);
+        await cancellationProcessor.CancelAsync(cancellationMessage);
+
+        var document = await _service.GetByIdAsync(created.Id);
+        Assert.NotNull(document);
+        Assert.Equal(1, document!.StatusId);
+        Assert.Equal("Новый", document.StatusName);
+        var registerMessages = await _dbContext.OutboxMessages
+            .Where(x => x.Topic == MessagingTopics.IncomeExpensesRegister)
+            .ToListAsync();
+        var registerEvents = registerMessages
+            .Select(x => Deserialize<RegisterDocumentChangedEvent>(x.Payload))
+            .OrderBy(x => x.Version)
+            .ToList();
+        Assert.Equal(2, registerEvents.Count);
+        Assert.False(registerEvents[0].Deleted);
+        Assert.True(registerEvents[1].Deleted);
+        Assert.Empty(registerEvents[1].Lines);
+    }
+
+    private async Task<ServiceCostCalculationRequestedEvent> QueueProcessingAsync(
+        ulong documentId)
+    {
+        await _service.RequestProcessingAsync(documentId);
+        var outbox = await _dbContext.OutboxMessages.SingleAsync(
+            x => x.Topic == MessagingTopics.ServiceCostCalculationCommands);
+        return Deserialize<ServiceCostCalculationRequestedEvent>(outbox.Payload);
+    }
+
+    private static T Deserialize<T>(string payload) =>
+        JsonSerializer.Deserialize<T>(payload, JsonOptions)!;
+
+    private sealed class FakeCalculator : IServiceCostCalculationCalculator
+    {
+        private readonly IReadOnlyList<RegisterDocumentLine> _lines;
+
+        public FakeCalculator(IReadOnlyList<RegisterDocumentLine> lines)
         {
-            _totals[(year, month)] = totals;
+            _lines = lines;
         }
 
-        public Task<IReadOnlyList<ActualServiceQuantityTotal>> GetMonthTotalsAsync(
-            int year,
-            int month,
+        public Task<IReadOnlyList<RegisterDocumentLine>> CalculateAsync(
+            DateOnly periodMonth,
             CancellationToken cancellationToken = default) =>
-            Task.FromResult(
-                _totals.TryGetValue((year, month), out var totals)
-                    ? totals
-                    : (IReadOnlyList<ActualServiceQuantityTotal>)[]);
+            Task.FromResult(_lines);
     }
 }

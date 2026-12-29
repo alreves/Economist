@@ -1,3 +1,4 @@
+using Economist.Documents;
 using Microsoft.EntityFrameworkCore;
 using Register.Api.Models;
 using Register.DataAccess;
@@ -50,17 +51,20 @@ public class RegisterQueryService
 
     private static RegisterEntryDto MapToDto(RegisterProjectionEntry entry)
     {
-        var isInput = entry.SourceDocumentType == "IncomeExpensesInput";
+        var documentType = ParseDocumentType(entry.SourceDocumentType);
+        var isInput = documentType == DocumentType.IncomeExpensesInput;
         return new RegisterEntryDto
         {
             Id = entry.Id,
-            DocumentType = isInput ? 1 : 2,
+            DocumentType = (int)documentType,
+            DocumentTypeName = GetDocumentTypeName(documentType, entry.TypeId),
             DocumentId = entry.SourceDocumentId.ToString(),
             DocumentNumber = entry.SourceDocumentNumber,
             InputId = isInput ? entry.SourceDocumentId.ToString() : null,
-            ConditionallyFixedExpenseDocumentId = isInput
-                ? null
-                : entry.SourceDocumentId.ToString(),
+            ConditionallyFixedExpenseDocumentId =
+                documentType == DocumentType.ConditionallyFixedExpense
+                    ? entry.SourceDocumentId.ToString()
+                    : null,
             SubdivisionId = entry.SubdivisionId,
             SubdivisionName = entry.SubdivisionName,
             ArticleId = entry.ArticleId,
@@ -72,4 +76,24 @@ public class RegisterQueryService
             UpdatedAt = entry.UpdatedAt
         };
     }
+
+    private static DocumentType ParseDocumentType(string value) =>
+        Enum.TryParse<DocumentType>(value, ignoreCase: false, out var documentType)
+            && Enum.IsDefined(documentType)
+                ? documentType
+                : throw new InvalidDataException(
+                    $"Unknown register source document type '{value}'.");
+
+    private static string GetDocumentTypeName(
+        DocumentType documentType,
+        int lineTypeId) => documentType switch
+        {
+            DocumentType.IncomeExpensesInput =>
+                lineTypeId == 1 ? "Ввод дохода" : "Ввод расхода",
+            DocumentType.ConditionallyFixedExpense =>
+                "Условно-постоянный расход",
+            DocumentType.ServiceCostCalculationDocument =>
+                "Расчёт стоимости услуг",
+            _ => documentType.ToString()
+        };
 }

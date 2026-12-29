@@ -8,9 +8,6 @@ const periodFormatter = new Intl.DateTimeFormat('ru-RU', {
   month: 'long',
   year: 'numeric',
 })
-const quantityFormatter = new Intl.NumberFormat('ru-RU', {
-  maximumFractionDigits: 4,
-})
 
 function localDateString(date = new Date()) {
   const year = date.getFullYear()
@@ -31,10 +28,6 @@ function monthParts() {
 function formatPeriod(value) {
   const [year, month] = value.split('-').map(Number)
   return periodFormatter.format(new Date(year, month - 1, 1))
-}
-
-function formatQuantity(value) {
-  return quantityFormatter.format(Number(value) || 0)
 }
 
 function statusClass(name) {
@@ -58,8 +51,6 @@ const form = reactive({
   periodMonth: '',
   createdBy: '',
   updatedBy: '',
-  lines: [],
-  totalQuantity: 0,
   statusName: '',
 })
 let formRequestId = 0
@@ -73,7 +64,11 @@ const createActionTitle = computed(() =>
 const documentIsProcessing = computed(
   () => calculationDocument.value?.statusName === 'В обработке',
 )
+const documentIsProcessed = computed(
+  () => calculationDocument.value?.statusName === 'Обработан',
+)
 const formIsProcessing = computed(() => form.statusName === 'В обработке')
+const formIsProcessed = computed(() => form.statusName === 'Обработан')
 const processActionTitle = computed(() =>
   documentIsProcessing.value
     ? 'Обработка уже запущена'
@@ -136,8 +131,6 @@ async function openForm(documentId, periodMonth = null) {
     form.periodMonth = data.periodMonth.slice(0, 7)
     form.createdBy = data.createdBy ?? ''
     form.updatedBy = data.updatedBy ?? ''
-    form.lines = data.lines
-    form.totalQuantity = Number(data.totalQuantity) || 0
     form.statusName = data.statusName
   } catch (e) {
     if (requestId === formRequestId) {
@@ -157,8 +150,6 @@ function closeForm() {
   editingNumber.value = ''
   form.createdBy = ''
   form.updatedBy = ''
-  form.lines = []
-  form.totalQuantity = 0
   form.statusName = ''
   formError.value = ''
   formLoading.value = false
@@ -217,6 +208,24 @@ async function startProcessing(documentId) {
   }
 }
 
+async function cancelProcessing(documentId) {
+  if (!confirm('Отменить обработку документа и удалить результат из регистра?')) return
+
+  error.value = ''
+  if (showForm.value) formError.value = ''
+  try {
+    const result = await serviceCostCalculationsApi.cancelProcessing(documentId)
+    if (showForm.value && String(editingId.value) === String(documentId)) {
+      form.statusName = result.statusName
+    }
+    await reloadWorkspace()
+  } catch (e) {
+    if (showForm.value) formError.value = e.message
+    else error.value = e.message
+    await reloadWorkspace()
+  }
+}
+
 function stopProcessingPolling() {
   if (processingPollTimer !== null) {
     clearTimeout(processingPollTimer)
@@ -238,8 +247,6 @@ async function refreshProcessingState() {
       const data = await uiWorkspacesApi.getServiceCostCalculationForm(editingId.value)
       if (data) {
         form.statusName = data.statusName
-        form.lines = data.lines
-        form.totalQuantity = Number(data.totalQuantity) || 0
       }
     }
   } catch (e) {
@@ -269,10 +276,7 @@ onBeforeUnmount(stopProcessingPolling)
     </div>
 
     <p class="muted page-note">
-      Документ формируется один раз за календарный месяц и фиксирует снимок итоговых количеств оказанных услуг за этот месяц.
-    </p>
-    <p class="muted stub-note">
-      Денежный расчёт стоимости будет добавлен после определения тарифов и методики распределения.
+      Документ формируется один раз за календарный месяц. Он содержит только параметры расчёта и статус; результаты записываются в регистр доходов и расходов.
     </p>
     <p v-if="error" class="error">{{ error }}</p>
 
@@ -297,8 +301,6 @@ onBeforeUnmount(stopProcessingPolling)
             <th>Документ</th>
             <th>Месяц</th>
             <th>Статус</th>
-            <th>Строк расчёта</th>
-            <th>Итого количества</th>
             <th class="action-column">Действия</th>
           </tr>
         </thead>
@@ -316,10 +318,6 @@ onBeforeUnmount(stopProcessingPolling)
                 {{ calculationDocument.statusName }}
               </span>
             </td>
-            <td class="count-cell">{{ calculationDocument.lineCount }}</td>
-            <td class="quantity-cell">
-              {{ formatQuantity(calculationDocument.totalQuantity) }}
-            </td>
             <td>
               <div class="actions" @dblclick.stop>
                 <button
@@ -331,6 +329,16 @@ onBeforeUnmount(stopProcessingPolling)
                   @click="startProcessing(calculationDocument.id)"
                 >
                   <i class="fi fi-rr-play" aria-hidden="true"></i>
+                </button>
+                <button
+                  v-if="documentIsProcessed"
+                  class="icon-button danger"
+                  type="button"
+                  title="Отменить обработку"
+                  aria-label="Отменить обработку"
+                  @click="cancelProcessing(calculationDocument.id)"
+                >
+                  <i class="fi fi-rr-rotate-left" aria-hidden="true"></i>
                 </button>
                 <button
                   class="icon-button"
@@ -396,6 +404,17 @@ onBeforeUnmount(stopProcessingPolling)
               >
                 <i class="fi fi-rr-play" aria-hidden="true"></i>
               </button>
+                <button
+                  v-if="formIsProcessed"
+                  class="icon-button danger"
+                  type="button"
+                  title="Отменить обработку"
+                  aria-label="Отменить обработку"
+                  :disabled="formLoading"
+                  @click="cancelProcessing(editingId)"
+                >
+                  <i class="fi fi-rr-rotate-left" aria-hidden="true"></i>
+                </button>
               <button
                 class="icon-button modal-close"
                 type="button"
@@ -426,53 +445,27 @@ onBeforeUnmount(stopProcessingPolling)
                     v-model="form.periodMonth"
                     type="month"
                     required
+                    :disabled="formIsProcessing || formIsProcessed"
                   />
                 </div>
               </div>
 
-              <div v-if="editingId !== null && form.lines.length" class="lines-wrap">
-                <table class="lines-table">
-                  <thead>
-                    <tr>
-                      <th>Источник</th>
-                      <th>Услуга</th>
-                      <th>Получатель</th>
-                      <th class="quantity-column">Количество</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr v-for="line in form.lines" :key="line.id">
-                      <td>{{ line.sourceSubdivisionName }}</td>
-                      <td>{{ line.providedServiceName }}</td>
-                      <td>{{ line.recipientSubdivisionName }}</td>
-                      <td class="quantity-cell">{{ formatQuantity(line.quantity) }}</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-              <p v-else-if="editingId !== null" class="muted calculation-empty">
-                За выбранный месяц фактические количества услуг не найдены. Документ сформирован с пустым расчётом.
-              </p>
-              <p v-else class="muted calculation-empty">
-                Строки расчёта будут сформированы после сохранения из документов фактического количества услуг за выбранный месяц.
-              </p>
-
               <div class="form-footer">
-                <span v-if="editingId !== null" class="total">
-                  Итого количества:
-                  <strong>{{ formatQuantity(form.totalQuantity) }}</strong>
-                </span>
-                <span v-else class="muted form-hint">
-                  Повторное создание документа за тот же месяц запрещено.
+                <span class="muted form-hint">
+                  Результаты расчёта сохраняются только в регистре доходов и расходов.
                 </span>
                 <div class="actions">
-                  <button type="submit" class="primary" :disabled="forming">
+                  <button
+                    type="submit"
+                    class="primary"
+                    :disabled="forming || formIsProcessing || formIsProcessed"
+                  >
                     {{
                       forming
                         ? 'Формирование…'
                         : editingId === null
                           ? 'Сформировать'
-                          : 'Пересчитать'
+                          : 'Сохранить'
                     }}
                   </button>
                   <button type="button" :disabled="forming" @click="closeForm">Отмена</button>
@@ -492,12 +485,6 @@ onBeforeUnmount(stopProcessingPolling)
   max-width: 860px;
 }
 
-.stub-note {
-  margin: 0 0 20px;
-  max-width: 860px;
-  font-size: 0.86rem;
-}
-
 .period-controls {
   display: grid;
   grid-template-columns: minmax(220px, 360px);
@@ -508,29 +495,16 @@ onBeforeUnmount(stopProcessingPolling)
   margin-bottom: 0;
 }
 
-.table-card,
-.lines-wrap {
+.table-card {
   overflow-x: auto;
 }
 
-.nowrap,
-.count-cell,
-.quantity-cell {
+.nowrap {
   white-space: nowrap;
 }
 
 .period-cell {
   text-transform: capitalize;
-}
-
-.count-cell {
-  font-weight: 600;
-  text-align: center;
-}
-
-.quantity-cell {
-  font-variant-numeric: tabular-nums;
-  text-align: right;
 }
 
 .status-badge {
@@ -635,49 +609,8 @@ onBeforeUnmount(stopProcessingPolling)
   padding-bottom: 5px;
 }
 
-.lines-wrap {
-  border: 1px solid var(--border);
-  border-radius: 8px;
-}
-
-.lines-table th,
-.lines-table td {
-  padding: 7px 9px;
-}
-
-.lines-table th {
-  background: #f8fafc;
-}
-
-.lines-table tbody tr:last-child td {
-  border-bottom: 0;
-}
-
-.quantity-column {
-  width: 140px;
-}
-
-.calculation-empty {
-  margin: 0;
-  padding: 14px;
-  border: 1px dashed #cbd5e1;
-  border-radius: 8px;
-  background: #f8fafc;
-  font-size: 0.87rem;
-}
-
 .form-footer {
   margin-top: 16px;
-}
-
-.total {
-  color: var(--muted);
-  font-size: 0.86rem;
-}
-
-.total strong {
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
 }
 
 .form-hint {

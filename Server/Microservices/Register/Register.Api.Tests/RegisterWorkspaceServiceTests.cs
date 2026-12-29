@@ -1,3 +1,4 @@
+using Economist.Documents;
 using Economist.Messaging;
 using Microsoft.EntityFrameworkCore;
 using Register.Api.Organization;
@@ -44,8 +45,35 @@ public class RegisterWorkspaceServiceTests : IDisposable
 
         Assert.Equal("Гинекология", Assert.Single(workspace.Subdivisions).Name);
         Assert.Equal(600m, Assert.Single(workspace.Entries).Amount);
+        Assert.Equal((int)DocumentType.IncomeExpensesInput, workspace.Entries[0].DocumentType);
+        Assert.Equal("Ввод расхода", workspace.Entries[0].DocumentTypeName);
         await Assert.ThrowsAsync<ArgumentException>(() =>
             service.GetByMonthAsync(2026, 13, null));
+    }
+
+    [Fact]
+    public async Task Workspace_IdentifiesServiceCostCalculationSource()
+    {
+        await new RegisterProjectionApplier(_dbContext).ApplyAsync(new RegisterDocumentChangedEvent(
+            Guid.NewGuid(),
+            DocumentType.ServiceCostCalculationDocument.ToString(),
+            648518346341351425,
+            "РС000001",
+            2,
+            false,
+            new DateOnly(2026, 1, 1),
+            [new RegisterDocumentLine(10, "Гинекология", 8, "Стоимость услуг", 2, 1250.50m)],
+            DateTime.UtcNow));
+        var service = new RegisterWorkspaceService(
+            new RegisterQueryService(_dbContext),
+            new FakeOrganizationDirectoryClient());
+
+        var workspace = await service.GetByMonthAsync(2026, 1, null);
+
+        var entry = Assert.Single(workspace.Entries);
+        Assert.Equal((int)DocumentType.ServiceCostCalculationDocument, entry.DocumentType);
+        Assert.Equal("Расчёт стоимости услуг", entry.DocumentTypeName);
+        Assert.Null(entry.ConditionallyFixedExpenseDocumentId);
     }
 
     private sealed class FakeOrganizationDirectoryClient : IOrganizationDirectoryClient

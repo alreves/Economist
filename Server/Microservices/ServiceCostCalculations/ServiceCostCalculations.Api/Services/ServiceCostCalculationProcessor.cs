@@ -1,5 +1,6 @@
 using Economist.Messaging;
 using Microsoft.EntityFrameworkCore;
+using ServiceCostCalculations.Api.Register;
 using ServiceCostCalculations.DataAccess;
 using ServiceCostCalculations.DataAccess.Entities;
 
@@ -8,13 +9,16 @@ namespace ServiceCostCalculations.Api.Services;
 public sealed class ServiceCostCalculationProcessor : IServiceCostCalculationProcessor
 {
     private readonly ServiceCostCalculationsDbContext _dbContext;
+    private readonly IServiceCostCalculationCalculator _calculator;
     private readonly ILogger<ServiceCostCalculationProcessor> _logger;
 
     public ServiceCostCalculationProcessor(
         ServiceCostCalculationsDbContext dbContext,
+        IServiceCostCalculationCalculator calculator,
         ILogger<ServiceCostCalculationProcessor> logger)
     {
         _dbContext = dbContext;
+        _calculator = calculator;
         _logger = logger;
     }
 
@@ -48,19 +52,19 @@ public sealed class ServiceCostCalculationProcessor : IServiceCostCalculationPro
             await _dbContext.SaveChangesAsync(cancellationToken);
         }
 
-        await ProcessCoreAsync(message, cancellationToken);
+        var lines = await _calculator.CalculateAsync(
+            document.PeriodMonth,
+            cancellationToken);
+        var now = DateTime.UtcNow;
+        ServiceCostCalculationRegisterOutboxFactory.AddMessage(
+            _dbContext,
+            document,
+            lines,
+            false,
+            now);
 
         document.Status = ServiceCostCalculationStatus.Processed;
-        document.UpdatedAt = DateTime.UtcNow;
+        document.UpdatedAt = now;
         await _dbContext.SaveChangesAsync(cancellationToken);
-    }
-
-    private static Task ProcessCoreAsync(
-        ServiceCostCalculationRequestedEvent message,
-        CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        // TODO: implement the approved service cost calculation methodology.
-        return Task.CompletedTask;
     }
 }

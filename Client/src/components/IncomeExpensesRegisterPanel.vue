@@ -57,11 +57,13 @@ function typeLabel(typeId) {
 }
 
 function sourceTypeLabel(entry) {
+  if (entry.documentTypeName) return entry.documentTypeName
   if (entry.documentType === 2) return 'Условно-постоянный расход'
   return entry.typeId === 1 ? 'Ввод дохода' : 'Ввод расхода'
 }
 
 function sourceTypeClass(entry) {
+  if (entry.documentType === 6) return 'source-service-cost-calculation'
   if (entry.documentType === 2) return 'source-fixed-expense'
   return entry.typeId === 1 ? 'source-income-input' : 'source-expense-input'
 }
@@ -199,6 +201,11 @@ function sourceTypeClass(entry) {
 .source-fixed-expense {
   background: #fef3c7;
   color: #92400e;
+}
+
+.source-service-cost-calculation {
+  background: #e0e7ff;
+  color: #3730a3;
 }
 
 .amount-cell {

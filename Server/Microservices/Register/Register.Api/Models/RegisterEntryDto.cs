@@ -4,6 +4,7 @@ public class RegisterEntryDto
 {
     public int Id { get; set; }
     public int DocumentType { get; set; }
+    public string DocumentTypeName { get; set; } = string.Empty;
     public string DocumentId { get; set; } = "0";
     public string DocumentNumber { get; set; } = string.Empty;
     public string? InputId { get; set; }

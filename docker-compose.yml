@@ -390,6 +390,8 @@ services:
       Kafka__BootstrapServers: "kafka:9092"
       Kafka__Topic: "economist.service-cost-calculations.commands.v1"
       Kafka__GroupId: "service-cost-calculation-processor"
+      Kafka__CancellationTopic: "economist.service-cost-calculations.cancellations.v1"
+      Kafka__CancellationGroupId: "service-cost-calculation-cancellation-processor"
       Auth__Authority: "http://auth:8080"
       Auth__Audience: "economist-api"
       Auth__Issuer: "http://localhost:8090/"

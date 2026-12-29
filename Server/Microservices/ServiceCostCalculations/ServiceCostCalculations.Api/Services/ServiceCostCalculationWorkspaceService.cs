@@ -47,9 +47,7 @@ public sealed class ServiceCostCalculationWorkspaceService
                 CreatedBy = details.CreatedBy,
                 UpdatedBy = details.UpdatedBy,
                 StatusId = details.StatusId,
-                StatusName = details.StatusName,
-                Lines = details.Lines,
-                TotalQuantity = details.TotalQuantity
+                StatusName = details.StatusName
             };
         }
 
@@ -60,9 +58,7 @@ public sealed class ServiceCostCalculationWorkspaceService
                 ?? new DateOnly(today.Year, today.Month, 1),
             StatusId = (int)ServiceCostCalculationStatus.New,
             StatusName = ServiceCostCalculationStatusCatalog.GetName(
-                ServiceCostCalculationStatus.New),
-            Lines = [],
-            TotalQuantity = 0
+                ServiceCostCalculationStatus.New)
         };
     }
 }

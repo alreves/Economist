@@ -1,8 +1,8 @@
 using System.Text.Json;
 using Economist.Messaging;
 using Microsoft.EntityFrameworkCore;
-using ServiceCostCalculations.Api.Clients;
 using ServiceCostCalculations.Api.Models;
+using ServiceCostCalculations.Api.Register;
 using ServiceCostCalculations.DataAccess;
 using ServiceCostCalculations.DataAccess.Entities;
 
@@ -17,18 +17,15 @@ public sealed class ServiceCostCalculationDocumentService
     private readonly ServiceCostCalculationsDbContext _dbContext;
     private readonly IDocumentIdService _documentIdService;
     private readonly IDocumentNumberService _documentNumberService;
-    private readonly IActualServiceQuantityClient _actualServiceQuantityClient;
 
     public ServiceCostCalculationDocumentService(
         ServiceCostCalculationsDbContext dbContext,
         IDocumentIdService documentIdService,
-        IDocumentNumberService documentNumberService,
-        IActualServiceQuantityClient actualServiceQuantityClient)
+        IDocumentNumberService documentNumberService)
     {
         _dbContext = dbContext;
         _documentIdService = documentIdService;
         _documentNumberService = documentNumberService;
-        _actualServiceQuantityClient = actualServiceQuantityClient;
     }
 
     public async Task<ServiceCostCalculationDocumentListItemDto?> GetByMonthAsync(
@@ -42,12 +39,10 @@ public sealed class ServiceCostCalculationDocumentService
             .Where(x => x.PeriodMonth == periodMonth)
             .Select(x => new
             {
-                Id = x.Id,
-                PeriodMonth = x.PeriodMonth,
-                DocumentNumber = x.DocumentNumber,
-                x.Status,
-                LineCount = x.Lines.Count(),
-                TotalQuantity = x.Lines.Sum(line => line.Quantity)
+                x.Id,
+                x.PeriodMonth,
+                x.DocumentNumber,
+                x.Status
             })
             .FirstOrDefaultAsync(cancellationToken);
         return row is null
@@ -57,9 +52,7 @@ public sealed class ServiceCostCalculationDocumentService
                 Id = row.Id,
                 PeriodMonth = row.PeriodMonth,
                 DocumentNumber = row.DocumentNumber,
-                StatusName = ServiceCostCalculationStatusCatalog.GetName(row.Status),
-                LineCount = row.LineCount,
-                TotalQuantity = row.TotalQuantity
+                StatusName = ServiceCostCalculationStatusCatalog.GetName(row.Status)
             };
     }
 
@@ -67,9 +60,9 @@ public sealed class ServiceCostCalculationDocumentService
         ulong id,
         CancellationToken cancellationToken = default)
     {
-        var document = await DetailsQuery().FirstOrDefaultAsync(
-            x => x.Id == id,
-            cancellationToken);
+        var document = await _dbContext.ServiceCostCalculationDocuments
+            .AsNoTracking()
+            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         return document is null ? null : MapToDto(document);
     }
 
@@ -80,10 +73,6 @@ public sealed class ServiceCostCalculationDocumentService
     {
         var periodMonth = ValidateMonth(model.PeriodMonth);
         await EnsureMonthIsAvailableAsync(periodMonth, null, cancellationToken);
-        var totals = await _actualServiceQuantityClient.GetMonthTotalsAsync(
-            periodMonth.Year,
-            periodMonth.Month,
-            cancellationToken);
         var documentId = await _documentIdService.CreateDocumentIdAsync(
             DocumentType.ServiceCostCalculationDocument,
             cancellationToken);
@@ -101,12 +90,6 @@ public sealed class ServiceCostCalculationDocumentService
             CreatedAt = DateTime.UtcNow,
             CreatedBy = NormalizeActor(createdBy)
         };
-        foreach (var line in BuildLines(totals))
-        {
-            line.DocumentId = document.Id;
-            line.Document = document;
-            document.Lines.Add(line);
-        }
 
         _dbContext.ServiceCostCalculationDocuments.Add(document);
         await _dbContext.SaveChangesAsync(cancellationToken);
@@ -120,7 +103,7 @@ public sealed class ServiceCostCalculationDocumentService
         string? updatedBy = null)
     {
         var periodMonth = ValidateMonth(model.PeriodMonth);
-        var document = await TrackedDetailsQuery().FirstOrDefaultAsync(
+        var document = await _dbContext.ServiceCostCalculationDocuments.FirstOrDefaultAsync(
             x => x.Id == id,
             cancellationToken);
         if (document is null)
@@ -128,27 +111,16 @@ public sealed class ServiceCostCalculationDocumentService
             return null;
         }
 
+        if (document.Status != ServiceCostCalculationStatus.New)
+        {
+            throw new InvalidOperationException(
+                "Изменять можно только необработанный документ. Сначала отмените обработку.");
+        }
+
         await EnsureMonthIsAvailableAsync(periodMonth, id, cancellationToken);
-        var totals = await _actualServiceQuantityClient.GetMonthTotalsAsync(
-            periodMonth.Year,
-            periodMonth.Month,
-            cancellationToken);
-        foreach (var line in document.Lines)
-        {
-            _dbContext.ServiceCostCalculationLines.Remove(line);
-        }
-
-        document.Lines.Clear();
-        foreach (var line in BuildLines(totals))
-        {
-            line.DocumentId = document.Id;
-            line.Document = document;
-            document.Lines.Add(line);
-            _dbContext.ServiceCostCalculationLines.Add(line);
-        }
-
+        var now = DateTime.UtcNow;
         document.PeriodMonth = periodMonth;
-        document.UpdatedAt = DateTime.UtcNow;
+        document.UpdatedAt = now;
         document.UpdatedBy = NormalizeActor(updatedBy);
         await _dbContext.SaveChangesAsync(cancellationToken);
         return MapToDto(document);
@@ -158,7 +130,7 @@ public sealed class ServiceCostCalculationDocumentService
         ulong id,
         CancellationToken cancellationToken = default)
     {
-        var document = await TrackedDetailsQuery().FirstOrDefaultAsync(
+        var document = await _dbContext.ServiceCostCalculationDocuments.FirstOrDefaultAsync(
             x => x.Id == id,
             cancellationToken);
         if (document is null)
@@ -166,9 +138,20 @@ public sealed class ServiceCostCalculationDocumentService
             return false;
         }
 
-        foreach (var line in document.Lines)
+        if (document.Status == ServiceCostCalculationStatus.InProgress)
         {
-            _dbContext.ServiceCostCalculationLines.Remove(line);
+            throw new InvalidOperationException(
+                "Нельзя удалить документ во время обработки.");
+        }
+
+        if (document.Status == ServiceCostCalculationStatus.Processed)
+        {
+            ServiceCostCalculationRegisterOutboxFactory.AddMessage(
+                _dbContext,
+                document,
+                [],
+                true,
+                DateTime.UtcNow);
         }
 
         _dbContext.ServiceCostCalculationDocuments.Remove(document);
@@ -224,13 +207,55 @@ public sealed class ServiceCostCalculationDocumentService
         };
     }
 
-    private IQueryable<ServiceCostCalculationDocument> DetailsQuery() =>
-        _dbContext.ServiceCostCalculationDocuments
-            .AsNoTracking()
-            .Include(x => x.Lines);
+    public async Task<ServiceCostCalculationProcessingResultDto?> RequestCancellationAsync(
+        ulong id,
+        CancellationToken cancellationToken = default)
+    {
+        var document = await _dbContext.ServiceCostCalculationDocuments.FirstOrDefaultAsync(
+            x => x.Id == id,
+            cancellationToken);
+        if (document is null)
+        {
+            return null;
+        }
 
-    private IQueryable<ServiceCostCalculationDocument> TrackedDetailsQuery() =>
-        _dbContext.ServiceCostCalculationDocuments.Include(x => x.Lines);
+        if (document.Status != ServiceCostCalculationStatus.Processed)
+        {
+            throw new InvalidOperationException(
+                "Отменить обработку можно только для обработанного документа.");
+        }
+
+        var now = DateTime.UtcNow;
+        var requestedEvent = new ServiceCostCalculationCancellationRequestedEvent(
+            document.Id,
+            Guid.NewGuid(),
+            now);
+        document.Status = ServiceCostCalculationStatus.InProgress;
+        document.UpdatedAt = now;
+        _dbContext.OutboxMessages.Add(OutboxMessage.Create(
+            MessagingTopics.ServiceCostCalculationCancellations,
+            $"service-cost-calculation:{document.Id}",
+            nameof(ServiceCostCalculationCancellationRequestedEvent),
+            JsonSerializer.Serialize(requestedEvent, JsonOptions),
+            now));
+
+        try
+        {
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new InvalidOperationException(
+                "Статус документа уже изменился. Обновите данные.");
+        }
+
+        return new ServiceCostCalculationProcessingResultDto
+        {
+            Id = document.Id,
+            StatusId = (int)document.Status,
+            StatusName = ServiceCostCalculationStatusCatalog.GetName(document.Status)
+        };
+    }
 
     private async Task EnsureMonthIsAvailableAsync(
         DateOnly periodMonth,
@@ -247,34 +272,6 @@ public sealed class ServiceCostCalculationDocumentService
                 "Документ за выбранный календарный месяц уже создан.");
         }
     }
-
-    private static List<ServiceCostCalculationLine> BuildLines(
-        IReadOnlyList<ActualServiceQuantityTotal> totals) =>
-        totals
-            .GroupBy(x => new
-            {
-                x.SourceSubdivisionId,
-                x.SourceSubdivisionName,
-                x.ProvidedServiceId,
-                x.ProvidedServiceName,
-                x.RecipientSubdivisionId,
-                x.RecipientSubdivisionName
-            })
-            .Select(group => new ServiceCostCalculationLine
-            {
-                SourceSubdivisionId = group.Key.SourceSubdivisionId,
-                SourceSubdivisionName = group.Key.SourceSubdivisionName,
-                ProvidedServiceId = group.Key.ProvidedServiceId,
-                ProvidedServiceName = group.Key.ProvidedServiceName,
-                RecipientSubdivisionId = group.Key.RecipientSubdivisionId,
-                RecipientSubdivisionName = group.Key.RecipientSubdivisionName,
-                Quantity = RoundQuantity(group.Sum(x => x.Quantity))
-            })
-            .Where(x => x.Quantity > 0)
-            .OrderBy(x => x.SourceSubdivisionName)
-            .ThenBy(x => x.ProvidedServiceName)
-            .ThenBy(x => x.RecipientSubdivisionName)
-            .ToList();
 
     private static DateOnly ValidateMonth(DateOnly value)
     {
@@ -295,9 +292,6 @@ public sealed class ServiceCostCalculationDocumentService
         return new DateOnly(value.Year, value.Month, 1);
     }
 
-    private static decimal RoundQuantity(decimal value) =>
-        decimal.Round(value, 4, MidpointRounding.AwayFromZero);
-
     private static string? NormalizeActor(string? actor)
     {
         if (string.IsNullOrWhiteSpace(actor))
@@ -310,38 +304,17 @@ public sealed class ServiceCostCalculationDocumentService
     }
 
     private static ServiceCostCalculationDocumentDto MapToDto(
-        ServiceCostCalculationDocument document)
+        ServiceCostCalculationDocument document) => new()
     {
-        var lines = document.Lines
-            .OrderBy(x => x.SourceSubdivisionName)
-            .ThenBy(x => x.ProvidedServiceName)
-            .ThenBy(x => x.RecipientSubdivisionName)
-            .Select(x => new ServiceCostCalculationLineDto
-            {
-                Id = x.Id,
-                SourceSubdivisionId = x.SourceSubdivisionId,
-                SourceSubdivisionName = x.SourceSubdivisionName,
-                ProvidedServiceId = x.ProvidedServiceId,
-                ProvidedServiceName = x.ProvidedServiceName,
-                RecipientSubdivisionId = x.RecipientSubdivisionId,
-                RecipientSubdivisionName = x.RecipientSubdivisionName,
-                Quantity = x.Quantity
-            })
-            .ToList();
-        return new ServiceCostCalculationDocumentDto
-        {
-            Id = document.Id,
-            PeriodMonth = document.PeriodMonth,
-            DocumentNumber = document.DocumentNumber,
-            DocumentNumberYear = document.DocumentNumberYear,
-            StatusId = (int)document.Status,
-            StatusName = ServiceCostCalculationStatusCatalog.GetName(document.Status),
-            Lines = lines,
-            TotalQuantity = lines.Sum(x => x.Quantity),
-            CreatedAt = document.CreatedAt,
-            CreatedBy = document.CreatedBy,
-            UpdatedAt = document.UpdatedAt,
-            UpdatedBy = document.UpdatedBy
-        };
-    }
+        Id = document.Id,
+        PeriodMonth = document.PeriodMonth,
+        DocumentNumber = document.DocumentNumber,
+        DocumentNumberYear = document.DocumentNumberYear,
+        StatusId = (int)document.Status,
+        StatusName = ServiceCostCalculationStatusCatalog.GetName(document.Status),
+        CreatedAt = document.CreatedAt,
+        CreatedBy = document.CreatedBy,
+        UpdatedAt = document.UpdatedAt,
+        UpdatedBy = document.UpdatedBy
+    };
 }

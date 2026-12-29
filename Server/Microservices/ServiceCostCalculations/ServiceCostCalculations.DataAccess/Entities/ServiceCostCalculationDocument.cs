@@ -20,7 +20,4 @@ public class ServiceCostCalculationDocument
     public DateTime? UpdatedAt { get; set; }
 
     public string? UpdatedBy { get; set; }
-
-    public ICollection<ServiceCostCalculationLine> Lines { get; set; } =
-        new List<ServiceCostCalculationLine>();
 }

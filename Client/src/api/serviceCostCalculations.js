@@ -59,4 +59,8 @@ export const serviceCostCalculationsApi = {
   startProcessing(id) {
     return request(`${BASE_URL}/${id}/processing`, { method: 'POST' })
   },
+
+  cancelProcessing(id) {
+    return request(`${BASE_URL}/${id}/processing/cancel`, { method: 'POST' })
+  },
 }
