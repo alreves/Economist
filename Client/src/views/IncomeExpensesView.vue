@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import AppSelect from '../components/AppSelect.vue'
 import DocumentEditorTabs from '../components/DocumentEditorTabs.vue'
+import FilterPanel from '../components/FilterPanel.vue'
 import SortableTableHeader from '../components/SortableTableHeader.vue'
 import { incomeExpensesInputsApi } from '../api/incomeExpensesInputs'
 import { uiWorkspacesApi } from '../api/uiWorkspaces'
@@ -335,29 +336,31 @@ onMounted(initialize)
 
     <p v-if="error" class="error">{{ error }}</p>
 
-    <div class="period-controls card">
-      <div class="form-field">
-        <label for="record-month">Календарный месяц</label>
-        <input
-          id="record-month"
-          v-model="selectedMonth"
-          type="month"
-          required
-          @change="loadData"
-        />
+    <FilterPanel>
+      <div class="period-controls">
+        <div class="form-field">
+          <label for="record-month">Календарный месяц</label>
+          <input
+            id="record-month"
+            v-model="selectedMonth"
+            type="month"
+            required
+            @change="loadData"
+          />
+        </div>
+        <div class="form-field">
+          <label for="record-subdivision-filter">Подразделение</label>
+          <AppSelect
+            id="record-subdivision-filter"
+            v-model="selectedSubdivisionId"
+            :options="subdivisionFilterOptions"
+            empty-label="Все подразделения"
+            aria-label="Фильтр по подразделению"
+            @change="loadData"
+          />
+        </div>
       </div>
-      <div class="form-field">
-        <label for="record-subdivision-filter">Подразделение</label>
-        <AppSelect
-          id="record-subdivision-filter"
-          v-model="selectedSubdivisionId"
-          :options="subdivisionFilterOptions"
-          empty-label="Все подразделения"
-          aria-label="Фильтр по подразделению"
-          @change="loadData"
-        />
-      </div>
-    </div>
+    </FilterPanel>
 
     <Teleport to="body">
       <div
@@ -626,7 +629,6 @@ onMounted(initialize)
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
-  margin-bottom: 20px;
 }
 
 .period-controls .form-field {

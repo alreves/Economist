@@ -1,5 +1,6 @@
 <script setup>
 import { onMounted, ref } from 'vue'
+import FilterPanel from '../components/FilterPanel.vue'
 import SortableTableHeader from '../components/SortableTableHeader.vue'
 import { uiWorkspacesApi } from '../api/uiWorkspaces'
 
@@ -55,18 +56,20 @@ onMounted(loadWorkspace)
       <h1>Распределение расходов между подразделениями</h1>
     </div>
 
-    <div class="period-controls card">
-      <div class="form-field">
-        <label for="expense-distribution-register-month">Календарный месяц</label>
-        <input
-          id="expense-distribution-register-month"
-          v-model="selectedMonth"
-          type="month"
-          required
-          @change="loadWorkspace"
-        />
+    <FilterPanel>
+      <div class="period-controls">
+        <div class="form-field">
+          <label for="expense-distribution-register-month">Календарный месяц</label>
+          <input
+            id="expense-distribution-register-month"
+            v-model="selectedMonth"
+            type="month"
+            required
+            @change="loadWorkspace"
+          />
+        </div>
       </div>
-    </div>
+    </FilterPanel>
 
     <p v-if="error" class="error">{{ error }}</p>
 
@@ -113,7 +116,6 @@ onMounted(loadWorkspace)
 .period-controls {
   display: grid;
   grid-template-columns: minmax(220px, 360px);
-  margin-bottom: 20px;
 }
 
 .period-controls .form-field {

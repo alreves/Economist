@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import AppSelect from '../components/AppSelect.vue'
 import DocumentEditorTabs from '../components/DocumentEditorTabs.vue'
+import FilterPanel from '../components/FilterPanel.vue'
 import PageHeader from '../components/PageHeader.vue'
 import SortableTableHeader from '../components/SortableTableHeader.vue'
 import { conditionallyFixedExpensesApi } from '../api/conditionallyFixedExpenses'
@@ -296,18 +297,20 @@ onMounted(initialize)
       </template>
     </PageHeader>
     <p v-if="error" class="error">{{ error }}</p>
-    <div class="period-controls card">
-      <div class="form-field">
-        <label for="fixed-expense-month">Месяц</label>
-        <input
-          id="fixed-expense-month"
-          v-model="selectedMonth"
-          type="month"
-          required
-          @change="reloadWorkspace"
-        />
+    <FilterPanel>
+      <div class="period-controls">
+        <div class="form-field">
+          <label for="fixed-expense-month">Месяц</label>
+          <input
+            id="fixed-expense-month"
+            v-model="selectedMonth"
+            type="month"
+            required
+            @change="reloadWorkspace"
+          />
+        </div>
       </div>
-    </div>
+    </FilterPanel>
 
     <div class="card table-card">
       <p v-if="loading" class="muted">Загрузка…</p>
@@ -533,7 +536,6 @@ onMounted(initialize)
 .period-controls {
   display: grid;
   grid-template-columns: minmax(220px, 360px);
-  margin-bottom: 20px;
 }
 
 .period-controls .form-field {

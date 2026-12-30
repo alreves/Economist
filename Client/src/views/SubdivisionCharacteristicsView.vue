@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import AppSelect from '../components/AppSelect.vue'
 import DocumentEditorTabs from '../components/DocumentEditorTabs.vue'
+import FilterPanel from '../components/FilterPanel.vue'
 import SortableTableHeader from '../components/SortableTableHeader.vue'
 import {
   subdivisionCharacteristicDocumentsApi,
@@ -556,7 +557,8 @@ onMounted(initialize)
         </div>
       </div>
 
-      <div class="register-controls">
+      <FilterPanel>
+        <div class="register-controls">
         <div class="form-field">
           <label for="characteristic-register-date">Значения на дату</label>
           <input
@@ -589,12 +591,13 @@ onMounted(initialize)
             @change="loadRegister"
           />
         </div>
-      </div>
+        </div>
 
-      <label class="history-toggle">
-        <input v-model="registerShowHistory" type="checkbox" @change="loadRegister" />
-        Показать все изменения без свёртки на дату
-      </label>
+        <label class="history-toggle">
+          <input v-model="registerShowHistory" type="checkbox" @change="loadRegister" />
+          Показать все изменения без свёртки на дату
+        </label>
+      </FilterPanel>
 
       <p v-if="registerLoading" class="muted">Загрузка…</p>
       <div v-else-if="registerEntries.length" class="table-wrap">
@@ -942,7 +945,7 @@ onMounted(initialize)
   display: grid;
   grid-template-columns: repeat(3, minmax(180px, 1fr));
   gap: 16px;
-  margin-bottom: 8px;
+  margin-bottom: 0;
 }
 
 .register-controls .form-field {
@@ -953,7 +956,7 @@ onMounted(initialize)
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  margin: 8px 0 18px;
+  margin: 10px 0 0;
   color: var(--muted);
   font-size: 0.9rem;
   cursor: pointer;

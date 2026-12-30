@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import AppSelect from '../components/AppSelect.vue'
+import FilterPanel from '../components/FilterPanel.vue'
 import IncomeExpensesRegisterPanel from '../components/IncomeExpensesRegisterPanel.vue'
 import { uiWorkspacesApi } from '../api/uiWorkspaces'
 
@@ -63,29 +64,31 @@ onMounted(loadWorkspace)
       <h1>Регистр доходов и расходов</h1>
     </div>
 
-    <div class="period-controls card">
-      <div class="form-field">
-        <label for="register-month">Календарный месяц</label>
-        <input
-          id="register-month"
-          v-model="selectedMonth"
-          type="month"
-          required
-          @change="loadWorkspace"
-        />
+    <FilterPanel>
+      <div class="period-controls">
+        <div class="form-field">
+          <label for="register-month">Календарный месяц</label>
+          <input
+            id="register-month"
+            v-model="selectedMonth"
+            type="month"
+            required
+            @change="loadWorkspace"
+          />
+        </div>
+        <div class="form-field">
+          <label for="register-subdivision">Подразделение</label>
+          <AppSelect
+            id="register-subdivision"
+            v-model="selectedSubdivisionId"
+            :options="subdivisionOptions"
+            empty-label="Все подразделения"
+            aria-label="Фильтр по подразделению"
+            @change="loadWorkspace"
+          />
+        </div>
       </div>
-      <div class="form-field">
-        <label for="register-subdivision">Подразделение</label>
-        <AppSelect
-          id="register-subdivision"
-          v-model="selectedSubdivisionId"
-          :options="subdivisionOptions"
-          empty-label="Все подразделения"
-          aria-label="Фильтр по подразделению"
-          @change="loadWorkspace"
-        />
-      </div>
-    </div>
+    </FilterPanel>
 
     <IncomeExpensesRegisterPanel
       :entries="entries"
@@ -103,7 +106,6 @@ onMounted(loadWorkspace)
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
-  margin-bottom: 20px;
 }
 
 .period-controls .form-field {

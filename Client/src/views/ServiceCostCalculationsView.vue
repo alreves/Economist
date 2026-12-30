@@ -2,6 +2,7 @@
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
 import DocumentEditorTabs from '../components/DocumentEditorTabs.vue'
+import FilterPanel from '../components/FilterPanel.vue'
 import PageHeader from '../components/PageHeader.vue'
 import { serviceCostCalculationsApi } from '../api/serviceCostCalculations'
 import { uiWorkspacesApi } from '../api/uiWorkspaces'
@@ -411,18 +412,20 @@ onBeforeUnmount(stopProcessingPolling)
     </PageHeader>
     <p v-if="error" class="error">{{ error }}</p>
 
-    <div class="period-controls card">
-      <div class="form-field">
-        <label for="cost-calculation-month">Календарный месяц</label>
-        <input
-          id="cost-calculation-month"
-          v-model="selectedMonth"
-          type="month"
-          required
-          @change="reloadWorkspace"
-        />
+    <FilterPanel>
+      <div class="period-controls">
+        <div class="form-field">
+          <label for="cost-calculation-month">Календарный месяц</label>
+          <input
+            id="cost-calculation-month"
+            v-model="selectedMonth"
+            type="month"
+            required
+            @change="reloadWorkspace"
+          />
+        </div>
       </div>
-    </div>
+    </FilterPanel>
 
     <div class="card table-card">
       <p v-if="loading" class="muted">Загрузка…</p>
@@ -746,7 +749,6 @@ onBeforeUnmount(stopProcessingPolling)
 .period-controls {
   display: grid;
   grid-template-columns: minmax(220px, 360px);
-  margin-bottom: 16px;
 }
 
 .period-controls .form-field {
