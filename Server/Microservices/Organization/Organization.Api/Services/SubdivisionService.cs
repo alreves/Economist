@@ -84,11 +84,17 @@ public class SubdivisionService : ISubdivisionService
         SaveSubdivisionDto model,
         CancellationToken cancellationToken = default)
     {
+        var name = NormalizeName(model.Name);
         await EnsureParentIsFolderAsync(model.ParentId, cancellationToken);
+        await EnsureNameIsUniqueAsync(
+            name,
+            model.IsFolder,
+            null,
+            cancellationToken);
 
         var subdivision = new Subdivision
         {
-            Name = model.Name,
+            Name = name,
             Description = model.Description,
             IsFolder = model.IsFolder,
             ParentId = model.ParentId,
@@ -114,6 +120,8 @@ public class SubdivisionService : ISubdivisionService
             return null;
         }
 
+        var name = NormalizeName(model.Name);
+
         if (model.ParentId == id)
         {
             throw new ArgumentException(
@@ -122,6 +130,11 @@ public class SubdivisionService : ISubdivisionService
         }
 
         await EnsureParentIsFolderAsync(model.ParentId, cancellationToken);
+        await EnsureNameIsUniqueAsync(
+            name,
+            model.IsFolder,
+            id,
+            cancellationToken);
 
         if (model.ParentId is int parentId
             && await IsDescendantAsync(id, parentId, cancellationToken))
@@ -147,7 +160,7 @@ public class SubdivisionService : ISubdivisionService
                 "Нельзя изменить вид подразделения, которое уже используется в документах или регистрах.");
         }
 
-        subdivision.Name = model.Name;
+        subdivision.Name = name;
         subdivision.Description = model.Description;
         subdivision.IsFolder = model.IsFolder;
         subdivision.ParentId = model.ParentId;
@@ -210,6 +223,46 @@ public class SubdivisionService : ISubdivisionService
                 "Родителем может быть только группа подразделений.",
                 nameof(parentId));
         }
+    }
+
+    private async Task EnsureNameIsUniqueAsync(
+        string name,
+        bool isFolder,
+        int? exceptId,
+        CancellationToken cancellationToken)
+    {
+        var normalizedName = name.ToLower();
+        var exists = await _dbContext.Subdivisions.AnyAsync(
+            x => x.IsFolder == isFolder
+                && x.Name.ToLower() == normalizedName
+                && (!exceptId.HasValue || x.Id != exceptId.Value),
+            cancellationToken);
+        if (exists)
+        {
+            throw new InvalidOperationException(isFolder
+                ? "Группа с таким наименованием уже существует."
+                : "Подразделение с таким наименованием уже существует.");
+        }
+    }
+
+    private static string NormalizeName(string? name)
+    {
+        var normalized = name?.Trim();
+        if (string.IsNullOrWhiteSpace(normalized))
+        {
+            throw new ArgumentException(
+                "Укажите наименование группы или подразделения.",
+                nameof(name));
+        }
+
+        if (normalized.Length > 200)
+        {
+            throw new ArgumentException(
+                "Наименование не должно превышать 200 символов.",
+                nameof(name));
+        }
+
+        return normalized;
     }
 
     private async Task<bool> IsDescendantAsync(

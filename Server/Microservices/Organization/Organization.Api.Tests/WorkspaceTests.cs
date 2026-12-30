@@ -101,6 +101,40 @@ public class WorkspaceTests : IDisposable
     }
 
     [Fact]
+    public async Task SubdivisionService_AllowsSameNameForGroupAndItemButRejectsSameKindDuplicates()
+    {
+        var group = await _subdivisionService.CreateAsync(new SaveSubdivisionDto
+        {
+            Name = "Кардиология",
+            IsFolder = true
+        });
+
+        var subdivision = await _subdivisionService.CreateAsync(new SaveSubdivisionDto
+        {
+            Name = "Кардиология",
+            IsFolder = false,
+            ParentId = group.Id
+        });
+
+        Assert.True(group.IsFolder);
+        Assert.False(subdivision.IsFolder);
+        Assert.Equal(group.Name, subdivision.Name);
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _subdivisionService.CreateAsync(new SaveSubdivisionDto
+            {
+                Name = " кардиология ",
+                IsFolder = true
+            }));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _subdivisionService.CreateAsync(new SaveSubdivisionDto
+            {
+                Name = "Кардиология",
+                IsFolder = false,
+                ParentId = null
+            }));
+    }
+
+    [Fact]
     public async Task DocumentList_SortsByNumberAndDateAndRejectsSubdivision()
     {
         var firstSubdivision = await _subdivisionService.CreateAsync(

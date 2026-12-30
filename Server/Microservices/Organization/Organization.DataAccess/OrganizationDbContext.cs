@@ -40,7 +40,7 @@ public class OrganizationDbContext : DbContext
                 .WithMany(x => x.Children)
                 .HasForeignKey(x => x.ParentId)
                 .OnDelete(DeleteBehavior.Cascade);
-            entity.HasIndex(x => x.Name).IsUnique();
+            entity.HasIndex(x => new { x.Name, x.IsFolder }).IsUnique();
             entity.HasIndex(x => x.ParentId);
         });
 

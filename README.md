@@ -75,6 +75,9 @@ The `Auth` server is a standalone OpenIddict authorization server:
 - Subdivisions form a tree of groups and elements. Group navigation uses child
   and path endpoints, only element subdivisions can be selected in documents,
   and deleting a group removes its unused subtree.
+- Subdivision names are unique separately among groups and among element
+  subdivisions (`(Name, IsFolder)`), so a group and an element may share the
+  same displayed name while duplicates within either kind are rejected.
 - An input document (`IncomeExpensesInput`) belongs to one subdivision, one
   calendar date and one document type (income or expense). Income and expense
   inputs are stored as separate documents owned by `IncomeExpenses.Api`.

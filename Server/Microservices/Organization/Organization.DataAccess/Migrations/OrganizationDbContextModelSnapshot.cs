@@ -121,7 +121,7 @@ namespace Organization.DataAccess.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Name")
+                    b.HasIndex("Name", "IsFolder")
                         .IsUnique();
 
                     b.HasIndex("ParentId");
