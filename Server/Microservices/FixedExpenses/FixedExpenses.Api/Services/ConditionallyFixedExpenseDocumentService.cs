@@ -346,7 +346,9 @@ public sealed class ConditionallyFixedExpenseDocumentService
                 document.ArticleName,
                 (int)IncomeExpensesLineType.Expenses,
                 allocation.Amount,
-                (int)IncomeExpenseKind.Own)).ToList();
+                (int)IncomeExpenseKind.Own,
+                allocation.SubdivisionId,
+                allocation.SubdivisionName)).ToList();
         var integrationEvent = new RegisterDocumentChangedEvent(
             Guid.NewGuid(),
             DocumentType.ConditionallyFixedExpense.ToString(),

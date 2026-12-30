@@ -29,7 +29,9 @@ public sealed class HttpRegisterLedgerClient : IRegisterLedgerClient
                 item.ArticleName,
                 item.TypeId,
                 item.IncomeExpenseKindId,
-                item.Amount))
+                item.Amount,
+                item.SourceSubdivisionId,
+                item.SourceSubdivisionName))
             .ToList();
     }
 
@@ -44,5 +46,7 @@ public sealed class HttpRegisterLedgerClient : IRegisterLedgerClient
         public int TypeId { get; set; }
         public int IncomeExpenseKindId { get; set; }
         public decimal Amount { get; set; }
+        public int SourceSubdivisionId { get; set; }
+        public string? SourceSubdivisionName { get; set; }
     }
 }

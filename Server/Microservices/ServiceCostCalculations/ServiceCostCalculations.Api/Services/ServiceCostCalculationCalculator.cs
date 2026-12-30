@@ -102,7 +102,14 @@ public sealed class ServiceCostCalculationCalculator
                 entry.ArticleName,
                 entry.TypeId,
                 entry.IncomeExpenseKindId,
-                entry.Amount))
+                entry.Amount,
+                entry.SourceSubdivisionId > 0
+                    ? entry.SourceSubdivisionId
+                    : entry.SubdivisionId,
+                string.IsNullOrWhiteSpace(entry.SourceSubdivisionName)
+                    ? entry.SubdivisionName
+                    : entry.SourceSubdivisionName,
+                false))
             .ToList();
 
         var levels = levelNodes
@@ -178,6 +185,8 @@ public sealed class ServiceCostCalculationCalculator
                         ExpenseTypeId,
                         (int)IncomeExpenseKind.Indirect,
                         -reversal,
+                        node.SubdivisionId,
+                        node.Name,
                         true));
 
                     var allocations = Allocate(reversal, childWeights);
@@ -197,6 +206,8 @@ public sealed class ServiceCostCalculationCalculator
                             ExpenseTypeId,
                             (int)IncomeExpenseKind.Indirect,
                             allocation.Value,
+                            node.SubdivisionId,
+                            node.Name,
                             true));
                     }
                 }
@@ -212,7 +223,9 @@ public sealed class ServiceCostCalculationCalculator
                 x.ArticleName,
                 x.TypeId,
                 x.Amount,
-                x.IncomeExpenseKindId))
+                x.IncomeExpenseKindId,
+                x.SourceSubdivisionId,
+                x.SourceSubdivisionName))
             .OrderBy(x => x.SubdivisionId)
             .ThenBy(x => x.ArticleId)
             .ThenBy(x => x.Amount)
@@ -331,6 +344,8 @@ public sealed class ServiceCostCalculationCalculator
         int TypeId,
         int IncomeExpenseKindId,
         decimal Amount,
+        int SourceSubdivisionId,
+        string SourceSubdivisionName,
         bool Generated = false);
 
     private sealed class AllocationPart

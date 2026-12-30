@@ -14,6 +14,10 @@ public class RegisterProjectionEntry
 
     public string SubdivisionName { get; set; } = string.Empty;
 
+    public int SourceSubdivisionId { get; set; }
+
+    public string SourceSubdivisionName { get; set; } = string.Empty;
+
     public int ArticleId { get; set; }
 
     public string ArticleName { get; set; } = string.Empty;

@@ -184,7 +184,9 @@ public class ServiceCostCalculationDocumentServiceTests : IDisposable
                 "Стоимость услуг",
                 2,
                 1250.50m,
-                (int)IncomeExpenseKind.Own)
+                (int)IncomeExpenseKind.Own,
+                10,
+                "Source")
         ]);
         var processor = new ServiceCostCalculationProcessor(
             _dbContext,
@@ -213,6 +215,8 @@ public class ServiceCostCalculationDocumentServiceTests : IDisposable
         var line = Assert.Single(registerEvent.Lines);
         Assert.Equal(11, line.SubdivisionId);
         Assert.Equal(1250.50m, line.Amount);
+        Assert.Equal(10, line.SourceSubdivisionId);
+        Assert.Equal("Source", line.SourceSubdivisionName);
         Assert.Equal(2, await _dbContext.OutboxMessages.CountAsync());
     }
 

@@ -89,10 +89,16 @@ The `Auth` server is a standalone OpenIddict authorization server:
 - Register entries keep the article type (income or expense) as it was when the
   operation was registered, so later catalog changes do not rewrite history.
 - Every register entry also stores `IncomeExpenseKindId`: `1 — Собственные` or
-  `2 — Косвенные`. All current document producers explicitly write `1`.
+  `2 — Косвенные`. Source documents write `1`, while service-cost calculation
+  redistribution and its reversal write `2`.
   Integration messages without the field are treated as own, and the database
   migration fills existing entries with `1`. Unknown values are rejected and
   sent to the dead-letter topic.
+- Every entry also stores `SourceSubdivisionId` and `SourceSubdivisionName`.
+  For direct income, expense and fixed-expense allocations, the source is the
+  posting subdivision. For an indirect transfer, a recipient line names the
+  transferring subdivision, while the source subdivision’s reversal names
+  itself. This makes each transfer step available in the register UI and API.
 - Every register entry has an explicit source document type, document ID and
   human-readable document number.
   The UI distinguishes income inputs, expense inputs, and conditionally fixed

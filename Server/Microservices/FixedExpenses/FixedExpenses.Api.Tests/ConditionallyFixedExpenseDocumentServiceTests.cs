@@ -63,6 +63,11 @@ public class ConditionallyFixedExpenseDocumentServiceTests : IDisposable
         Assert.All(
             integrationEvent.Lines,
             x => Assert.Equal((int)IncomeExpenseKind.Own, x.IncomeExpenseKindId));
+        Assert.All(integrationEvent.Lines, x =>
+        {
+            Assert.Equal(x.SubdivisionId, x.SourceSubdivisionId);
+            Assert.Equal(x.SubdivisionName, x.SourceSubdivisionName);
+        });
     }
 
     [Fact]

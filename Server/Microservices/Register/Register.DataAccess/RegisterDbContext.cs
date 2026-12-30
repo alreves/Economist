@@ -28,6 +28,7 @@ public class RegisterDbContext : DbContext
             entity.Property(x => x.SourceDocumentId).HasColumnType("numeric(20,0)");
             entity.Property(x => x.SourceDocumentNumber).IsRequired().HasMaxLength(12);
             entity.Property(x => x.SubdivisionName).IsRequired().HasMaxLength(200);
+            entity.Property(x => x.SourceSubdivisionName).IsRequired().HasMaxLength(200);
             entity.Property(x => x.ArticleName).IsRequired().HasMaxLength(200);
             entity.Property(x => x.OperationDate).HasColumnType("date");
             entity.Property(x => x.Amount).HasPrecision(18, 2);
@@ -40,6 +41,7 @@ public class RegisterDbContext : DbContext
                 x.OperationDate
             });
             entity.HasIndex(x => new { x.SubdivisionId, x.OperationDate });
+            entity.HasIndex(x => new { x.SourceSubdivisionId, x.OperationDate });
         });
 
         modelBuilder.Entity<RegisterProjectionState>(entity =>

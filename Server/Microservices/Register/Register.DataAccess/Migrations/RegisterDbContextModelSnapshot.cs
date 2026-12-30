@@ -16,7 +16,7 @@ partial class RegisterDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261229092338_AddIncomeExpenseKindToRegisterEntries";
+    public override string LastMigrationId => "20261229194918_AddSourceSubdivisionToRegisterEntries";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -71,6 +71,14 @@ partial class RegisterDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(100)
                     .HasColumnType("character varying(100)");
 
+                b.Property<int>("SourceSubdivisionId")
+                    .HasColumnType("integer");
+
+                b.Property<string>("SourceSubdivisionName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
                 b.Property<int>("SubdivisionId")
                     .HasColumnType("integer");
 
@@ -90,6 +98,8 @@ partial class RegisterDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("OperationDate");
 
                 b.HasIndex("SubdivisionId", "OperationDate");
+
+                b.HasIndex("SourceSubdivisionId", "OperationDate");
 
                 b.HasIndex("SourceDocumentType", "SourceDocumentId", "OperationDate");
 

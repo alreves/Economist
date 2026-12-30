@@ -37,4 +37,6 @@ public sealed record RegisterDocumentLine(
     string ArticleName,
     int TypeId,
     decimal Amount,
-    int IncomeExpenseKindId = (int)IncomeExpenseKind.Own);
+    int IncomeExpenseKindId = (int)IncomeExpenseKind.Own,
+    int SourceSubdivisionId = 0,
+    string? SourceSubdivisionName = null);

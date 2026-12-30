@@ -127,6 +127,30 @@ public class RegisterProjectionApplierTests : IDisposable
     }
 
     [Fact]
+    public async Task ApplyAsync_StoresSourceSubdivision()
+    {
+        await _applier.ApplyAsync(CreateEvent(version: 43, lines:
+        [
+            new RegisterDocumentLine(
+                11,
+                "ССХ",
+                5,
+                "Аренда",
+                2,
+                400m,
+                2,
+                10,
+                "Гинекология")
+        ]));
+
+        var entry = Assert.Single(await _dbContext.Entries.ToListAsync());
+        Assert.Equal(11, entry.SubdivisionId);
+        Assert.Equal("ССХ", entry.SubdivisionName);
+        Assert.Equal(10, entry.SourceSubdivisionId);
+        Assert.Equal("Гинекология", entry.SourceSubdivisionName);
+    }
+
+    [Fact]
     public async Task ApplyAsync_TreatsLegacyEventWithoutKindAsOwn()
     {
         const string payload = """
@@ -159,6 +183,8 @@ public class RegisterProjectionApplierTests : IDisposable
 
         var entry = Assert.Single(await _dbContext.Entries.ToListAsync());
         Assert.Equal((int)IncomeExpenseKind.Own, entry.IncomeExpenseKindId);
+        Assert.Equal(10, entry.SourceSubdivisionId);
+        Assert.Equal("Гинекология", entry.SourceSubdivisionName);
     }
 
     private static RegisterDocumentChangedEvent CreateEvent(

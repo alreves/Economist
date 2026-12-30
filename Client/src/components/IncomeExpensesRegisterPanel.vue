@@ -102,6 +102,7 @@ function sourceTypeClass(entry) {
             <th>Документ-источник</th>
             <th>Дата</th>
             <th>Подразделение</th>
+            <th>Подразделение-источник</th>
             <th>Статья</th>
             <th>Доход / расход</th>
             <th>Вид дохода/расхода</th>
@@ -120,6 +121,7 @@ function sourceTypeClass(entry) {
             </td>
             <td class="nowrap">{{ formatDate(entry.operationDate) }}</td>
             <td>{{ entry.subdivisionName }}</td>
+            <td>{{ entry.sourceSubdivisionName }}</td>
             <td>{{ entry.articleName }}</td>
             <td>
               <span class="type-badge" :class="`type-${entry.typeId}`">

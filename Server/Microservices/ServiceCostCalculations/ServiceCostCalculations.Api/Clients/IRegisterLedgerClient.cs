@@ -9,7 +9,9 @@ public sealed record RegisterLedgerEntry(
     string ArticleName,
     int TypeId,
     int IncomeExpenseKindId,
-    decimal Amount);
+    decimal Amount,
+    int SourceSubdivisionId = 0,
+    string? SourceSubdivisionName = null);
 
 public interface IRegisterLedgerClient
 {

@@ -70,6 +70,13 @@ public sealed class RegisterProjectionApplier
                         SourceDocumentNumber = integrationEvent.DocumentNumber,
                         SubdivisionId = line.SubdivisionId,
                         SubdivisionName = line.SubdivisionName,
+                        SourceSubdivisionId = line.SourceSubdivisionId > 0
+                            ? line.SourceSubdivisionId
+                            : line.SubdivisionId,
+                        SourceSubdivisionName = string.IsNullOrWhiteSpace(
+                            line.SourceSubdivisionName)
+                                ? line.SubdivisionName
+                                : line.SourceSubdivisionName,
                         ArticleId = line.ArticleId,
                         ArticleName = line.ArticleName,
                         TypeId = line.TypeId,

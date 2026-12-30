@@ -218,6 +218,15 @@ public class ServiceCostCalculationCalculatorTests : IDisposable
         Assert.Contains(lines, x => x.SubdivisionId == 12 && x.Amount == 480m);
         Assert.Contains(lines, x => x.SubdivisionId == 11 && x.Amount == -20m);
         Assert.Contains(lines, x => x.SubdivisionId == 13 && x.Amount == 20m);
+        Assert.Equal(10, Assert.Single(
+            lines,
+            x => x.SubdivisionId == 10).SourceSubdivisionId);
+        Assert.Equal(10, Assert.Single(
+            lines,
+            x => x.SubdivisionId == 12 && x.Amount == 480m).SourceSubdivisionId);
+        Assert.Equal(11, Assert.Single(
+            lines,
+            x => x.SubdivisionId == 13).SourceSubdivisionId);
         Assert.Equal(0m, lines.Sum(x => x.Amount));
     }
 

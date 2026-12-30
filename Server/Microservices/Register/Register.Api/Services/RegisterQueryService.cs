@@ -68,6 +68,8 @@ public class RegisterQueryService
                     : null,
             SubdivisionId = entry.SubdivisionId,
             SubdivisionName = entry.SubdivisionName,
+            SourceSubdivisionId = entry.SourceSubdivisionId,
+            SourceSubdivisionName = entry.SourceSubdivisionName,
             ArticleId = entry.ArticleId,
             ArticleName = entry.ArticleName,
             TypeId = entry.TypeId,

@@ -40,6 +40,8 @@ public sealed class InternalRegisterController : ControllerBase
                 SourceDocumentId = x.SourceDocumentId.ToString(),
                 SubdivisionId = x.SubdivisionId,
                 SubdivisionName = x.SubdivisionName,
+                SourceSubdivisionId = x.SourceSubdivisionId,
+                SourceSubdivisionName = x.SourceSubdivisionName,
                 ArticleId = x.ArticleId,
                 ArticleName = x.ArticleName,
                 TypeId = x.TypeId,

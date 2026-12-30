@@ -64,7 +64,16 @@ public class RegisterWorkspaceServiceTests : IDisposable
             2,
             false,
             new DateOnly(2026, 1, 1),
-            [new RegisterDocumentLine(10, "Гинекология", 8, "Стоимость услуг", 2, 1250.50m, 1)],
+            [new RegisterDocumentLine(
+                10,
+                "Гинекология",
+                8,
+                "Стоимость услуг",
+                2,
+                1250.50m,
+                1,
+                1,
+                "Лаборатория крови")],
             DateTime.UtcNow));
         var service = new RegisterWorkspaceService(
             new RegisterQueryService(_dbContext),
@@ -77,6 +86,8 @@ public class RegisterWorkspaceServiceTests : IDisposable
         Assert.Equal("Расчёт стоимости услуг", entry.DocumentTypeName);
         Assert.Equal((int)IncomeExpenseKind.Own, entry.IncomeExpenseKindId);
         Assert.Equal("Собственные", entry.IncomeExpenseKindName);
+        Assert.Equal(1, entry.SourceSubdivisionId);
+        Assert.Equal("Лаборатория крови", entry.SourceSubdivisionName);
         Assert.Null(entry.ConditionallyFixedExpenseDocumentId);
     }
 
