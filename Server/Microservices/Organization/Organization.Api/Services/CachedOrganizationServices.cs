@@ -1,3 +1,4 @@
+using Economist.Documents;
 using Organization.Api.Models;
 
 namespace Organization.Api.Services;
@@ -160,14 +161,18 @@ public sealed class CachedSubdivisionCharacteristicDocumentService
         int? characteristicId = null,
         DateOnly? fromDate = null,
         DateOnly? toDate = null,
+        DocumentListSortField sortBy = DocumentListSortField.Date,
+        DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
         CancellationToken cancellationToken = default) =>
         _cache.GetOrCreateAsync(
-            $"characteristic-documents:list:{subdivisionId}:{characteristicId}:{fromDate}:{toDate}",
+            $"characteristic-documents:list:{subdivisionId}:{characteristicId}:{fromDate}:{toDate}:{sortBy}:{sortDirection}",
             token => _inner.GetListAsync(
                 subdivisionId,
                 characteristicId,
                 fromDate,
                 toDate,
+                sortBy,
+                sortDirection,
                 token),
             cancellationToken);
 

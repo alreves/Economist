@@ -1,3 +1,4 @@
+using Economist.Documents;
 using ServiceProvision.Api.Models;
 
 namespace ServiceProvision.Api.Services;
@@ -12,6 +13,8 @@ public interface ISubdivisionServiceProvisionDocumentService
     Task<IReadOnlyList<SubdivisionServiceProvisionDocumentListItemDto>> GetListByMonthAsync(
         int year,
         int month,
+        DocumentListSortField sortBy = DocumentListSortField.Date,
+        DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
         CancellationToken cancellationToken = default);
 
     Task<SubdivisionServiceProvisionDocumentDto?> GetByIdAsync(

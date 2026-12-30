@@ -217,4 +217,6 @@ public class IncomeExpensesInputFormOptionDto
 public class IncomeExpensesWorkspaceDto
 {
     public IReadOnlyList<IncomeExpensesInputListItemDto> Inputs { get; set; } = [];
+
+    public IReadOnlyList<IncomeExpensesInputFormOptionDto> Subdivisions { get; set; } = [];
 }

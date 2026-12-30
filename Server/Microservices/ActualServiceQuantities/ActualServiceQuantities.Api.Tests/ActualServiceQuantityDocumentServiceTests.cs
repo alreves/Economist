@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Economist.Documents;
 using ActualServiceQuantities.Api.Models;
 using ActualServiceQuantities.Api.Organization;
 using ActualServiceQuantities.Api.Services;
@@ -300,6 +301,49 @@ public class ActualServiceQuantityDocumentServiceTests : IDisposable
         Assert.NotNull(createForm);
         Assert.Equal(_serviceId, createForm!.ProvidedServiceId);
         Assert.Equal(1, Assert.Single(createForm.Lines).Quantity);
+    }
+
+    [Fact]
+    public async Task GetListByMonthAsync_SortsByNumberDateAndSourceSubdivision()
+    {
+        var firstSource = _organization.AddSubdivision("Яблоко");
+        var secondSource = _organization.AddSubdivision("Абрикос");
+        var firstRecipient = _organization.AddSubdivision("Получатель 1");
+        var secondRecipient = _organization.AddSubdivision("Получатель 2");
+        var first = await _service.CreateAsync(new SaveActualServiceQuantityDocumentDto
+        {
+            PeriodMonth = new DateOnly(2026, 12, 1),
+            SourceSubdivisionId = firstSource,
+            ProvidedServiceId = _serviceId,
+            Lines = [new() { RecipientSubdivisionId = firstRecipient, Quantity = 1 }]
+        });
+        var second = await _service.CreateAsync(new SaveActualServiceQuantityDocumentDto
+        {
+            PeriodMonth = new DateOnly(2026, 12, 1),
+            SourceSubdivisionId = secondSource,
+            ProvidedServiceId = _serviceId,
+            Lines = [new() { RecipientSubdivisionId = secondRecipient, Quantity = 1 }]
+        });
+
+        var byNumber = await _service.GetListByMonthAsync(
+            2026,
+            12,
+            DocumentListSortField.Number,
+            DocumentSortDirection.Ascending);
+        var byDate = await _service.GetListByMonthAsync(
+            2026,
+            12,
+            DocumentListSortField.Date,
+            DocumentSortDirection.Ascending);
+        var bySubdivision = await _service.GetListByMonthAsync(
+            2026,
+            12,
+            DocumentListSortField.Subdivision,
+            DocumentSortDirection.Ascending);
+
+        Assert.Equal([first.Id, second.Id], byNumber.Select(x => x.Id));
+        Assert.Equal([first.Id, second.Id], byDate.Select(x => x.Id));
+        Assert.Equal([second.Id, first.Id], bySubdivision.Select(x => x.Id));
     }
 
     [Fact]

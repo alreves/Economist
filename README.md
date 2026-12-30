@@ -573,6 +573,13 @@ proxies each frontend API prefix to its owning service.
 - Save, update and delete operations remain explicit commands to the owning
   service; document list workspaces remain lightweight and edit forms use
   dedicated self-contained endpoints.
+- Document lists support backend sorting with `sortDirection` values
+  `Ascending` and `Descending`. Lists whose documents have one subdivision
+  accept `Number`, `Date` and `Subdivision`; documents that can contain several
+  subdivisions accept only `Number` and `Date`. The default is date descending,
+  and the frontend triggers sorting by clicking the corresponding table header.
+  A repeated click toggles the direction; the browser only sends the selected
+  parameters and renders the returned order.
 
 ## Organization cache
 

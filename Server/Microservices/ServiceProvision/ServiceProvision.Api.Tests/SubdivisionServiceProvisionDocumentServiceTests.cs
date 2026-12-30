@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Economist.Documents;
 using Economist.Messaging;
 using Microsoft.EntityFrameworkCore;
 using ServiceProvision.Api.Models;
@@ -305,6 +306,48 @@ public class SubdivisionServiceProvisionDocumentServiceTests : IDisposable
         Assert.Contains(recent, x => x.Id == surgery);
         Assert.Contains(recent, x => x.Id == laboratory);
         Assert.DoesNotContain(recent, x => x.Id == therapy);
+    }
+
+    [Fact]
+    public async Task GetListByMonthAsync_SortsByNumberDateAndExecutor()
+    {
+        var firstExecutor = _organization.AddSubdivision("Яблоко");
+        var secondExecutor = _organization.AddSubdivision("Абрикос");
+        var recipient = _organization.AddSubdivision("Получатель");
+        var first = await _service.CreateAsync(new SaveSubdivisionServiceProvisionDocumentDto
+        {
+            ExecutorSubdivisionId = firstExecutor,
+            DistributionMethodId = 1,
+            PeriodMonth = new DateOnly(2026, 12, 1),
+            RecipientSubdivisionIds = [recipient]
+        });
+        var second = await _service.CreateAsync(new SaveSubdivisionServiceProvisionDocumentDto
+        {
+            ExecutorSubdivisionId = secondExecutor,
+            DistributionMethodId = 1,
+            PeriodMonth = new DateOnly(2026, 12, 1),
+            RecipientSubdivisionIds = [recipient]
+        });
+
+        var byNumber = await _service.GetListByMonthAsync(
+            2026,
+            12,
+            DocumentListSortField.Number,
+            DocumentSortDirection.Ascending);
+        var byDate = await _service.GetListByMonthAsync(
+            2026,
+            12,
+            DocumentListSortField.Date,
+            DocumentSortDirection.Ascending);
+        var bySubdivision = await _service.GetListByMonthAsync(
+            2026,
+            12,
+            DocumentListSortField.Subdivision,
+            DocumentSortDirection.Ascending);
+
+        Assert.Equal([first.Id, second.Id], byNumber.Select(x => x.Id));
+        Assert.Equal([first.Id, second.Id], byDate.Select(x => x.Id));
+        Assert.Equal([second.Id, first.Id], bySubdivision.Select(x => x.Id));
     }
 
     private static ExpenseDistributionRegisterChangedEvent Deserialize(string payload) =>

@@ -1,3 +1,4 @@
+using Economist.Documents;
 using Microsoft.AspNetCore.Mvc;
 using Organization.Api.Models;
 using Organization.Api.Services;
@@ -44,14 +45,30 @@ public sealed class UiWorkspacesController : ControllerBase
         [FromQuery] int? subdivisionId,
         [FromQuery] int? characteristicId,
         [FromQuery] bool history = false,
+        [FromQuery] DocumentListSortField sortBy = DocumentListSortField.Date,
+        [FromQuery] DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
         CancellationToken cancellationToken = default)
     {
+        if (sortBy == DocumentListSortField.Subdivision)
+        {
+            return BadRequest(new
+            {
+                error = "Документы с несколькими подразделениями нельзя сортировать по подразделению."
+            });
+        }
+
         var subdivisions = (await _subdivisionService.GetAllAsync(cancellationToken))
             .Where(x => !x.IsFolder)
             .OrderBy(x => x.Name)
             .ToList();
         var characteristics = await _characteristicService.GetAllAsync(cancellationToken);
         var documents = await _documentService.GetListAsync(
+            null,
+            null,
+            null,
+            null,
+            sortBy,
+            sortDirection,
             cancellationToken: cancellationToken);
         var registerEntries = await _registerService.GetAsync(
             history ? null : asOfDate ?? DateOnly.FromDateTime(DateTime.UtcNow),

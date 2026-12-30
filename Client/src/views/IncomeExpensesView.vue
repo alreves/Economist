@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import AppSelect from '../components/AppSelect.vue'
 import DocumentEditorTabs from '../components/DocumentEditorTabs.vue'
+import SortableTableHeader from '../components/SortableTableHeader.vue'
 import { incomeExpensesInputsApi } from '../api/incomeExpensesInputs'
 import { uiWorkspacesApi } from '../api/uiWorkspaces'
 
@@ -26,6 +27,7 @@ function currentMonth() {
 
 const inputs = ref([])
 const formOptions = ref({ articles: [], subdivisions: [] })
+const filterSubdivisions = ref([])
 const loading = ref(false)
 const error = ref('')
 const formError = ref('')
@@ -36,6 +38,8 @@ const editingId = ref(null)
 const editingNumber = ref('')
 const selectedMonth = ref(currentMonth())
 const selectedSubdivisionId = ref('')
+const sortBy = ref('Date')
+const sortDirection = ref('Descending')
 const activeDocumentType = ref(1)
 const form = reactive({
   operationDate: '',
@@ -71,6 +75,9 @@ const activeDocumentSection = computed(() =>
 )
 const subdivisionSelectOptions = computed(() =>
   formOptions.value.subdivisions.map((item) => ({ value: item.id, label: item.name })),
+)
+const subdivisionFilterOptions = computed(() =>
+  filterSubdivisions.value.map((item) => ({ value: item.id, label: item.name })),
 )
 const articleSelectOptions = computed(() =>
   formOptions.value.articles.map((item) => ({ value: item.id, label: item.name })),
@@ -133,8 +140,15 @@ async function initialize() {
 
   try {
     const { year, month } = monthParts()
-    const workspace = await uiWorkspacesApi.getIncomeExpenses(year, month)
+    const workspace = await uiWorkspacesApi.getIncomeExpenses(
+      year,
+      month,
+      null,
+      sortBy.value,
+      sortDirection.value,
+    )
     inputs.value = workspace.inputs
+    filterSubdivisions.value = workspace.subdivisions ?? []
   } catch (e) {
     error.value = e.message
   } finally {
@@ -152,13 +166,22 @@ async function loadData() {
       year,
       month,
       selectedSubdivisionId.value,
+      sortBy.value,
+      sortDirection.value,
     )
     inputs.value = workspace.inputs
+    filterSubdivisions.value = workspace.subdivisions ?? []
   } catch (e) {
     error.value = e.message
   } finally {
     loading.value = false
   }
+}
+
+function changeSort({ field, direction }) {
+  sortBy.value = field
+  sortDirection.value = direction
+  return loadData()
 }
 
 function openCreate(typeId) {
@@ -328,7 +351,7 @@ onMounted(initialize)
         <AppSelect
           id="record-subdivision-filter"
           v-model="selectedSubdivisionId"
-          :options="subdivisionSelectOptions"
+          :options="subdivisionFilterOptions"
           empty-label="Все подразделения"
           aria-label="Фильтр по подразделению"
           @change="loadData"
@@ -523,9 +546,33 @@ onMounted(initialize)
       <table v-else-if="activeDocumentSection.items.length">
         <thead>
           <tr>
-            <th>Номер</th>
-            <th>Дата</th>
-            <th>Подразделение</th>
+            <th>
+              <SortableTableHeader
+                field="Number"
+                label="Номер"
+                :sort-by="sortBy"
+                :sort-direction="sortDirection"
+                @sort="changeSort"
+              />
+            </th>
+            <th>
+              <SortableTableHeader
+                field="Date"
+                label="Дата"
+                :sort-by="sortBy"
+                :sort-direction="sortDirection"
+                @sort="changeSort"
+              />
+            </th>
+            <th>
+              <SortableTableHeader
+                field="Subdivision"
+                label="Подразделение"
+                :sort-by="sortBy"
+                :sort-direction="sortDirection"
+                @sort="changeSort"
+              />
+            </th>
             <th>Строк</th>
             <th>Сумма</th>
             <th style="width: 110px">Действия</th>

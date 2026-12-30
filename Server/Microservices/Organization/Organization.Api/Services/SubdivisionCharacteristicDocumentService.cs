@@ -1,3 +1,4 @@
+using Economist.Documents;
 using Organization.Api.Models;
 using Organization.DataAccess;
 using Organization.DataAccess.Entities;
@@ -84,12 +85,28 @@ public class SubdivisionCharacteristicDocumentService
         int? characteristicId = null,
         DateOnly? fromDate = null,
         DateOnly? toDate = null,
+        DocumentListSortField sortBy = DocumentListSortField.Date,
+        DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
         CancellationToken cancellationToken = default)
     {
         if (fromDate > toDate)
         {
             throw new ArgumentException(
                 "Начальная дата не может быть позже конечной даты.");
+        }
+
+        if (!Enum.IsDefined(sortBy) || !Enum.IsDefined(sortDirection))
+        {
+            throw new ArgumentException(
+                "Параметры сортировки документов указаны неверно.",
+                nameof(sortBy));
+        }
+
+        if (sortBy == DocumentListSortField.Subdivision)
+        {
+            throw new ArgumentException(
+                "Документы с несколькими подразделениями нельзя сортировать по подразделению.",
+                nameof(sortBy));
         }
 
         var query = _dbContext.SubdivisionCharacteristicDocuments.AsNoTracking().AsQueryable();
@@ -113,9 +130,20 @@ public class SubdivisionCharacteristicDocumentService
             query = query.Where(x => x.Lines.Any(line => line.CharacteristicId == characteristic));
         }
 
-        return await query
-            .OrderByDescending(x => x.EffectiveDate)
-            .ThenByDescending(x => x.Id)
+        var ordered = sortBy switch
+        {
+            DocumentListSortField.Number => sortDirection == DocumentSortDirection.Ascending
+                ? query.OrderBy(x => x.DocumentNumber)
+                : query.OrderByDescending(x => x.DocumentNumber),
+            DocumentListSortField.Date => sortDirection == DocumentSortDirection.Ascending
+                ? query.OrderBy(x => x.EffectiveDate)
+                : query.OrderByDescending(x => x.EffectiveDate),
+            _ => throw new ArgumentOutOfRangeException(nameof(sortBy))
+        };
+        var orderedWithTieBreaker = sortDirection == DocumentSortDirection.Ascending
+            ? ordered.ThenBy(x => x.Id)
+            : ordered.ThenByDescending(x => x.Id);
+        return await orderedWithTieBreaker
             .Select(x => new SubdivisionCharacteristicDocumentListItemDto
             {
                 Id = x.Id,

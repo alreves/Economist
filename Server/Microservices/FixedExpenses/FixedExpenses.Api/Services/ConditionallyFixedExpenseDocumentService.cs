@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Economist.Messaging;
+using Economist.Documents;
 using FixedExpenses.Api.Articles;
 using FixedExpenses.Api.Models;
 using FixedExpenses.Api.Organization;
@@ -37,16 +38,44 @@ public sealed class ConditionallyFixedExpenseDocumentService
     public async Task<IReadOnlyList<ConditionallyFixedExpenseDocumentListItemDto>> GetByMonthAsync(
         int year,
         int month,
+        DocumentListSortField sortBy = DocumentListSortField.Date,
+        DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
         CancellationToken cancellationToken = default)
     {
         ValidateMonth(year, month);
+        if (!Enum.IsDefined(sortBy) || !Enum.IsDefined(sortDirection))
+        {
+            throw new ArgumentException(
+                "Параметры сортировки документов указаны неверно.",
+                nameof(sortBy));
+        }
+
+        if (sortBy == DocumentListSortField.Subdivision)
+        {
+            throw new ArgumentException(
+                "Документы с несколькими подразделениями нельзя сортировать по подразделению.",
+                nameof(sortBy));
+        }
+
         var start = new DateOnly(year, month, 1);
         var end = start.AddMonths(1);
-        var documents = await _dbContext.ConditionallyFixedExpenseDocuments
+        var query = _dbContext.ConditionallyFixedExpenseDocuments
             .AsNoTracking()
-            .Where(x => x.OperationDate >= start && x.OperationDate < end)
-            .OrderByDescending(x => x.OperationDate)
-            .ThenByDescending(x => x.Id)
+            .Where(x => x.OperationDate >= start && x.OperationDate < end);
+        var ordered = sortBy switch
+        {
+            DocumentListSortField.Number => sortDirection == DocumentSortDirection.Ascending
+                ? query.OrderBy(x => x.DocumentNumber)
+                : query.OrderByDescending(x => x.DocumentNumber),
+            DocumentListSortField.Date => sortDirection == DocumentSortDirection.Ascending
+                ? query.OrderBy(x => x.OperationDate)
+                : query.OrderByDescending(x => x.OperationDate),
+            _ => throw new ArgumentOutOfRangeException(nameof(sortBy))
+        };
+        var orderedWithTieBreaker = sortDirection == DocumentSortDirection.Ascending
+            ? ordered.ThenBy(x => x.Id)
+            : ordered.ThenByDescending(x => x.Id);
+        var documents = await orderedWithTieBreaker
             .Select(x => new ConditionallyFixedExpenseDocumentListItemDto
             {
                 Id = x.Id,

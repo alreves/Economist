@@ -1,3 +1,4 @@
+using Economist.Documents;
 using FixedExpenses.Api.Models;
 using FixedExpenses.Api.Services;
 using Microsoft.AspNetCore.Mvc;
@@ -19,11 +20,18 @@ public sealed class UiWorkspacesController : ControllerBase
     public async Task<ActionResult<ConditionallyFixedExpenseWorkspaceDto>> GetByMonth(
         [FromQuery] int year,
         [FromQuery] int month,
-        CancellationToken cancellationToken)
+        [FromQuery] DocumentListSortField sortBy = DocumentListSortField.Date,
+        [FromQuery] DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
+        CancellationToken cancellationToken = default)
     {
         try
         {
-            return Ok(await _service.GetByMonthAsync(year, month, cancellationToken));
+            return Ok(await _service.GetByMonthAsync(
+                year,
+                month,
+                sortBy,
+                sortDirection,
+                cancellationToken));
         }
         catch (ArgumentException ex)
         {

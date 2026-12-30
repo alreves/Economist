@@ -1,5 +1,6 @@
 # UI conventions
 
+- Keep page-level explanatory text off the main canvas. Put a plain info icon next to the page title and show the description as a tooltip on hover or keyboard focus.
 - Keep all interface screens in one consistent visual style and follow the existing buttons, tables, forms, spacing, and interaction patterns.
 - Use icon buttons for interface actions. Every icon button must have a tooltip (`title`) and an accessible label (`aria-label`). Keep text buttons for form actions such as “Save” and “Cancel”, where that is already the established pattern.
 - Give all action icon buttons the same light background and neutral border. Variants may change only the icon color and hover tint; the frame color must stay the same across normal, primary, and danger icon buttons.

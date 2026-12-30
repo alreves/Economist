@@ -1,3 +1,4 @@
+using Economist.Documents;
 using IncomeExpenses.Api.Clients;
 using IncomeExpenses.Api.Models;
 using IncomeExpenses.Api.Register;
@@ -79,12 +80,21 @@ public sealed class IncomeExpensesInputService : IIncomeExpensesInputService
         int month,
         int? subdivisionId = null,
         IncomeExpensesTypes? typeId = null,
+        DocumentListSortField sortBy = DocumentListSortField.Date,
+        DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
         CancellationToken cancellationToken = default)
     {
         ValidateMonth(year, month);
         if (typeId is IncomeExpensesTypes type && !Enum.IsDefined(type))
         {
             throw new ArgumentException("Вид документа ввода указан неверно.", nameof(typeId));
+        }
+
+        if (!Enum.IsDefined(sortBy) || !Enum.IsDefined(sortDirection))
+        {
+            throw new ArgumentException(
+                "Параметры сортировки документов указаны неверно.",
+                nameof(sortBy));
         }
 
         var start = new DateOnly(year, month, 1);
@@ -102,9 +112,24 @@ public sealed class IncomeExpensesInputService : IIncomeExpensesInputService
             query = query.Where(x => x.TypeId == typeId);
         }
 
-        return await query
-            .OrderByDescending(x => x.OperationDate)
-            .ThenByDescending(x => x.Id)
+        var ordered = sortBy switch
+        {
+            DocumentListSortField.Number => sortDirection == DocumentSortDirection.Ascending
+                ? query.OrderBy(x => x.DocumentNumber)
+                : query.OrderByDescending(x => x.DocumentNumber),
+            DocumentListSortField.Date => sortDirection == DocumentSortDirection.Ascending
+                ? query.OrderBy(x => x.OperationDate)
+                : query.OrderByDescending(x => x.OperationDate),
+            DocumentListSortField.Subdivision => sortDirection == DocumentSortDirection.Ascending
+                ? query.OrderBy(x => x.SubdivisionName)
+                : query.OrderByDescending(x => x.SubdivisionName),
+            _ => throw new ArgumentOutOfRangeException(nameof(sortBy))
+        };
+        var orderedWithTieBreaker = sortDirection == DocumentSortDirection.Ascending
+            ? ordered.ThenBy(x => x.Id)
+            : ordered.ThenByDescending(x => x.Id);
+
+        return await orderedWithTieBreaker
             .Select(x => new IncomeExpensesInputListItemDto
             {
                 Id = x.Id,

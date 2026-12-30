@@ -60,8 +60,14 @@ export const uiWorkspacesApi = {
     return get(ARTICLES_WORKSPACES, 'income-expenses-items', { parentId })
   },
 
-  getIncomeExpenses(year, month, subdivisionId = null) {
-    return get(INCOME_EXPENSES_WORKSPACES, 'income-expenses', { year, month, subdivisionId })
+  getIncomeExpenses(year, month, subdivisionId = null, sortBy = null, sortDirection = null) {
+    return get(INCOME_EXPENSES_WORKSPACES, 'income-expenses', {
+      year,
+      month,
+      subdivisionId,
+      sortBy,
+      sortDirection,
+    })
   },
 
   getIncomeExpensesForm(id = null, typeId = null, operationDate = null) {
@@ -80,12 +86,21 @@ export const uiWorkspacesApi = {
     })
   },
 
-  getSubdivisionCharacteristics(asOfDate, subdivisionId = null, characteristicId = null, history = false) {
+  getSubdivisionCharacteristics(
+    asOfDate,
+    subdivisionId = null,
+    characteristicId = null,
+    history = false,
+    sortBy = null,
+    sortDirection = null,
+  ) {
     return get(ORGANIZATION_WORKSPACES, 'subdivision-characteristics', {
       asOfDate,
       subdivisionId,
       characteristicId,
       history: history ? 'true' : null,
+      sortBy,
+      sortDirection,
     })
   },
 
@@ -96,8 +111,13 @@ export const uiWorkspacesApi = {
     })
   },
 
-  getServiceProvision(year, month) {
-    return get(SERVICE_PROVISION_WORKSPACES, 'subdivision-service-provision', { year, month })
+  getServiceProvision(year, month, sortBy = null, sortDirection = null) {
+    return get(SERVICE_PROVISION_WORKSPACES, 'subdivision-service-provision', {
+      year,
+      month,
+      sortBy,
+      sortDirection,
+    })
   },
 
   getServiceProvisionForm(id = null, periodMonth = null) {
@@ -107,11 +127,19 @@ export const uiWorkspacesApi = {
     })
   },
 
-  getActualServiceQuantities(year, month, serviceParentId = null) {
+  getActualServiceQuantities(
+    year,
+    month,
+    serviceParentId = null,
+    sortBy = null,
+    sortDirection = null,
+  ) {
     return get(ACTUAL_SERVICE_QUANTITIES_WORKSPACES, 'actual-service-quantities', {
       year,
       month,
       serviceParentId,
+      sortBy,
+      sortDirection,
     })
   },
 
@@ -150,8 +178,13 @@ export const uiWorkspacesApi = {
     })
   },
 
-  getConditionallyFixedExpenses(year, month) {
-    return get(FIXED_EXPENSES_WORKSPACES, 'conditionally-fixed-expenses', { year, month })
+  getConditionallyFixedExpenses(year, month, sortBy = null, sortDirection = null) {
+    return get(FIXED_EXPENSES_WORKSPACES, 'conditionally-fixed-expenses', {
+      year,
+      month,
+      sortBy,
+      sortDirection,
+    })
   },
 
   getConditionallyFixedExpenseForm(id = null, operationDate = null) {

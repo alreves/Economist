@@ -1,3 +1,4 @@
+using Economist.Documents;
 using FixedExpenses.Api.Articles;
 using FixedExpenses.Api.Models;
 using FixedExpenses.Api.Organization;
@@ -26,12 +27,16 @@ public sealed class ConditionallyFixedExpenseWorkspaceService
     public async Task<ConditionallyFixedExpenseWorkspaceDto> GetByMonthAsync(
         int year,
         int month,
+        DocumentListSortField sortBy = DocumentListSortField.Date,
+        DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
         CancellationToken cancellationToken = default) =>
         new()
         {
             Documents = await _documentService.GetByMonthAsync(
                 year,
                 month,
+                sortBy,
+                sortDirection,
                 cancellationToken)
         };
 

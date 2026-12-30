@@ -1,3 +1,4 @@
+using Economist.Documents;
 using IncomeExpenses.Api.Models;
 using IncomeExpenses.DataAccess.Entities;
 
@@ -17,6 +18,8 @@ public interface IIncomeExpensesInputService
         int month,
         int? subdivisionId = null,
         IncomeExpensesTypes? typeId = null,
+        DocumentListSortField sortBy = DocumentListSortField.Date,
+        DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
         CancellationToken cancellationToken = default);
 
     Task<IncomeExpensesInputDto?> GetByIdAsync(

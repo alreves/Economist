@@ -1,3 +1,4 @@
+using Economist.Documents;
 using ActualServiceQuantities.Api.Models;
 
 namespace ActualServiceQuantities.Api.Services;
@@ -7,6 +8,8 @@ public interface IActualServiceQuantityDocumentService
     Task<IReadOnlyList<ActualServiceQuantityDocumentListItemDto>> GetListByMonthAsync(
         int year,
         int month,
+        DocumentListSortField sortBy = DocumentListSortField.Date,
+        DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
         CancellationToken cancellationToken = default);
 
     Task<ActualServiceQuantityDocumentDto?> GetByIdAsync(

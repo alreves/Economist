@@ -1,3 +1,4 @@
+using Economist.Documents;
 using Microsoft.AspNetCore.Mvc;
 using ServiceProvision.Api.Extensions;
 using ServiceProvision.Api.Models;
@@ -21,11 +22,18 @@ public sealed class SubdivisionServiceProvisionDocumentsController : ControllerB
     public async Task<ActionResult<IReadOnlyList<SubdivisionServiceProvisionDocumentListItemDto>>> GetByMonth(
         [FromQuery] int year,
         [FromQuery] int month,
-        CancellationToken cancellationToken)
+        [FromQuery] DocumentListSortField sortBy = DocumentListSortField.Date,
+        [FromQuery] DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
+        CancellationToken cancellationToken = default)
     {
         try
         {
-            return Ok(await _service.GetListByMonthAsync(year, month, cancellationToken));
+            return Ok(await _service.GetListByMonthAsync(
+                year,
+                month,
+                sortBy,
+                sortDirection,
+                cancellationToken));
         }
         catch (ArgumentException ex)
         {

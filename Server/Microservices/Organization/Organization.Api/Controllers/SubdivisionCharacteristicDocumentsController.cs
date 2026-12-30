@@ -1,6 +1,7 @@
 using Organization.Api.Models;
 using Organization.Api.Services;
 using Organization.Api.Extensions;
+using Economist.Documents;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Organization.Api.Controllers;
@@ -23,7 +24,9 @@ public class SubdivisionCharacteristicDocumentsController : ControllerBase
         [FromQuery] int? characteristicId,
         [FromQuery] DateOnly? fromDate,
         [FromQuery] DateOnly? toDate,
-        CancellationToken cancellationToken)
+        [FromQuery] DocumentListSortField sortBy = DocumentListSortField.Date,
+        [FromQuery] DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
+        CancellationToken cancellationToken = default)
     {
         try
         {
@@ -32,6 +35,8 @@ public class SubdivisionCharacteristicDocumentsController : ControllerBase
                 characteristicId,
                 fromDate,
                 toDate,
+                sortBy,
+                sortDirection,
                 cancellationToken);
             return Ok(documents);
         }

@@ -1,3 +1,4 @@
+using Economist.Documents;
 using ActualServiceQuantities.Api.Models;
 using ActualServiceQuantities.Api.Organization;
 using ActualServiceQuantities.Api.Register;
@@ -36,14 +37,39 @@ public sealed class ActualServiceQuantityDocumentService
     public async Task<IReadOnlyList<ActualServiceQuantityDocumentListItemDto>> GetListByMonthAsync(
         int year,
         int month,
+        DocumentListSortField sortBy = DocumentListSortField.Date,
+        DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
         CancellationToken cancellationToken = default)
     {
         ValidateMonth(year, month);
+        if (!Enum.IsDefined(sortBy) || !Enum.IsDefined(sortDirection))
+        {
+            throw new ArgumentException(
+                "Параметры сортировки документов указаны неверно.",
+                nameof(sortBy));
+        }
+
         var periodMonth = new DateOnly(year, month, 1);
-        return await _dbContext.ActualServiceQuantityDocuments
+        var query = _dbContext.ActualServiceQuantityDocuments
             .AsNoTracking()
-            .Where(x => x.PeriodMonth == periodMonth)
-            .OrderByDescending(x => x.Id)
+            .Where(x => x.PeriodMonth == periodMonth);
+        var ordered = sortBy switch
+        {
+            DocumentListSortField.Number => sortDirection == DocumentSortDirection.Ascending
+                ? query.OrderBy(x => x.DocumentNumber)
+                : query.OrderByDescending(x => x.DocumentNumber),
+            DocumentListSortField.Date => sortDirection == DocumentSortDirection.Ascending
+                ? query.OrderBy(x => x.PeriodMonth)
+                : query.OrderByDescending(x => x.PeriodMonth),
+            DocumentListSortField.Subdivision => sortDirection == DocumentSortDirection.Ascending
+                ? query.OrderBy(x => x.SourceSubdivisionName)
+                : query.OrderByDescending(x => x.SourceSubdivisionName),
+            _ => throw new ArgumentOutOfRangeException(nameof(sortBy))
+        };
+        var orderedWithTieBreaker = sortDirection == DocumentSortDirection.Ascending
+            ? ordered.ThenBy(x => x.Id)
+            : ordered.ThenByDescending(x => x.Id);
+        return await orderedWithTieBreaker
             .Select(x => new ActualServiceQuantityDocumentListItemDto
             {
                 Id = x.Id,

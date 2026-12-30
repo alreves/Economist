@@ -1,3 +1,4 @@
+using Economist.Documents;
 using IncomeExpenses.Api.Models;
 using IncomeExpenses.Api.Services;
 using IncomeExpenses.DataAccess.Entities;
@@ -21,7 +22,9 @@ public sealed class UiWorkspacesController : ControllerBase
         [FromQuery] int year,
         [FromQuery] int month,
         [FromQuery] int? subdivisionId,
-        CancellationToken cancellationToken)
+        [FromQuery] DocumentListSortField sortBy = DocumentListSortField.Date,
+        [FromQuery] DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
+        CancellationToken cancellationToken = default)
     {
         try
         {
@@ -29,6 +32,8 @@ public sealed class UiWorkspacesController : ControllerBase
                 year,
                 month,
                 subdivisionId,
+                sortBy,
+                sortDirection,
                 cancellationToken));
         }
         catch (ArgumentException ex)

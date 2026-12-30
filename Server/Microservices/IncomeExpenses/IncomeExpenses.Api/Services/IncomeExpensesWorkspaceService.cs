@@ -1,3 +1,4 @@
+using Economist.Documents;
 using IncomeExpenses.Api.Clients;
 using IncomeExpenses.Api.Models;
 using IncomeExpenses.DataAccess.Entities;
@@ -24,16 +25,34 @@ public sealed class IncomeExpensesWorkspaceService : IIncomeExpensesWorkspaceSer
         int year,
         int month,
         int? subdivisionId,
-        CancellationToken cancellationToken = default) =>
-        new()
+        DocumentListSortField sortBy = DocumentListSortField.Date,
+        DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
+        CancellationToken cancellationToken = default)
+    {
+        var inputs = await _inputService.GetListByMonthAsync(
+            year,
+            month,
+            subdivisionId,
+            null,
+            sortBy,
+            sortDirection,
+            cancellationToken);
+        var subdivisions = (await _organizationDirectory.GetAllSubdivisionsAsync(
+                cancellationToken))
+            .Where(x => !x.IsFolder)
+            .OrderBy(x => x.Name)
+            .Select(x => new IncomeExpensesInputFormOptionDto
+            {
+                Id = x.Id,
+                Name = x.Name
+            })
+            .ToList();
+        return new IncomeExpensesWorkspaceDto
         {
-            Inputs = await _inputService.GetListByMonthAsync(
-                year,
-                month,
-                subdivisionId,
-                null,
-                cancellationToken)
+            Inputs = inputs,
+            Subdivisions = subdivisions
         };
+    }
 
     public async Task<IncomeExpensesInputFormDto?> GetFormAsync(
         ulong? id,

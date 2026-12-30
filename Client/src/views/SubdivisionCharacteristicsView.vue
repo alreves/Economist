@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import AppSelect from '../components/AppSelect.vue'
 import DocumentEditorTabs from '../components/DocumentEditorTabs.vue'
+import SortableTableHeader from '../components/SortableTableHeader.vue'
 import {
   subdivisionCharacteristicDocumentsApi,
   subdivisionCharacteristicsApi,
@@ -36,6 +37,8 @@ function formatValue(value) {
 const activeTab = ref('documents')
 const error = ref('')
 const loading = ref(false)
+const sortBy = ref('Date')
+const sortDirection = ref('Descending')
 
 const characteristics = ref([])
 const subdivisions = ref([])
@@ -104,6 +107,8 @@ async function loadWorkspace() {
     registerSubdivisionId.value,
     registerCharacteristicId.value,
     registerShowHistory.value,
+    sortBy.value,
+    sortDirection.value,
   )
   subdivisions.value = workspace.subdivisions
   characteristics.value = workspace.characteristics
@@ -121,6 +126,12 @@ async function loadRegister() {
   } finally {
     registerLoading.value = false
   }
+}
+
+function changeSort({ field, direction }) {
+  sortBy.value = field
+  sortDirection.value = direction
+  return loadWorkspace()
 }
 
 function openCreateCharacteristic() {
@@ -466,8 +477,24 @@ onMounted(initialize)
         <table>
           <thead>
             <tr>
-              <th>Документ</th>
-              <th>Дата вступления в силу</th>
+              <th>
+                <SortableTableHeader
+                  field="Number"
+                  label="Документ"
+                  :sort-by="sortBy"
+                  :sort-direction="sortDirection"
+                  @sort="changeSort"
+                />
+              </th>
+              <th>
+                <SortableTableHeader
+                  field="Date"
+                  label="Дата вступления в силу"
+                  :sort-by="sortBy"
+                  :sort-direction="sortDirection"
+                  @sort="changeSort"
+                />
+              </th>
               <th class="action-column">Действия</th>
             </tr>
           </thead>

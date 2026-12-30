@@ -1,3 +1,4 @@
+using Economist.Documents;
 using FixedExpenses.Api.Models;
 
 namespace FixedExpenses.Api.Services;
@@ -7,6 +8,8 @@ public interface IConditionallyFixedExpenseDocumentService
     Task<IReadOnlyList<ConditionallyFixedExpenseDocumentListItemDto>> GetByMonthAsync(
         int year,
         int month,
+        DocumentListSortField sortBy = DocumentListSortField.Date,
+        DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
         CancellationToken cancellationToken = default);
 
     Task<ConditionallyFixedExpenseDocumentDetailsDto?> GetByIdAsync(

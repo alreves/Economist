@@ -3,6 +3,8 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import AppSelect from '../components/AppSelect.vue'
 import SearchableSubdivisionSelect from '../components/SearchableSubdivisionSelect.vue'
 import DocumentEditorTabs from '../components/DocumentEditorTabs.vue'
+import PageHeader from '../components/PageHeader.vue'
+import SortableTableHeader from '../components/SortableTableHeader.vue'
 import { serviceProvisionApi } from '../api/serviceProvision'
 import { uiWorkspacesApi } from '../api/uiWorkspaces'
 
@@ -40,6 +42,8 @@ const saving = ref(false)
 const formError = ref('')
 const formLoading = ref(false)
 const selectedMonth = ref(currentMonth())
+const sortBy = ref('Date')
+const sortDirection = ref('Descending')
 const showForm = ref(false)
 const editingId = ref(null)
 const editingNumber = ref('')
@@ -76,7 +80,12 @@ async function initialize() {
 
 async function loadWorkspace(year = null, month = null) {
   const period = year === null ? monthParts() : { year, month }
-  const workspace = await uiWorkspacesApi.getServiceProvision(period.year, period.month)
+  const workspace = await uiWorkspacesApi.getServiceProvision(
+    period.year,
+    period.month,
+    sortBy.value,
+    sortDirection.value,
+  )
   documents.value = workspace.documents
 }
 
@@ -90,6 +99,12 @@ async function reloadWorkspace() {
   } finally {
     loading.value = false
   }
+}
+
+function changeSort({ field, direction }) {
+  sortBy.value = field
+  sortDirection.value = direction
+  return reloadWorkspace()
 }
 
 function formatPeriod(value) {
@@ -270,23 +285,23 @@ onMounted(initialize)
 
 <template>
   <div>
-    <div class="page-header">
-      <h1>Оказание услуг подразделениям</h1>
-      <button
-        class="icon-button page-action primary"
-        type="button"
-        title="Создать документ оказания услуг подразделениям"
-        aria-label="Создать документ оказания услуг подразделениям"
-        :disabled="loading"
-        @click="openCreate"
-      >
-        <i class="fi fi-rr-add" aria-hidden="true"></i>
-      </button>
-    </div>
-
-    <p class="muted page-note">
-      Документ фиксирует, что одно подразделение в течение месяца оказывало услуги другим подразделениям.
-    </p>
+    <PageHeader
+      title="Оказание услуг подразделениям"
+      description="Документ фиксирует, что одно подразделение в течение месяца оказывало услуги другим подразделениям."
+    >
+      <template #actions>
+        <button
+          class="icon-button page-action primary"
+          type="button"
+          title="Создать документ оказания услуг подразделениям"
+          aria-label="Создать документ оказания услуг подразделениям"
+          :disabled="loading"
+          @click="openCreate"
+        >
+          <i class="fi fi-rr-add" aria-hidden="true"></i>
+        </button>
+      </template>
+    </PageHeader>
     <p v-if="error" class="error">{{ error }}</p>
 
     <div class="period-controls card">
@@ -307,9 +322,33 @@ onMounted(initialize)
       <table v-else-if="documents.length">
         <thead>
           <tr>
-            <th>Документ</th>
-            <th>Месяц</th>
-            <th>Исполнитель</th>
+            <th>
+              <SortableTableHeader
+                field="Number"
+                label="Документ"
+                :sort-by="sortBy"
+                :sort-direction="sortDirection"
+                @sort="changeSort"
+              />
+            </th>
+            <th>
+              <SortableTableHeader
+                field="Date"
+                label="Месяц"
+                :sort-by="sortBy"
+                :sort-direction="sortDirection"
+                @sort="changeSort"
+              />
+            </th>
+            <th>
+              <SortableTableHeader
+                field="Subdivision"
+                label="Исполнитель"
+                :sort-by="sortBy"
+                :sort-direction="sortDirection"
+                @sort="changeSort"
+              />
+            </th>
             <th>Способ распределения</th>
             <th>Получателей</th>
             <th class="action-column">Действия</th>
@@ -506,11 +545,6 @@ onMounted(initialize)
 </template>
 
 <style scoped>
-.page-note {
-  margin: -8px 0 20px;
-  max-width: 820px;
-}
-
 .period-controls {
   display: grid;
   grid-template-columns: minmax(220px, 360px);
@@ -664,6 +698,10 @@ onMounted(initialize)
 }
 
 @media (max-width: 700px) {
+  .period-controls {
+    grid-template-columns: 1fr;
+  }
+
   .document-fields {
     grid-template-columns: 1fr;
   }

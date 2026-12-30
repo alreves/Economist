@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Economist.Documents;
 using Economist.Messaging;
 using FixedExpenses.Api.Articles;
 using FixedExpenses.Api.Models;
@@ -138,6 +139,45 @@ public class ConditionallyFixedExpenseDocumentServiceTests : IDisposable
         Assert.Equal(5, Assert.Single(form.Characteristics).Id);
         Assert.Equal(3, form.Subdivisions.Count);
         Assert.Equal(3, form.Lines.Count);
+    }
+
+    [Fact]
+    public async Task GetByMonthAsync_SortsByNumberAndDateAndRejectsSubdivision()
+    {
+        var first = await _service.CreateAsync(new SaveConditionallyFixedExpenseDocumentRequest
+        {
+            OperationDate = new DateOnly(2026, 1, 10),
+            ArticleId = 5,
+            CharacteristicId = 5,
+            TotalAmount = 100m,
+            SubdivisionIds = [10]
+        });
+        var second = await _service.CreateAsync(new SaveConditionallyFixedExpenseDocumentRequest
+        {
+            OperationDate = new DateOnly(2026, 1, 5),
+            ArticleId = 5,
+            CharacteristicId = 5,
+            TotalAmount = 100m,
+            SubdivisionIds = [11]
+        });
+
+        var byNumber = await _service.GetByMonthAsync(
+            2026,
+            1,
+            DocumentListSortField.Number,
+            DocumentSortDirection.Ascending);
+        var byDate = await _service.GetByMonthAsync(
+            2026,
+            1,
+            DocumentListSortField.Date,
+            DocumentSortDirection.Ascending);
+        Assert.Equal([first.Id, second.Id], byNumber.Select(x => x.Id));
+        Assert.Equal([second.Id, first.Id], byDate.Select(x => x.Id));
+        await Assert.ThrowsAsync<ArgumentException>(() => _service.GetByMonthAsync(
+            2026,
+            1,
+            DocumentListSortField.Subdivision,
+            DocumentSortDirection.Ascending));
     }
 
     private static SaveConditionallyFixedExpenseDocumentRequest CreateRequest(decimal amount) => new()

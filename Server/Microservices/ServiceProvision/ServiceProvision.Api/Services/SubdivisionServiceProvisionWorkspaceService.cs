@@ -1,3 +1,4 @@
+using Economist.Documents;
 using ServiceProvision.Api.Models;
 using ServiceProvision.Api.Organization;
 
@@ -20,12 +21,16 @@ public sealed class SubdivisionServiceProvisionWorkspaceService
     public async Task<SubdivisionServiceProvisionWorkspaceDto> GetByMonthAsync(
         int year,
         int month,
+        DocumentListSortField sortBy = DocumentListSortField.Date,
+        DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
         CancellationToken cancellationToken = default) =>
         new()
         {
             Documents = await _documentService.GetListByMonthAsync(
                 year,
                 month,
+                sortBy,
+                sortDirection,
                 cancellationToken)
         };
 

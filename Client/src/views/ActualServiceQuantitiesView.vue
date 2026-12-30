@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import AppSelect from '../components/AppSelect.vue'
 import DocumentEditorTabs from '../components/DocumentEditorTabs.vue'
 import SearchableSubdivisionSelect from '../components/SearchableSubdivisionSelect.vue'
+import SortableTableHeader from '../components/SortableTableHeader.vue'
 import { actualServiceQuantitiesApi } from '../api/actualServiceQuantities'
 import { providedServicesApi } from '../api/providedServices'
 import { uiWorkspacesApi } from '../api/uiWorkspaces'
@@ -44,6 +45,8 @@ function formatQuantity(value) {
 
 const activeTab = ref('documents')
 const selectedMonth = ref(currentMonth())
+const sortBy = ref('Date')
+const sortDirection = ref('Descending')
 const serviceParentId = ref(null)
 const documents = ref([])
 const services = ref({ children: [], path: [], all: [] })
@@ -130,6 +133,8 @@ async function loadWorkspace() {
     year,
     month,
     serviceParentId.value,
+    sortBy.value,
+    sortDirection.value,
   )
   documents.value = workspace.documents
   services.value = workspace.services
@@ -145,6 +150,12 @@ async function reloadWorkspace() {
   } finally {
     loading.value = false
   }
+}
+
+function changeSort({ field, direction }) {
+  sortBy.value = field
+  sortDirection.value = direction
+  return reloadWorkspace()
 }
 
 function openCreateService(parentId = null) {
@@ -495,9 +506,33 @@ onMounted(initialize)
         <table v-else-if="documents.length">
           <thead>
             <tr>
-              <th>Документ</th>
-              <th>Месяц</th>
-              <th>Источник</th>
+              <th>
+                <SortableTableHeader
+                  field="Number"
+                  label="Документ"
+                  :sort-by="sortBy"
+                  :sort-direction="sortDirection"
+                  @sort="changeSort"
+                />
+              </th>
+              <th>
+                <SortableTableHeader
+                  field="Date"
+                  label="Месяц"
+                  :sort-by="sortBy"
+                  :sort-direction="sortDirection"
+                  @sort="changeSort"
+                />
+              </th>
+              <th>
+                <SortableTableHeader
+                  field="Subdivision"
+                  label="Источник"
+                  :sort-by="sortBy"
+                  :sort-direction="sortDirection"
+                  @sort="changeSort"
+                />
+              </th>
               <th>Услуга</th>
               <th>Получателей</th>
               <th>Количество</th>
@@ -1207,6 +1242,10 @@ onMounted(initialize)
 }
 
 @media (max-width: 760px) {
+  .period-controls {
+    grid-template-columns: 1fr;
+  }
+
   .document-fields {
     grid-template-columns: 1fr;
   }

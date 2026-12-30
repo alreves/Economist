@@ -2,6 +2,7 @@
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
 import DocumentEditorTabs from '../components/DocumentEditorTabs.vue'
+import PageHeader from '../components/PageHeader.vue'
 import { serviceCostCalculationsApi } from '../api/serviceCostCalculations'
 import { uiWorkspacesApi } from '../api/uiWorkspaces'
 
@@ -391,23 +392,23 @@ onBeforeUnmount(stopProcessingPolling)
 
 <template>
   <div>
-    <div class="page-header">
-      <h1>Расчёт стоимости услуг</h1>
-      <button
-        class="icon-button page-action primary"
-        type="button"
-        :title="createActionTitle"
-        :aria-label="createActionTitle"
-        :disabled="loading || Boolean(calculationDocument)"
-        @click="openCreate"
-      >
-        <i class="fi fi-rr-add" aria-hidden="true"></i>
-      </button>
-    </div>
-
-    <p class="muted page-note">
-      Документ формируется один раз за календарный месяц. Он содержит только параметры расчёта и статус; результаты записываются в регистр доходов и расходов.
-    </p>
+    <PageHeader
+      title="Расчёт стоимости услуг"
+      description="Документ формируется один раз за календарный месяц. Он содержит только параметры расчёта и статус; результаты записываются в регистр доходов и расходов."
+    >
+      <template #actions>
+        <button
+          class="icon-button page-action primary"
+          type="button"
+          :title="createActionTitle"
+          :aria-label="createActionTitle"
+          :disabled="loading || Boolean(calculationDocument)"
+          @click="openCreate"
+        >
+          <i class="fi fi-rr-add" aria-hidden="true"></i>
+        </button>
+      </template>
+    </PageHeader>
     <p v-if="error" class="error">{{ error }}</p>
 
     <div class="period-controls card">
@@ -742,11 +743,6 @@ onBeforeUnmount(stopProcessingPolling)
 </template>
 
 <style scoped>
-.page-note {
-  margin: -8px 0 8px;
-  max-width: 860px;
-}
-
 .period-controls {
   display: grid;
   grid-template-columns: minmax(220px, 360px);

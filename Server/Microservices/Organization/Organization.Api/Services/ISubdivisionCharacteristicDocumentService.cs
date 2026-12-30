@@ -1,3 +1,4 @@
+using Economist.Documents;
 using Organization.Api.Models;
 
 namespace Organization.Api.Services;
@@ -16,6 +17,8 @@ public interface ISubdivisionCharacteristicDocumentService
         int? characteristicId = null,
         DateOnly? fromDate = null,
         DateOnly? toDate = null,
+        DocumentListSortField sortBy = DocumentListSortField.Date,
+        DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
         CancellationToken cancellationToken = default);
 
     Task<SubdivisionCharacteristicDocumentDto?> GetByIdAsync(

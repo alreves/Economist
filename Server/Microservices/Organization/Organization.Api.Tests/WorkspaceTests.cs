@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Economist.Documents;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Organization.Api.Controllers;
@@ -82,7 +83,7 @@ public class WorkspaceTests : IDisposable
             null,
             null,
             false,
-            CancellationToken.None);
+            cancellationToken: CancellationToken.None);
         using var workspace = ToJson(Assert.IsType<OkObjectResult>(workspaceResult).Value);
         Assert.Equal(subdivision.Id, Assert.Single(
             workspace.RootElement.GetProperty("subdivisions").EnumerateArray()).GetProperty("id").GetInt32());
@@ -97,6 +98,57 @@ public class WorkspaceTests : IDisposable
         Assert.Equal(document.Id.ToString(), form.RootElement.GetProperty("id").GetString());
         Assert.Equal("test-user", form.RootElement.GetProperty("createdBy").GetString());
         Assert.Equal(1, form.RootElement.GetProperty("lines").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task DocumentList_SortsByNumberAndDateAndRejectsSubdivision()
+    {
+        var firstSubdivision = await _subdivisionService.CreateAsync(
+            new SaveSubdivisionDto { Name = "Яблоко" });
+        var secondSubdivision = await _subdivisionService.CreateAsync(
+            new SaveSubdivisionDto { Name = "Абрикос" });
+        var characteristic = await _characteristicService.CreateAsync(
+            new SaveSubdivisionCharacteristicDto { Name = "Площадь" });
+        var first = await _documentService.CreateAsync(
+            new SaveSubdivisionCharacteristicDocumentDto
+            {
+                EffectiveDate = new DateOnly(2026, 1, 10),
+                Lines =
+                [
+                    new SaveSubdivisionCharacteristicDocumentLineDto
+                    {
+                        SubdivisionId = firstSubdivision.Id,
+                        CharacteristicId = characteristic.Id,
+                        Value = 1m
+                    }
+                ]
+            });
+        var second = await _documentService.CreateAsync(
+            new SaveSubdivisionCharacteristicDocumentDto
+            {
+                EffectiveDate = new DateOnly(2026, 1, 5),
+                Lines =
+                [
+                    new SaveSubdivisionCharacteristicDocumentLineDto
+                    {
+                        SubdivisionId = secondSubdivision.Id,
+                        CharacteristicId = characteristic.Id,
+                        Value = 1m
+                    }
+                ]
+            });
+
+        var byNumber = await _documentService.GetListAsync(
+            sortBy: DocumentListSortField.Number,
+            sortDirection: DocumentSortDirection.Ascending);
+        var byDate = await _documentService.GetListAsync(
+            sortBy: DocumentListSortField.Date,
+            sortDirection: DocumentSortDirection.Ascending);
+        Assert.Equal([first.Id, second.Id], byNumber.Select(x => x.Id));
+        Assert.Equal([second.Id, first.Id], byDate.Select(x => x.Id));
+        await Assert.ThrowsAsync<ArgumentException>(() => _documentService.GetListAsync(
+            sortBy: DocumentListSortField.Subdivision,
+            sortDirection: DocumentSortDirection.Ascending));
     }
 
     private static JsonDocument ToJson(object? value) =>

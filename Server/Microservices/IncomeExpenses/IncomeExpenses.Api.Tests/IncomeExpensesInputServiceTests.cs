@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Economist.Documents;
 using Economist.Messaging;
 using IncomeExpenses.Api.Clients;
 using IncomeExpenses.Api.Models;
@@ -285,10 +286,49 @@ public class IncomeExpensesInputServiceTests : IDisposable
         var form = await workspaceService.GetFormAsync(created.Id, null, null);
 
         Assert.Equal(created.Id, Assert.Single(workspace.Inputs).Id);
+        Assert.Equal(subdivision.Id, Assert.Single(workspace.Subdivisions).Id);
         Assert.NotNull(form);
         Assert.Equal("Анна Смирнова", form!.CreatedBy);
         Assert.Equal(incomeArticle.Id, Assert.Single(form.Articles).Id);
         Assert.Equal(subdivision.Id, Assert.Single(form.Subdivisions).Id);
+    }
+
+    [Fact]
+    public async Task GetListByMonthAsync_SortsByNumberDateAndSubdivision()
+    {
+        var firstSubdivision = _organization.Add("Яблоко");
+        var secondSubdivision = _organization.Add("Абрикос");
+        var article = _articles.Add("Оплата", 1);
+        var first = await _service.CreateAsync(CreateInput(
+            firstSubdivision.Id,
+            article.Id,
+            IncomeExpensesTypes.Income,
+            new DateOnly(2026, 12, 10)));
+        var second = await _service.CreateAsync(CreateInput(
+            secondSubdivision.Id,
+            article.Id,
+            IncomeExpensesTypes.Income,
+            new DateOnly(2026, 12, 5)));
+
+        var byNumber = await _service.GetListByMonthAsync(
+            2026,
+            12,
+            sortBy: DocumentListSortField.Number,
+            sortDirection: DocumentSortDirection.Ascending);
+        var byDate = await _service.GetListByMonthAsync(
+            2026,
+            12,
+            sortBy: DocumentListSortField.Date,
+            sortDirection: DocumentSortDirection.Ascending);
+        var bySubdivision = await _service.GetListByMonthAsync(
+            2026,
+            12,
+            sortBy: DocumentListSortField.Subdivision,
+            sortDirection: DocumentSortDirection.Ascending);
+
+        Assert.Equal([first.Id, second.Id], byNumber.Select(x => x.Id));
+        Assert.Equal([second.Id, first.Id], byDate.Select(x => x.Id));
+        Assert.Equal([second.Id, first.Id], bySubdivision.Select(x => x.Id));
     }
 
     private static SaveIncomeExpensesInputDto CreateInput(

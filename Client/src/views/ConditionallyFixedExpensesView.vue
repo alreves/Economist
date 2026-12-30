@@ -2,6 +2,8 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import AppSelect from '../components/AppSelect.vue'
 import DocumentEditorTabs from '../components/DocumentEditorTabs.vue'
+import PageHeader from '../components/PageHeader.vue'
+import SortableTableHeader from '../components/SortableTableHeader.vue'
 import { conditionallyFixedExpensesApi } from '../api/conditionallyFixedExpenses'
 import { uiWorkspacesApi } from '../api/uiWorkspaces'
 
@@ -35,6 +37,8 @@ const formError = ref('')
 const formLoading = ref(false)
 const saving = ref(false)
 const selectedMonth = ref(currentMonth())
+const sortBy = ref('Date')
+const sortDirection = ref('Descending')
 const showForm = ref(false)
 const editingId = ref(null)
 const editingNumber = ref('')
@@ -83,7 +87,12 @@ async function initialize() {
 
 async function loadWorkspace(year = null, month = null) {
   const period = year === null ? monthParts() : { year, month }
-  const workspace = await uiWorkspacesApi.getConditionallyFixedExpenses(period.year, period.month)
+  const workspace = await uiWorkspacesApi.getConditionallyFixedExpenses(
+    period.year,
+    period.month,
+    sortBy.value,
+    sortDirection.value,
+  )
   documents.value = workspace.documents
 }
 
@@ -97,6 +106,12 @@ async function reloadWorkspace() {
   } finally {
     loading.value = false
   }
+}
+
+function changeSort({ field, direction }) {
+  sortBy.value = field
+  sortDirection.value = direction
+  return reloadWorkspace()
 }
 
 function formatDate(value) {
@@ -263,23 +278,23 @@ onMounted(initialize)
 
 <template>
   <div>
-    <div class="page-header">
-      <h1>Условно-постоянные расходы</h1>
-      <button
-        class="icon-button page-action primary"
-        type="button"
-        title="Создать документ условно-постоянных расходов"
-        aria-label="Создать документ условно-постоянных расходов"
-        :disabled="loading"
-        @click="openCreate"
-      >
-        <i class="fi fi-rr-add" aria-hidden="true"></i>
-      </button>
-    </div>
-
-    <p class="muted page-note">
-      Сумма распределяется пропорционально последнему значению выбранной характеристики на дату документа и записывается в регистр расходов.
-    </p>
+    <PageHeader
+      title="Условно-постоянные расходы"
+      description="Сумма распределяется пропорционально последнему значению выбранной характеристики на дату документа и записывается в регистр расходов."
+    >
+      <template #actions>
+        <button
+          class="icon-button page-action primary"
+          type="button"
+          title="Создать документ условно-постоянных расходов"
+          aria-label="Создать документ условно-постоянных расходов"
+          :disabled="loading"
+          @click="openCreate"
+        >
+          <i class="fi fi-rr-add" aria-hidden="true"></i>
+        </button>
+      </template>
+    </PageHeader>
     <p v-if="error" class="error">{{ error }}</p>
     <div class="period-controls card">
       <div class="form-field">
@@ -299,8 +314,24 @@ onMounted(initialize)
       <table v-else-if="documents.length">
         <thead>
           <tr>
-            <th>Документ</th>
-            <th>Дата</th>
+            <th>
+              <SortableTableHeader
+                field="Number"
+                label="Документ"
+                :sort-by="sortBy"
+                :sort-direction="sortDirection"
+                @sort="changeSort"
+              />
+            </th>
+            <th>
+              <SortableTableHeader
+                field="Date"
+                label="Дата"
+                :sort-by="sortBy"
+                :sort-direction="sortDirection"
+                @sort="changeSort"
+              />
+            </th>
             <th>Статья</th>
             <th>База распределения</th>
             <th>Сумма</th>
@@ -499,11 +530,6 @@ onMounted(initialize)
 </template>
 
 <style scoped>
-.page-note {
-  margin: -8px 0 20px;
-  max-width: 880px;
-}
-
 .period-controls {
   display: grid;
   grid-template-columns: minmax(220px, 360px);
@@ -647,6 +673,10 @@ onMounted(initialize)
 }
 
 @media (max-width: 700px) {
+  .period-controls {
+    grid-template-columns: 1fr;
+  }
+
   .document-fields {
     grid-template-columns: 1fr;
   }

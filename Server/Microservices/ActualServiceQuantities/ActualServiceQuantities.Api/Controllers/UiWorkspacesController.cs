@@ -1,5 +1,6 @@
 using ActualServiceQuantities.Api.Models;
 using ActualServiceQuantities.Api.Services;
+using Economist.Documents;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ActualServiceQuantities.Api.Controllers;
@@ -20,7 +21,9 @@ public sealed class UiWorkspacesController : ControllerBase
         [FromQuery] int year,
         [FromQuery] int month,
         [FromQuery] int? serviceParentId,
-        CancellationToken cancellationToken)
+        [FromQuery] DocumentListSortField sortBy = DocumentListSortField.Date,
+        [FromQuery] DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
+        CancellationToken cancellationToken = default)
     {
         try
         {
@@ -28,6 +31,8 @@ public sealed class UiWorkspacesController : ControllerBase
                 year,
                 month,
                 serviceParentId,
+                sortBy,
+                sortDirection,
                 cancellationToken));
         }
         catch (ArgumentException ex)

@@ -1,3 +1,4 @@
+using Economist.Documents;
 using System.Globalization;
 using ActualServiceQuantities.Api.Models;
 using ActualServiceQuantities.Api.Organization;
@@ -25,11 +26,15 @@ public sealed class ActualServiceQuantityWorkspaceService
         int year,
         int month,
         int? serviceParentId,
+        DocumentListSortField sortBy = DocumentListSortField.Date,
+        DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
         CancellationToken cancellationToken = default)
     {
         var documents = await _documentService.GetListByMonthAsync(
             year,
             month,
+            sortBy,
+            sortDirection,
             cancellationToken);
         var allServices = await _providedServiceService.GetAllAsync(cancellationToken);
         var children = allServices
