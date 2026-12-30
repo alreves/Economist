@@ -1,4 +1,5 @@
 using Economist.Messaging;
+using Economist.Documents;
 using ExpenseDistributionRegister.Api.Services;
 using ExpenseDistributionRegister.DataAccess;
 using Microsoft.EntityFrameworkCore;
@@ -77,6 +78,22 @@ public class ExpenseDistributionRegisterWorkspaceServiceTests : IDisposable
         Assert.All(
             workspace.Entries.Where(x => x.RecipientSubdivisionId == 12),
             x => Assert.Equal(3, x.Level));
+        var bySource = await service.GetByMonthAsync(
+            2026,
+            12,
+            RegisterListSortField.SourceSubdivision,
+            DocumentSortDirection.Ascending);
+        Assert.Equal(
+            [13, 11, 10],
+            bySource.Entries.Select(x => x.SourceSubdivisionId));
+        var byRecipient = await service.GetByMonthAsync(
+            2026,
+            12,
+            RegisterListSortField.RecipientSubdivision,
+            DocumentSortDirection.Ascending);
+        Assert.Equal(
+            ["Лаборатория", "Лаборатория", "Терапия"],
+            byRecipient.Entries.Select(x => x.RecipientSubdivisionName));
         Assert.Empty((await service.GetByMonthAsync(2027, 1)).Entries);
         await Assert.ThrowsAsync<ArgumentException>(
             () => service.GetByMonthAsync(2026, 13));

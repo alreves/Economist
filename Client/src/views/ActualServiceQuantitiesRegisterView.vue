@@ -1,5 +1,6 @@
 <script setup>
 import { onMounted, ref } from 'vue'
+import SortableTableHeader from '../components/SortableTableHeader.vue'
 import { uiWorkspacesApi } from '../api/uiWorkspaces'
 
 const quantityFormatter = new Intl.NumberFormat('ru-RU', {
@@ -22,6 +23,8 @@ function formatQuantity(value) {
 }
 
 const selectedMonth = ref(currentMonth())
+const sortBy = ref('Date')
+const sortDirection = ref('Descending')
 const entries = ref([])
 const loading = ref(false)
 const error = ref('')
@@ -31,13 +34,24 @@ async function loadWorkspace() {
   error.value = ''
   try {
     const [year, month] = selectedMonth.value.split('-').map(Number)
-    const workspace = await uiWorkspacesApi.getActualServiceQuantitiesRegister(year, month)
+    const workspace = await uiWorkspacesApi.getActualServiceQuantitiesRegister(
+      year,
+      month,
+      sortBy.value,
+      sortDirection.value,
+    )
     entries.value = workspace.entries
   } catch (e) {
     error.value = e.message
   } finally {
     loading.value = false
   }
+}
+
+function changeSort({ field, direction }) {
+  sortBy.value = field
+  sortDirection.value = direction
+  return loadWorkspace()
 }
 
 onMounted(loadWorkspace)
@@ -70,9 +84,25 @@ onMounted(loadWorkspace)
         <thead>
           <tr>
             <th>Документ</th>
-            <th>Подразделение-источник</th>
+            <th>
+              <SortableTableHeader
+                field="SourceSubdivision"
+                label="Подразделение-источник"
+                :sort-by="sortBy"
+                :sort-direction="sortDirection"
+                @sort="changeSort"
+              />
+            </th>
             <th>Услуга</th>
-            <th>Подразделение-получатель</th>
+            <th>
+              <SortableTableHeader
+                field="RecipientSubdivision"
+                label="Подразделение-получатель"
+                :sort-by="sortBy"
+                :sort-direction="sortDirection"
+                @sort="changeSort"
+              />
+            </th>
             <th class="quantity-column">Количество</th>
           </tr>
         </thead>

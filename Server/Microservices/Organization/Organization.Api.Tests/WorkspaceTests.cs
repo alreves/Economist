@@ -151,6 +151,58 @@ public class WorkspaceTests : IDisposable
             sortDirection: DocumentSortDirection.Ascending));
     }
 
+    [Fact]
+    public async Task CharacteristicRegister_SortsByDateAndSubdivision()
+    {
+        var firstSubdivision = await _subdivisionService.CreateAsync(
+            new SaveSubdivisionDto { Name = "Яблоко" });
+        var secondSubdivision = await _subdivisionService.CreateAsync(
+            new SaveSubdivisionDto { Name = "Абрикос" });
+        var characteristic = await _characteristicService.CreateAsync(
+            new SaveSubdivisionCharacteristicDto { Name = "Площадь" });
+        await _documentService.CreateAsync(new SaveSubdivisionCharacteristicDocumentDto
+        {
+            EffectiveDate = new DateOnly(2026, 1, 10),
+            Lines =
+            [
+                new SaveSubdivisionCharacteristicDocumentLineDto
+                {
+                    SubdivisionId = firstSubdivision.Id,
+                    CharacteristicId = characteristic.Id,
+                    Value = 1m
+                }
+            ]
+        });
+        await _documentService.CreateAsync(new SaveSubdivisionCharacteristicDocumentDto
+        {
+            EffectiveDate = new DateOnly(2026, 1, 5),
+            Lines =
+            [
+                new SaveSubdivisionCharacteristicDocumentLineDto
+                {
+                    SubdivisionId = secondSubdivision.Id,
+                    CharacteristicId = characteristic.Id,
+                    Value = 2m
+                }
+            ]
+        });
+        var register = new SubdivisionCharacteristicRegisterService(_dbContext);
+
+        var byDate = await register.GetAsync(
+            sortBy: RegisterListSortField.Date,
+            sortDirection: DocumentSortDirection.Ascending);
+        var bySubdivision = await register.GetAsync(
+            sortBy: RegisterListSortField.Subdivision,
+            sortDirection: DocumentSortDirection.Ascending);
+
+        Assert.Equal(
+            ["Абрикос", "Яблоко"],
+            byDate.Select(x => x.SubdivisionName));
+        Assert.Equal(
+            ["Абрикос", "Яблоко"],
+            bySubdivision.Select(x => x.SubdivisionName));
+    }
+
     private static JsonDocument ToJson(object? value) =>
         JsonDocument.Parse(JsonSerializer.Serialize(value, JsonOptions));
 }

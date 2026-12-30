@@ -580,6 +580,11 @@ proxies each frontend API prefix to its owning service.
   and the frontend triggers sorting by clicking the corresponding table header.
   A repeated click toggles the direction; the browser only sends the selected
   parameters and renders the returned order.
+- Register tables use the same backend-driven sortable headers. The income and
+  expense register supports date, posting subdivision and source subdivision;
+  the factual-services and expense-distribution registers support source and
+  recipient subdivisions; the characteristic register supports effective date
+  and subdivision.
 
 ## Organization cache
 

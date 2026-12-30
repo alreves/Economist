@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import SortableTableHeader from './SortableTableHeader.vue'
 
 const TYPE_LABELS = {
   1: 'Доход',
@@ -25,7 +26,17 @@ const props = defineProps({
     type: String,
     default: '',
   },
+  sortBy: {
+    type: String,
+    default: 'Date',
+  },
+  sortDirection: {
+    type: String,
+    default: 'Descending',
+  },
 })
+
+const emit = defineEmits(['sort'])
 
 const incomeTotal = computed(() => sumByType(1))
 const expenseTotal = computed(() => sumByType(2))
@@ -100,9 +111,33 @@ function sourceTypeClass(entry) {
         <thead>
           <tr>
             <th>Документ-источник</th>
-            <th>Дата</th>
-            <th>Подразделение</th>
-            <th>Подразделение-источник</th>
+            <th>
+              <SortableTableHeader
+                field="Date"
+                label="Дата"
+                :sort-by="sortBy"
+                :sort-direction="sortDirection"
+                @sort="emit('sort', $event)"
+              />
+            </th>
+            <th>
+              <SortableTableHeader
+                field="Subdivision"
+                label="Подразделение"
+                :sort-by="sortBy"
+                :sort-direction="sortDirection"
+                @sort="emit('sort', $event)"
+              />
+            </th>
+            <th>
+              <SortableTableHeader
+                field="SourceSubdivision"
+                label="Подразделение-источник"
+                :sort-by="sortBy"
+                :sort-direction="sortDirection"
+                @sort="emit('sort', $event)"
+              />
+            </th>
             <th>Статья</th>
             <th>Доход / расход</th>
             <th>Вид дохода/расхода</th>

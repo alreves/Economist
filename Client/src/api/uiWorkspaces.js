@@ -78,11 +78,19 @@ export const uiWorkspacesApi = {
     })
   },
 
-  getIncomeExpensesRegister(year, month, subdivisionId = null) {
+  getIncomeExpensesRegister(
+    year,
+    month,
+    subdivisionId = null,
+    sortBy = null,
+    sortDirection = null,
+  ) {
     return get(REGISTER_WORKSPACES, 'income-expenses-register', {
       year,
       month,
       subdivisionId,
+      sortBy,
+      sortDirection,
     })
   },
 
@@ -93,6 +101,8 @@ export const uiWorkspacesApi = {
     history = false,
     sortBy = null,
     sortDirection = null,
+    registerSortBy = null,
+    registerSortDirection = null,
   ) {
     return get(ORGANIZATION_WORKSPACES, 'subdivision-characteristics', {
       asOfDate,
@@ -101,6 +111,8 @@ export const uiWorkspacesApi = {
       history: history ? 'true' : null,
       sortBy,
       sortDirection,
+      registerSortBy,
+      registerSortDirection,
     })
   },
 
@@ -150,17 +162,26 @@ export const uiWorkspacesApi = {
     })
   },
 
-  getActualServiceQuantitiesRegister(year, month) {
+  getActualServiceQuantitiesRegister(
+    year,
+    month,
+    sortBy = null,
+    sortDirection = null,
+  ) {
     return get(ACTUAL_SERVICE_QUANTITIES_REGISTER_WORKSPACES, 'actual-service-quantities-register', {
       year,
       month,
+      sortBy,
+      sortDirection,
     })
   },
 
-  getExpenseDistributionRegister(year, month) {
+  getExpenseDistributionRegister(year, month, sortBy = null, sortDirection = null) {
     return get(EXPENSE_DISTRIBUTION_REGISTER_WORKSPACES, 'expense-distribution-register', {
       year,
       month,
+      sortBy,
+      sortDirection,
     })
   },
 

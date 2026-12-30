@@ -21,6 +21,8 @@ const loading = ref(false)
 const error = ref('')
 const selectedMonth = ref(currentMonth())
 const selectedSubdivisionId = ref('')
+const sortBy = ref('Date')
+const sortDirection = ref('Descending')
 const subdivisionOptions = computed(() =>
   subdivisions.value.map((item) => ({ value: item.id, label: item.name })),
 )
@@ -34,6 +36,8 @@ async function loadWorkspace() {
       year,
       month,
       selectedSubdivisionId.value,
+      sortBy.value,
+      sortDirection.value,
     )
     subdivisions.value = workspace.subdivisions
     entries.value = workspace.entries
@@ -42,6 +46,12 @@ async function loadWorkspace() {
   } finally {
     loading.value = false
   }
+}
+
+function changeSort({ field, direction }) {
+  sortBy.value = field
+  sortDirection.value = direction
+  return loadWorkspace()
 }
 
 onMounted(loadWorkspace)
@@ -81,6 +91,9 @@ onMounted(loadWorkspace)
       :entries="entries"
       :loading="loading"
       :error="error"
+      :sort-by="sortBy"
+      :sort-direction="sortDirection"
+      @sort="changeSort"
     />
   </div>
 </template>

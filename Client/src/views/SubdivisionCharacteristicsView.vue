@@ -39,6 +39,8 @@ const error = ref('')
 const loading = ref(false)
 const sortBy = ref('Date')
 const sortDirection = ref('Descending')
+const registerSortBy = ref('Date')
+const registerSortDirection = ref('Descending')
 
 const characteristics = ref([])
 const subdivisions = ref([])
@@ -109,6 +111,8 @@ async function loadWorkspace() {
     registerShowHistory.value,
     sortBy.value,
     sortDirection.value,
+    registerSortBy.value,
+    registerSortDirection.value,
   )
   subdivisions.value = workspace.subdivisions
   characteristics.value = workspace.characteristics
@@ -132,6 +136,12 @@ function changeSort({ field, direction }) {
   sortBy.value = field
   sortDirection.value = direction
   return loadWorkspace()
+}
+
+function changeRegisterSort({ field, direction }) {
+  registerSortBy.value = field
+  registerSortDirection.value = direction
+  return loadRegister()
 }
 
 function openCreateCharacteristic() {
@@ -591,8 +601,24 @@ onMounted(initialize)
         <table>
           <thead>
             <tr>
-              <th>Действует с</th>
-              <th>Подразделение</th>
+              <th>
+                <SortableTableHeader
+                  field="Date"
+                  label="Действует с"
+                  :sort-by="registerSortBy"
+                  :sort-direction="registerSortDirection"
+                  @sort="changeRegisterSort"
+                />
+              </th>
+              <th>
+                <SortableTableHeader
+                  field="Subdivision"
+                  label="Подразделение"
+                  :sort-by="registerSortBy"
+                  :sort-direction="registerSortDirection"
+                  @sort="changeRegisterSort"
+                />
+              </th>
               <th>Характеристика</th>
               <th>Значение</th>
               <th>Документ</th>

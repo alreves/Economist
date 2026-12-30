@@ -1,3 +1,4 @@
+using Economist.Documents;
 using Organization.Api.Models;
 
 namespace Organization.Api.Services;
@@ -8,6 +9,8 @@ public interface ISubdivisionCharacteristicRegisterService
         DateOnly? asOfDate = null,
         int? subdivisionId = null,
         int? characteristicId = null,
+        RegisterListSortField sortBy = RegisterListSortField.Date,
+        DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
         CancellationToken cancellationToken = default);
 
     Task<SubdivisionCharacteristicRegisterEntryDto?> GetByIdAsync(

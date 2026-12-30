@@ -1,3 +1,4 @@
+using Economist.Documents;
 using Register.Api.Models;
 using Register.Api.Organization;
 
@@ -20,6 +21,8 @@ public sealed class RegisterWorkspaceService
         int year,
         int month,
         int? subdivisionId,
+        RegisterListSortField sortBy = RegisterListSortField.Date,
+        DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
         CancellationToken cancellationToken = default)
     {
         if (year is < 2000 or > 2100 || month is < 1 or > 12)
@@ -41,6 +44,8 @@ public sealed class RegisterWorkspaceService
             year,
             month,
             subdivisionId,
+            sortBy,
+            sortDirection,
             cancellationToken);
         return new RegisterWorkspaceDto
         {

@@ -1,3 +1,4 @@
+using Economist.Documents;
 using Organization.Api.Models;
 using Organization.Api.Services;
 using Microsoft.AspNetCore.Mvc;
@@ -21,14 +22,25 @@ public class SubdivisionCharacteristicRegisterController : ControllerBase
         [FromQuery] DateOnly? asOfDate,
         [FromQuery] int? subdivisionId,
         [FromQuery] int? characteristicId,
-        CancellationToken cancellationToken)
+        [FromQuery] RegisterListSortField sortBy = RegisterListSortField.Date,
+        [FromQuery] DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
+        CancellationToken cancellationToken = default)
     {
-        var entries = await _service.GetAsync(
-            asOfDate,
-            subdivisionId,
-            characteristicId,
-            cancellationToken);
-        return Ok(entries);
+        try
+        {
+            var entries = await _service.GetAsync(
+                asOfDate,
+                subdivisionId,
+                characteristicId,
+                sortBy,
+                sortDirection,
+                cancellationToken);
+            return Ok(entries);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
     }
 
     [HttpGet("{id:int}")]

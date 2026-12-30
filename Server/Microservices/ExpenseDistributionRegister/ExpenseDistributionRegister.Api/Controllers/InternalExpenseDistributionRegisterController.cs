@@ -27,7 +27,7 @@ public sealed class InternalExpenseDistributionRegisterController : ControllerBa
             var workspace = await _service.GetByMonthAsync(
                 year,
                 month,
-                cancellationToken);
+                cancellationToken: cancellationToken);
             return Ok(workspace.Entries.Select(entry =>
                 new ExpenseDistributionRegisterPairDto
                 {

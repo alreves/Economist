@@ -91,6 +91,58 @@ public class RegisterWorkspaceServiceTests : IDisposable
         Assert.Null(entry.ConditionallyFixedExpenseDocumentId);
     }
 
+    [Fact]
+    public async Task Workspace_SortsByDateSubdivisionAndSourceSubdivision()
+    {
+        var applier = new RegisterProjectionApplier(_dbContext);
+        await applier.ApplyAsync(new RegisterDocumentChangedEvent(
+            Guid.NewGuid(),
+            "IncomeExpensesInput",
+            1,
+            "ВД000001",
+            1,
+            false,
+            new DateOnly(2026, 1, 10),
+            [new RegisterDocumentLine(1, "Яблоко", 1, "Аренда", 2, 100m, 1, 1, "Яблоко")],
+            DateTime.UtcNow));
+        await applier.ApplyAsync(new RegisterDocumentChangedEvent(
+            Guid.NewGuid(),
+            "IncomeExpensesInput",
+            2,
+            "ВД000002",
+            1,
+            false,
+            new DateOnly(2026, 1, 5),
+            [new RegisterDocumentLine(2, "Абрикос", 1, "Аренда", 2, 100m, 1, 2, "Береза")],
+            DateTime.UtcNow));
+        var service = new RegisterWorkspaceService(
+            new RegisterQueryService(_dbContext),
+            new FakeOrganizationDirectoryClient());
+
+        var byDate = await service.GetByMonthAsync(
+            2026,
+            1,
+            null,
+            RegisterListSortField.Date,
+            DocumentSortDirection.Ascending);
+        var bySubdivision = await service.GetByMonthAsync(
+            2026,
+            1,
+            null,
+            RegisterListSortField.Subdivision,
+            DocumentSortDirection.Ascending);
+        var bySource = await service.GetByMonthAsync(
+            2026,
+            1,
+            null,
+            RegisterListSortField.SourceSubdivision,
+            DocumentSortDirection.Ascending);
+
+        Assert.Equal([2, 1], byDate.Entries.Select(x => x.SubdivisionId));
+        Assert.Equal([2, 1], bySubdivision.Entries.Select(x => x.SubdivisionId));
+        Assert.Equal([2, 1], bySource.Entries.Select(x => x.SubdivisionId));
+    }
+
     private sealed class FakeOrganizationDirectoryClient : IOrganizationDirectoryClient
     {
         public Task<IReadOnlyList<RegisterOrganizationSubdivision>> GetAllSubdivisionsAsync(

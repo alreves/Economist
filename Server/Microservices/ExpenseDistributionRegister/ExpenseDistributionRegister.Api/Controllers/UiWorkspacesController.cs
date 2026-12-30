@@ -1,5 +1,6 @@
 using ExpenseDistributionRegister.Api.Models;
 using ExpenseDistributionRegister.Api.Services;
+using Economist.Documents;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ExpenseDistributionRegister.Api.Controllers;
@@ -19,11 +20,18 @@ public sealed class UiWorkspacesController : ControllerBase
     public async Task<ActionResult<ExpenseDistributionRegisterWorkspaceDto>> GetByMonth(
         [FromQuery] int year,
         [FromQuery] int month,
-        CancellationToken cancellationToken)
+        [FromQuery] RegisterListSortField sortBy = RegisterListSortField.Date,
+        [FromQuery] DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
+        CancellationToken cancellationToken = default)
     {
         try
         {
-            return Ok(await _service.GetByMonthAsync(year, month, cancellationToken));
+            return Ok(await _service.GetByMonthAsync(
+                year,
+                month,
+                sortBy,
+                sortDirection,
+                cancellationToken));
         }
         catch (ArgumentException ex)
         {

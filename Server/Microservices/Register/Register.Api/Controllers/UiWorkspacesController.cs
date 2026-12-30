@@ -1,3 +1,4 @@
+using Economist.Documents;
 using Microsoft.AspNetCore.Mvc;
 using Register.Api.Models;
 using Register.Api.Services;
@@ -20,7 +21,9 @@ public sealed class UiWorkspacesController : ControllerBase
         [FromQuery] int year,
         [FromQuery] int month,
         [FromQuery] int? subdivisionId,
-        CancellationToken cancellationToken)
+        [FromQuery] RegisterListSortField sortBy = RegisterListSortField.Date,
+        [FromQuery] DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
+        CancellationToken cancellationToken = default)
     {
         try
         {
@@ -28,6 +31,8 @@ public sealed class UiWorkspacesController : ControllerBase
                 year,
                 month,
                 subdivisionId,
+                sortBy,
+                sortDirection,
                 cancellationToken));
         }
         catch (ArgumentException ex)

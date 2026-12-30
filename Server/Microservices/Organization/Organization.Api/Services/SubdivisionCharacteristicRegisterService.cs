@@ -1,3 +1,4 @@
+using Economist.Documents;
 using Organization.Api.Models;
 using Organization.DataAccess;
 using Organization.DataAccess.Entities;
@@ -19,8 +20,20 @@ public class SubdivisionCharacteristicRegisterService
         DateOnly? asOfDate = null,
         int? subdivisionId = null,
         int? characteristicId = null,
+        RegisterListSortField sortBy = RegisterListSortField.Date,
+        DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
         CancellationToken cancellationToken = default)
     {
+        if (!Enum.IsDefined(sortBy)
+            || !Enum.IsDefined(sortDirection)
+            || sortBy is RegisterListSortField.SourceSubdivision
+                or RegisterListSortField.RecipientSubdivision)
+        {
+            throw new ArgumentException(
+                "Параметры сортировки регистра указаны неверно.",
+                nameof(sortBy));
+        }
+
         var query = DetailsQuery();
 
         if (subdivisionId is int subdivision)
@@ -35,9 +48,10 @@ public class SubdivisionCharacteristicRegisterService
 
         if (asOfDate is null)
         {
-            var history = await query
-                .OrderByDescending(x => x.EffectiveDate)
-                .ThenByDescending(x => x.Id)
+            var orderedQuery = OrderQuery(query, sortBy, sortDirection);
+            var history = await (sortDirection == DocumentSortDirection.Ascending
+                    ? orderedQuery.ThenBy(x => x.Id)
+                    : orderedQuery.ThenByDescending(x => x.Id))
                 .ToListAsync(cancellationToken);
 
             return history.Select(MapToDto).ToList();
@@ -49,14 +63,48 @@ public class SubdivisionCharacteristicRegisterService
             .ThenByDescending(x => x.Id)
             .ToListAsync(cancellationToken);
 
-        var effectiveEntries = entries
+        var effectiveEntries = OrderEntries(entries
             .GroupBy(x => new { x.SubdivisionId, x.CharacteristicId })
             .Select(group => group.First())
-            .OrderBy(x => x.Subdivision.Name)
-            .ThenBy(x => x.Characteristic.Name)
-            .ToList();
+            .ToList(), sortBy, sortDirection);
 
         return effectiveEntries.Select(MapToDto).ToList();
+    }
+
+    private static IOrderedQueryable<SubdivisionCharacteristicRegisterEntry> OrderQuery(
+        IQueryable<SubdivisionCharacteristicRegisterEntry> query,
+        RegisterListSortField sortBy,
+        DocumentSortDirection sortDirection) =>
+        sortBy switch
+        {
+            RegisterListSortField.Date => sortDirection == DocumentSortDirection.Ascending
+                ? query.OrderBy(x => x.EffectiveDate)
+                : query.OrderByDescending(x => x.EffectiveDate),
+            RegisterListSortField.Subdivision => sortDirection == DocumentSortDirection.Ascending
+                ? query.OrderBy(x => x.Subdivision.Name)
+                : query.OrderByDescending(x => x.Subdivision.Name),
+            _ => throw new ArgumentOutOfRangeException(nameof(sortBy))
+        };
+
+    private static List<SubdivisionCharacteristicRegisterEntry> OrderEntries(
+        List<SubdivisionCharacteristicRegisterEntry> entries,
+        RegisterListSortField sortBy,
+        DocumentSortDirection sortDirection)
+    {
+        var ordered = sortBy switch
+        {
+            RegisterListSortField.Date => sortDirection == DocumentSortDirection.Ascending
+                ? entries.OrderBy(x => x.EffectiveDate)
+                : entries.OrderByDescending(x => x.EffectiveDate),
+            RegisterListSortField.Subdivision => sortDirection == DocumentSortDirection.Ascending
+                ? entries.OrderBy(x => x.Subdivision.Name)
+                : entries.OrderByDescending(x => x.Subdivision.Name),
+            _ => throw new ArgumentOutOfRangeException(nameof(sortBy))
+        };
+        return (sortDirection == DocumentSortDirection.Ascending
+                ? ordered.ThenBy(x => x.Id)
+                : ordered.ThenByDescending(x => x.Id))
+            .ToList();
     }
 
     public async Task<SubdivisionCharacteristicRegisterEntryDto?> GetByIdAsync(

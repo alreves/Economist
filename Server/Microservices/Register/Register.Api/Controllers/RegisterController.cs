@@ -1,3 +1,4 @@
+using Economist.Documents;
 using Microsoft.AspNetCore.Mvc;
 using Register.Api.Services;
 
@@ -19,19 +20,30 @@ public class RegisterController : ControllerBase
         [FromQuery] int year,
         [FromQuery] int month,
         [FromQuery] int? subdivisionId,
-        CancellationToken cancellationToken)
+        [FromQuery] RegisterListSortField sortBy = RegisterListSortField.Date,
+        [FromQuery] DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
+        CancellationToken cancellationToken = default)
     {
         if (year is < 2000 or > 2100 || month is < 1 or > 12)
         {
             return BadRequest(new { error = "Некорректный период." });
         }
 
-        var entries = await _service.GetByMonthAsync(
-            year,
-            month,
-            subdivisionId,
-            cancellationToken);
-        return Ok(entries);
+        try
+        {
+            var entries = await _service.GetByMonthAsync(
+                year,
+                month,
+                subdivisionId,
+                sortBy,
+                sortDirection,
+                cancellationToken);
+            return Ok(entries);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
     }
 
     [HttpGet("entries/{id:int}")]

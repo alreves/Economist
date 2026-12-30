@@ -47,6 +47,8 @@ public sealed class UiWorkspacesController : ControllerBase
         [FromQuery] bool history = false,
         [FromQuery] DocumentListSortField sortBy = DocumentListSortField.Date,
         [FromQuery] DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
+        [FromQuery] RegisterListSortField registerSortBy = RegisterListSortField.Date,
+        [FromQuery] DocumentSortDirection registerSortDirection = DocumentSortDirection.Descending,
         CancellationToken cancellationToken = default)
     {
         if (sortBy == DocumentListSortField.Subdivision)
@@ -74,6 +76,8 @@ public sealed class UiWorkspacesController : ControllerBase
             history ? null : asOfDate ?? DateOnly.FromDateTime(DateTime.UtcNow),
             subdivisionId,
             characteristicId,
+            registerSortBy,
+            registerSortDirection,
             cancellationToken);
         return Ok(new
         {

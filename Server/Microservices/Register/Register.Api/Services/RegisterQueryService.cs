@@ -20,8 +20,19 @@ public class RegisterQueryService
         int year,
         int month,
         int? subdivisionId,
-        CancellationToken cancellationToken)
+        RegisterListSortField sortBy = RegisterListSortField.Date,
+        DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
+        CancellationToken cancellationToken = default)
     {
+        if (!Enum.IsDefined(sortBy)
+            || !Enum.IsDefined(sortDirection)
+            || sortBy == RegisterListSortField.RecipientSubdivision)
+        {
+            throw new ArgumentException(
+                "Параметры сортировки регистра указаны неверно.",
+                nameof(sortBy));
+        }
+
         var start = new DateOnly(year, month, 1);
         var end = start.AddMonths(1);
         var query = _dbContext.Entries
@@ -32,9 +43,22 @@ public class RegisterQueryService
             query = query.Where(x => x.SubdivisionId == subdivision);
         }
 
-        var entries = await query
-            .OrderByDescending(x => x.OperationDate)
-            .ThenByDescending(x => x.Id)
+        var ordered = sortBy switch
+        {
+            RegisterListSortField.Date => sortDirection == DocumentSortDirection.Ascending
+                ? query.OrderBy(x => x.OperationDate)
+                : query.OrderByDescending(x => x.OperationDate),
+            RegisterListSortField.Subdivision => sortDirection == DocumentSortDirection.Ascending
+                ? query.OrderBy(x => x.SubdivisionName)
+                : query.OrderByDescending(x => x.SubdivisionName),
+            RegisterListSortField.SourceSubdivision => sortDirection == DocumentSortDirection.Ascending
+                ? query.OrderBy(x => x.SourceSubdivisionName)
+                : query.OrderByDescending(x => x.SourceSubdivisionName),
+            _ => throw new ArgumentOutOfRangeException(nameof(sortBy))
+        };
+        var entries = await (sortDirection == DocumentSortDirection.Ascending
+                ? ordered.ThenBy(x => x.Id)
+                : ordered.ThenByDescending(x => x.Id))
             .ToListAsync(cancellationToken);
 
         return entries.Select(MapToDto).ToList();

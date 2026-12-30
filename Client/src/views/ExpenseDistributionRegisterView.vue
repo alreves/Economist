@@ -1,5 +1,6 @@
 <script setup>
 import { onMounted, ref } from 'vue'
+import SortableTableHeader from '../components/SortableTableHeader.vue'
 import { uiWorkspacesApi } from '../api/uiWorkspaces'
 
 function localDateString(date = new Date()) {
@@ -14,6 +15,8 @@ function currentMonth() {
 }
 
 const selectedMonth = ref(currentMonth())
+const sortBy = ref('Date')
+const sortDirection = ref('Descending')
 const entries = ref([])
 const loading = ref(false)
 const error = ref('')
@@ -23,13 +26,24 @@ async function loadWorkspace() {
   error.value = ''
   try {
     const [year, month] = selectedMonth.value.split('-').map(Number)
-    const workspace = await uiWorkspacesApi.getExpenseDistributionRegister(year, month)
+    const workspace = await uiWorkspacesApi.getExpenseDistributionRegister(
+      year,
+      month,
+      sortBy.value,
+      sortDirection.value,
+    )
     entries.value = workspace.entries
   } catch (e) {
     error.value = e.message
   } finally {
     loading.value = false
   }
+}
+
+function changeSort({ field, direction }) {
+  sortBy.value = field
+  sortDirection.value = direction
+  return loadWorkspace()
 }
 
 onMounted(loadWorkspace)
@@ -61,8 +75,24 @@ onMounted(loadWorkspace)
       <table v-else-if="entries.length">
         <thead>
           <tr>
-            <th>Источник</th>
-            <th>Приёмник</th>
+            <th>
+              <SortableTableHeader
+                field="SourceSubdivision"
+                label="Источник"
+                :sort-by="sortBy"
+                :sort-direction="sortDirection"
+                @sort="changeSort"
+              />
+            </th>
+            <th>
+              <SortableTableHeader
+                field="RecipientSubdivision"
+                label="Приёмник"
+                :sort-by="sortBy"
+                :sort-direction="sortDirection"
+                @sort="changeSort"
+              />
+            </th>
             <th>Уровень</th>
           </tr>
         </thead>

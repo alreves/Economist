@@ -22,6 +22,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\..\Shared\Economist.Documents\Economist.Documents.csproj" />
     <ProjectReference Include="..\..\..\Shared\Economist.Messaging\Economist.Messaging.csproj" />
     <ProjectReference Include="..\ActualServiceQuantitiesRegister.DataAccess\ActualServiceQuantitiesRegister.DataAccess.csproj" />
   </ItemGroup>
