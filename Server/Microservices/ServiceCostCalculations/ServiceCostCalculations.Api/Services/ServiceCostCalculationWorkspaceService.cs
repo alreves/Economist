@@ -39,6 +39,10 @@ public sealed class ServiceCostCalculationWorkspaceService
                 return null;
             }
 
+            var stages = await _documentService.GetExecutionStagesAsync(
+                id.Value,
+                cancellationToken);
+
             return new ServiceCostCalculationDocumentFormDto
             {
                 Id = details.Id,
@@ -47,7 +51,8 @@ public sealed class ServiceCostCalculationWorkspaceService
                 CreatedBy = details.CreatedBy,
                 UpdatedBy = details.UpdatedBy,
                 StatusId = details.StatusId,
-                StatusName = details.StatusName
+                StatusName = details.StatusName,
+                ExecutionStages = stages
             };
         }
 

@@ -66,6 +66,38 @@ public sealed class ServiceCostCalculationDocumentService
         return document is null ? null : MapToDto(document);
     }
 
+    public async Task<IReadOnlyList<ServiceCostCalculationExecutionStageDto>>
+        GetExecutionStagesAsync(
+            ulong id,
+            CancellationToken cancellationToken = default) =>
+        await _dbContext.ServiceCostCalculationExecutionStages
+            .AsNoTracking()
+            .Where(x => x.ServiceCostCalculationDocumentId == id)
+            .OrderByDescending(x => x.StartedAtUtc)
+            .ThenByDescending(x => x.Id)
+            .Select(x => new ServiceCostCalculationExecutionStageDto
+            {
+                Id = x.Id,
+                CommandId = x.CommandId.ToString(),
+                StageCode = x.StageCode,
+                StageName = x.StageName,
+                StatusId = (int)x.Status,
+                StatusName = x.Status == ServiceCostCalculationStageStatus.Running
+                    ? "Выполняется"
+                    : x.Status == ServiceCostCalculationStageStatus.Completed
+                        ? "Завершён"
+                        : "Ошибка",
+                Message = x.Message,
+                ErrorMessage = x.ErrorMessage,
+                Attempts = x.Attempts,
+                FailureCount = x.FailureCount,
+                StartedAtUtc = x.StartedAtUtc,
+                CompletedAtUtc = x.CompletedAtUtc,
+                ErrorOccurredAtUtc = x.ErrorOccurredAtUtc,
+                LastUpdatedAtUtc = x.LastUpdatedAtUtc
+            })
+            .ToListAsync(cancellationToken);
+
     public async Task<ServiceCostCalculationDocumentDto> CreateAsync(
         SaveServiceCostCalculationDocumentDto model,
         CancellationToken cancellationToken = default,

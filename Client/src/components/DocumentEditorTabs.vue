@@ -14,6 +14,10 @@ const props = defineProps({
     type: String,
     default: null,
   },
+  extraTabLabel: {
+    type: String,
+    default: '',
+  },
 })
 
 const activeTab = ref('document')
@@ -44,6 +48,18 @@ watch(
         Документ
       </button>
       <button
+        v-if="$slots.extra && extraTabLabel"
+        type="button"
+        role="tab"
+        class="editor-tab"
+        :class="{ active: activeTab === 'extra' }"
+        :aria-selected="activeTab === 'extra'"
+        aria-controls="document-editor-tab-panel"
+        @click="activeTab = 'extra'"
+      >
+        {{ extraTabLabel }}
+      </button>
+      <button
         type="button"
         role="tab"
         class="editor-tab"
@@ -62,6 +78,8 @@ watch(
       role="tabpanel"
     >
       <slot v-if="activeTab === 'document'" />
+
+      <slot v-else-if="activeTab === 'extra'" name="extra" />
 
       <dl v-else class="technical-data">
         <div class="technical-row">

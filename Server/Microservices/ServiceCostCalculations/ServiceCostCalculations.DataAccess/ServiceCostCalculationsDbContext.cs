@@ -18,6 +18,9 @@ public class ServiceCostCalculationsDbContext : DbContext, IOutboxDbContext
     public DbSet<ExpenseDistributionHierarchyRegisterEntry> ExpenseDistributionHierarchyRegisterEntries =>
         Set<ExpenseDistributionHierarchyRegisterEntry>();
 
+    public DbSet<ServiceCostCalculationExecutionStage> ServiceCostCalculationExecutionStages =>
+        Set<ServiceCostCalculationExecutionStage>();
+
     public DbSet<DocumentIdSequence> DocumentIdSequences => Set<DocumentIdSequence>();
 
     public DbSet<DocumentNumberSequence> DocumentNumberSequences => Set<DocumentNumberSequence>();
@@ -72,6 +75,39 @@ public class ServiceCostCalculationsDbContext : DbContext, IOutboxDbContext
                 x.ParentSubdivisionId,
                 x.SubdivisionId
             });
+        });
+
+        modelBuilder.Entity<ServiceCostCalculationExecutionStage>(entity =>
+        {
+            entity.ToTable("ServiceCostCalculationExecutionStages");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.ServiceCostCalculationDocumentId)
+                .HasColumnType("numeric(20,0)");
+            entity.Property(x => x.StageCode).IsRequired().HasMaxLength(50);
+            entity.Property(x => x.StageName).IsRequired().HasMaxLength(200);
+            entity.Property(x => x.Status).HasConversion<int>();
+            entity.Property(x => x.Message).HasMaxLength(4000);
+            entity.Property(x => x.ErrorMessage).HasMaxLength(4000);
+            entity.Property(x => x.Attempts).HasDefaultValue(1);
+            entity.HasOne(x => x.Document)
+                .WithMany()
+                .HasForeignKey(x => x.ServiceCostCalculationDocumentId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(x => new
+                {
+                    x.ServiceCostCalculationDocumentId,
+                    x.CommandId,
+                    x.StageCode
+                })
+                .IsUnique()
+                .HasDatabaseName(
+                    "UX_ServiceCostCalculationExecutionStages_DocumentCommandStage");
+            entity.HasIndex(x => new
+            {
+                x.ServiceCostCalculationDocumentId,
+                x.StartedAtUtc
+            }).HasDatabaseName(
+                "IX_ServiceCostCalculationExecutionStages_DocumentStartedAt");
         });
 
         modelBuilder.Entity<DocumentIdSequence>(entity =>

@@ -16,7 +16,7 @@ partial class ServiceCostCalculationsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261229115334_AddExpenseDistributionHierarchyRegister";
+    public override string LastMigrationId => "20261230103946_AddServiceCostCalculationExecutionStages";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -229,6 +229,73 @@ partial class ServiceCostCalculationsDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("ServiceCostCalculations.DataAccess.Entities.ServiceCostCalculationExecutionStage", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<int>("Attempts")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(1);
+
+                b.Property<Guid>("CommandId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime?>("CompletedAtUtc")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("ErrorMessage")
+                    .HasMaxLength(4000)
+                    .HasColumnType("character varying(4000)");
+
+                b.Property<DateTime?>("ErrorOccurredAtUtc")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("FailureCount")
+                    .HasColumnType("integer");
+
+                b.Property<DateTime>("LastUpdatedAtUtc")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Message")
+                    .HasMaxLength(4000)
+                    .HasColumnType("character varying(4000)");
+
+                b.Property<decimal>("ServiceCostCalculationDocumentId")
+                    .HasColumnType("numeric(20,0)");
+
+                b.Property<string>("StageCode")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)");
+
+                b.Property<string>("StageName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.Property<DateTime>("StartedAtUtc")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("Status")
+                    .HasColumnType("integer");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ServiceCostCalculationDocumentId", "StartedAtUtc")
+                    .HasDatabaseName("IX_ServiceCostCalculationExecutionStages_DocumentStartedAt");
+
+                b.HasIndex("ServiceCostCalculationDocumentId", "CommandId", "StageCode")
+                    .IsUnique()
+                    .HasDatabaseName("UX_ServiceCostCalculationExecutionStages_DocumentCommandStage");
+
+                b.ToTable("ServiceCostCalculationExecutionStages");
+            });
+
         modelBuilder.Entity("ServiceCostCalculations.DataAccess.Entities.ExpenseDistributionHierarchyRegisterEntry", b =>
             {
                 b.HasOne("ServiceCostCalculations.DataAccess.Entities.ServiceCostCalculationDocument", "ServiceCostCalculationDocument")
@@ -238,6 +305,17 @@ partial class ServiceCostCalculationsDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("ServiceCostCalculationDocument");
+            });
+
+        modelBuilder.Entity("ServiceCostCalculations.DataAccess.Entities.ServiceCostCalculationExecutionStage", b =>
+            {
+                b.HasOne("ServiceCostCalculations.DataAccess.Entities.ServiceCostCalculationDocument", "Document")
+                    .WithMany()
+                    .HasForeignKey("ServiceCostCalculationDocumentId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Document");
             });
 #pragma warning restore 612, 618
     }

@@ -8,10 +8,19 @@ import { uiWorkspacesApi } from '../api/uiWorkspaces'
 const HierarchyGraph = defineAsyncComponent(
   () => import('../components/HierarchyGraph.vue'),
 )
+const STAGE_ORDER = ['prepare', 'hierarchy', 'calculation', 'register']
 
 const periodFormatter = new Intl.DateTimeFormat('ru-RU', {
   month: 'long',
   year: 'numeric',
+})
+const stageDateFormatter = new Intl.DateTimeFormat('ru-RU', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
 })
 
 function localDateString(date = new Date()) {
@@ -33,6 +42,16 @@ function monthParts() {
 function formatPeriod(value) {
   const [year, month] = value.split('-').map(Number)
   return periodFormatter.format(new Date(year, month - 1, 1))
+}
+
+function formatStageDate(value) {
+  return value ? stageDateFormatter.format(new Date(value)) : '—'
+}
+
+function stageStatusClass(statusId) {
+  if (statusId === 2) return 'status-processed'
+  if (statusId === 3) return 'stage-failed'
+  return 'status-progress'
 }
 
 function statusClass(name) {
@@ -57,6 +76,7 @@ const form = reactive({
   createdBy: '',
   updatedBy: '',
   statusName: '',
+  stages: [],
 })
 let formRequestId = 0
 let processingPollTimer = null
@@ -101,6 +121,43 @@ const documentIsProcessed = computed(
 )
 const formIsProcessing = computed(() => form.statusName === 'В обработке')
 const formIsProcessed = computed(() => form.statusName === 'Обработан')
+const stageLogGroups = computed(() => {
+  const groups = new Map()
+  for (const stage of form.stages) {
+    const key = stage.commandId || `legacy-${stage.id}`
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key).push(stage)
+  }
+
+  const runs = [...groups.entries()]
+    .map(([commandId, stages]) => {
+      const orderedStages = [...stages].sort((left, right) => {
+        const leftIndex = STAGE_ORDER.indexOf(left.stageCode)
+        const rightIndex = STAGE_ORDER.indexOf(right.stageCode)
+        return leftIndex - rightIndex || left.id - right.id
+      })
+      const timestamps = orderedStages
+        .map((stage) => new Date(stage.startedAtUtc).getTime())
+        .filter(Number.isFinite)
+      const startedAtUtc = new Date(
+        timestamps.length ? Math.min(...timestamps) : Date.now(),
+      ).toISOString()
+      const statusId = orderedStages.some((stage) => stage.statusId === 1)
+        ? 1
+        : orderedStages.some((stage) => stage.statusId === 3)
+          ? 3
+          : 2
+      const statusName =
+        statusId === 1 ? 'Выполняется' : statusId === 3 ? 'Ошибка' : 'Завершён'
+      return { commandId, startedAtUtc, statusId, statusName, stages: orderedStages }
+    })
+    .sort((left, right) => new Date(right.startedAtUtc) - new Date(left.startedAtUtc))
+
+  return runs.map((run, index) => ({
+    ...run,
+    number: runs.length - index,
+  }))
+})
 const processActionTitle = computed(() =>
   documentIsProcessing.value
     ? 'Обработка уже запущена'
@@ -152,6 +209,7 @@ async function openForm(documentId, periodMonth = null) {
   editingId.value = documentId
   editingNumber.value = ''
   form.statusName = ''
+  form.stages = []
   formError.value = ''
   formLoading.value = true
   showForm.value = true
@@ -164,6 +222,7 @@ async function openForm(documentId, periodMonth = null) {
     form.createdBy = data.createdBy ?? ''
     form.updatedBy = data.updatedBy ?? ''
     form.statusName = data.statusName
+    form.stages = data.executionStages ?? []
   } catch (e) {
     if (requestId === formRequestId) {
       formError.value = e.message
@@ -183,6 +242,7 @@ function closeForm() {
   form.createdBy = ''
   form.updatedBy = ''
   form.statusName = ''
+  form.stages = []
   formError.value = ''
   formLoading.value = false
 }
@@ -316,6 +376,7 @@ async function refreshProcessingState() {
       const data = await uiWorkspacesApi.getServiceCostCalculationForm(editingId.value)
       if (data) {
         form.statusName = data.statusName
+        form.stages = data.executionStages ?? []
       }
     }
   } catch (e) {
@@ -525,6 +586,7 @@ onBeforeUnmount(stopProcessingPolling)
               :document-id="editingId"
               :created-by="form.createdBy"
               :updated-by="form.updatedBy"
+              extra-tab-label="Журнал расчёта"
             >
               <div class="document-fields">
                 <div class="form-field">
@@ -560,6 +622,69 @@ onBeforeUnmount(stopProcessingPolling)
                   <button type="button" :disabled="forming" @click="closeForm">Отмена</button>
                 </div>
               </div>
+
+              <template #extra>
+                <div v-if="stageLogGroups.length" class="stage-log">
+                  <article
+                    v-for="run in stageLogGroups"
+                    :key="run.commandId"
+                    class="stage-run"
+                  >
+                    <header class="stage-run-header">
+                      <div class="stage-run-title">
+                        <strong>Запуск {{ run.number }}</strong>
+                        <span>{{ formatStageDate(run.startedAtUtc) }}</span>
+                      </div>
+                      <span
+                        class="status-badge"
+                        :class="stageStatusClass(run.statusId)"
+                      >
+                        {{ run.statusName }}
+                      </span>
+                    </header>
+                    <div class="stage-run-body">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>Этап</th>
+                            <th>Статус</th>
+                            <th>Начало</th>
+                            <th>Завершение</th>
+                            <th class="attempts-cell">Попытки</th>
+                            <th>Результат</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr v-for="stage in run.stages" :key="stage.id">
+                            <td class="stage-name">{{ stage.stageName }}</td>
+                            <td>
+                              <span
+                                class="status-badge"
+                                :class="stageStatusClass(stage.statusId)"
+                              >
+                                {{ stage.statusName }}
+                              </span>
+                            </td>
+                            <td class="nowrap">{{ formatStageDate(stage.startedAtUtc) }}</td>
+                            <td class="nowrap">{{ formatStageDate(stage.completedAtUtc) }}</td>
+                            <td class="attempts-cell">{{ stage.attempts }}</td>
+                            <td>
+                              <div v-if="stage.message">{{ stage.message }}</div>
+                              <div v-if="stage.errorMessage" class="stage-error">
+                                Ошибка<span v-if="stage.failureCount > 1">
+                                  ({{ stage.failureCount }} раз)</span>: {{ stage.errorMessage }}
+                              </div>
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </article>
+                </div>
+                <p v-else class="muted stage-log-empty">
+                  Для документа ещё нет записей о выполнении этапов расчёта.
+                </p>
+              </template>
             </DocumentEditorTabs>
           </form>
         </div>
@@ -667,6 +792,105 @@ onBeforeUnmount(stopProcessingPolling)
 .status-processed {
   background: #dcfce7;
   color: #166534;
+}
+
+.stage-failed {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.stage-log {
+  display: grid;
+  gap: 12px;
+}
+
+.stage-run {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+}
+
+.stage-run-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border);
+  background: #f8fafc;
+}
+
+.stage-run-title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+.stage-run-title strong {
+  font-size: 0.86rem;
+}
+
+.stage-run-title span {
+  color: var(--muted);
+  font-size: 0.74rem;
+}
+
+.stage-run-body {
+  overflow-x: auto;
+}
+
+.stage-log table {
+  width: 100%;
+  min-width: 760px;
+  border-collapse: collapse;
+}
+
+.stage-log th,
+.stage-log td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.stage-log th {
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.stage-log td {
+  font-size: 0.8rem;
+}
+
+.stage-log tr:last-child td {
+  border-bottom: 0;
+}
+
+.stage-name {
+  min-width: 180px;
+  font-weight: 600;
+}
+
+.attempts-cell {
+  text-align: center !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.stage-error {
+  margin-top: 4px;
+  padding: 5px 7px;
+  border: 1px solid #fecaca;
+  border-radius: 5px;
+  background: #fef2f2;
+  color: #991b1b;
+  overflow-wrap: anywhere;
+}
+
+.stage-log-empty {
+  margin: 0;
 }
 
 .action-column {

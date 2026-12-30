@@ -253,6 +253,12 @@ The `Auth` server is a standalone OpenIddict authorization server:
   calculation service, writes the resulting register lines and the
   `3 — Обработан` status to its outbox and database in one transaction. A
   repeated start is blocked while status is already `2`.
+- Each processing command records its execution stages in
+  `ServiceCostCalculationExecutionStages`: preparation, hierarchy building,
+  indirect-cost calculation and register result creation. Retries update the
+  same stage with an incremented attempt count, while failure count and the last
+  error remain available. The document edit popup exposes this history on the
+  separate `Журнал расчёта` tab and refreshes it while processing is in progress.
 - A processed document can be cancelled asynchronously from the undo action.
   Cancellation has its own KafkaFlow command consumer on
   `economist.service-cost-calculations.cancellations.v1` and its own processor.

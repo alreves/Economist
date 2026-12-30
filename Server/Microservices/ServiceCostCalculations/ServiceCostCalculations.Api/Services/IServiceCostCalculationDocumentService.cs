@@ -13,6 +13,10 @@ public interface IServiceCostCalculationDocumentService
         ulong id,
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<ServiceCostCalculationExecutionStageDto>> GetExecutionStagesAsync(
+        ulong id,
+        CancellationToken cancellationToken = default);
+
     Task<ServiceCostCalculationDocumentDto> CreateAsync(
         SaveServiceCostCalculationDocumentDto model,
         CancellationToken cancellationToken = default,

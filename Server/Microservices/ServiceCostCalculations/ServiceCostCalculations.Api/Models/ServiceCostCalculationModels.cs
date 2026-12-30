@@ -111,6 +111,8 @@ public class ServiceCostCalculationDocumentFormDto
     public int StatusId { get; set; }
 
     public string StatusName { get; set; } = string.Empty;
+
+    public IReadOnlyList<ServiceCostCalculationExecutionStageDto> ExecutionStages { get; set; } = [];
 }
 public class ServiceCostCalculationsWorkspaceDto
 {
@@ -128,3 +130,34 @@ public class ServiceCostCalculationProcessingResultDto
 }
 
 public sealed record DocumentNumberAllocation(string Number, int Year);
+
+public sealed class ServiceCostCalculationExecutionStageDto
+{
+    public long Id { get; set; }
+
+    public string CommandId { get; set; } = string.Empty;
+
+    public string StageCode { get; set; } = string.Empty;
+
+    public string StageName { get; set; } = string.Empty;
+
+    public int StatusId { get; set; }
+
+    public string StatusName { get; set; } = string.Empty;
+
+    public string? Message { get; set; }
+
+    public string? ErrorMessage { get; set; }
+
+    public int Attempts { get; set; }
+
+    public int FailureCount { get; set; }
+
+    public DateTime StartedAtUtc { get; set; }
+
+    public DateTime? CompletedAtUtc { get; set; }
+
+    public DateTime? ErrorOccurredAtUtc { get; set; }
+
+    public DateTime LastUpdatedAtUtc { get; set; }
+}

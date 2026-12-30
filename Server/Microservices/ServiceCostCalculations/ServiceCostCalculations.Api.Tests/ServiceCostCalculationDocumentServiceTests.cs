@@ -93,6 +93,7 @@ public class ServiceCostCalculationDocumentServiceTests : IDisposable
         Assert.NotNull(form);
         Assert.Equal("Анна Смирнова", form!.CreatedBy);
         Assert.Equal(1, form.StatusId);
+        Assert.Empty(form.ExecutionStages);
         Assert.Equal("Новый", form.StatusName);
         Assert.NotNull(createForm);
         Assert.Equal(new DateOnly(2027, 1, 1), createForm!.PeriodMonth);
@@ -218,6 +219,60 @@ public class ServiceCostCalculationDocumentServiceTests : IDisposable
         Assert.Equal(10, line.SourceSubdivisionId);
         Assert.Equal("Source", line.SourceSubdivisionName);
         Assert.Equal(2, await _dbContext.OutboxMessages.CountAsync());
+        var stages = await _dbContext.ServiceCostCalculationExecutionStages
+            .Where(x => x.ServiceCostCalculationDocumentId == created.Id)
+            .OrderBy(x => x.Id)
+            .ToListAsync();
+        Assert.Equal(4, stages.Count);
+        Assert.Equal(
+            ["prepare", "hierarchy", "calculation", "register"],
+            stages.Select(x => x.StageCode).ToArray());
+        Assert.All(stages, stage =>
+        {
+            Assert.Equal(ServiceCostCalculationStageStatus.Completed, stage.Status);
+            Assert.Equal(1, stage.Attempts);
+            Assert.Equal(0, stage.FailureCount);
+            Assert.Null(stage.ErrorMessage);
+            Assert.NotNull(stage.Message);
+        });
+    }
+
+    [Fact]
+    public async Task ProcessingHandler_RecordsFailedStageAndRetryAttempts()
+    {
+        var created = await _service.CreateAsync(
+            new SaveServiceCostCalculationDocumentDto
+            {
+                PeriodMonth = new DateOnly(2026, 12, 1)
+            });
+        var command = await QueueProcessingAsync(created.Id);
+        var calculator = new FakeCalculator(
+            [],
+            new InvalidOperationException("Ошибка тестового расчёта"));
+        var processor = new ServiceCostCalculationProcessor(
+            _dbContext,
+            new FakeHierarchyBuilder(),
+            calculator,
+            NullLogger<ServiceCostCalculationProcessor>.Instance);
+
+        var first = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => processor.ProcessAsync(command));
+        var second = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => processor.ProcessAsync(command));
+
+        Assert.Equal("Ошибка тестового расчёта", first.Message);
+        Assert.Equal("Ошибка тестового расчёта", second.Message);
+        var stages = await _service.GetExecutionStagesAsync(created.Id);
+        var failed = Assert.Single(stages, x => x.StageCode == "calculation");
+        Assert.Equal((int)ServiceCostCalculationStageStatus.Failed, failed.StatusId);
+        Assert.Equal(2, failed.Attempts);
+        Assert.Equal(2, failed.FailureCount);
+        Assert.Contains("Ошибка тестового расчёта", failed.ErrorMessage);
+        Assert.NotNull(failed.ErrorOccurredAtUtc);
+        var form = await new ServiceCostCalculationWorkspaceService(_service)
+            .GetFormAsync(created.Id, null);
+        Assert.NotNull(form);
+        Assert.Contains(form!.ExecutionStages, x => x.StageCode == "calculation");
     }
 
     [Fact]
@@ -386,17 +441,23 @@ public class ServiceCostCalculationDocumentServiceTests : IDisposable
     private sealed class FakeCalculator : IServiceCostCalculationCalculator
     {
         private readonly IReadOnlyList<RegisterDocumentLine> _lines;
+        private readonly Exception? _exception;
 
-        public FakeCalculator(IReadOnlyList<RegisterDocumentLine> lines)
+        public FakeCalculator(
+            IReadOnlyList<RegisterDocumentLine> lines,
+            Exception? exception = null)
         {
             _lines = lines;
+            _exception = exception;
         }
 
         public Task<IReadOnlyList<RegisterDocumentLine>> CalculateAsync(
             ulong documentId,
             DateOnly periodMonth,
             CancellationToken cancellationToken = default) =>
-            Task.FromResult(_lines);
+            _exception is null
+                ? Task.FromResult(_lines)
+                : Task.FromException<IReadOnlyList<RegisterDocumentLine>>(_exception);
     }
 
     private sealed class FakeHierarchyBuilder : IServiceCostCalculationHierarchyBuilder
