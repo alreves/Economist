@@ -6,6 +6,8 @@ public sealed class RegisterCalculationEntryDto
 
     public string SourceDocumentId { get; set; } = "0";
 
+    public string SourceDocumentNumber { get; set; } = string.Empty;
+
     public int SubdivisionId { get; set; }
 
     public string SubdivisionName { get; set; } = string.Empty;
@@ -23,4 +25,6 @@ public sealed class RegisterCalculationEntryDto
     public int IncomeExpenseKindId { get; set; }
 
     public decimal Amount { get; set; }
+
+    public DateOnly OperationDate { get; set; }
 }

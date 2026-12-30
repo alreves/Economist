@@ -11,6 +11,7 @@ import ActualServiceQuantitiesView from './views/ActualServiceQuantitiesView.vue
 import ActualServiceQuantitiesRegisterView from './views/ActualServiceQuantitiesRegisterView.vue'
 import ExpenseDistributionRegisterView from './views/ExpenseDistributionRegisterView.vue'
 import ServiceCostCalculationsView from './views/ServiceCostCalculationsView.vue'
+import FinancialReportsView from './views/FinancialReportsView.vue'
 import { isAuthenticated, redirectToLogin } from './auth/authStore'
 
 const routes = [
@@ -75,6 +76,12 @@ const routes = [
     name: 'service-cost-calculations',
     component: ServiceCostCalculationsView,
     meta: { title: 'Расчёт стоимости услуг' },
+  },
+  {
+    path: '/financial-reports',
+    name: 'financial-reports',
+    component: FinancialReportsView,
+    meta: { title: 'Финансовые отчёты' },
   },
   {
     path: '/conditionally-fixed-expenses',

@@ -8,6 +8,11 @@ const route = useRoute()
 
 const menuItems = [
   { to: '/', label: 'Главная', icon: 'fi-rr-dashboard' },
+  {
+    to: '/financial-reports',
+    label: 'Финансовые отчёты',
+    icon: 'fi-rr-chart-histogram',
+  },
 ]
 const organizationLinks = [
   { to: '/subdivisions', label: 'Подразделения', icon: 'fi-rr-building' },

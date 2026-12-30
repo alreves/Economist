@@ -14,6 +14,8 @@ const EXPENSE_DISTRIBUTION_REGISTER_WORKSPACES =
   '/expense-distribution-register-api/api/workspaces'
 const SERVICE_COST_CALCULATIONS_WORKSPACES =
   '/service-cost-calculations-api/api/workspaces'
+const FINANCIAL_REPORTS_WORKSPACES =
+  '/financial-reports-api/api/workspaces'
 
 async function get(baseUrl, path, params = {}) {
   const query = new URLSearchParams()
@@ -196,6 +198,13 @@ export const uiWorkspacesApi = {
     return get(SERVICE_COST_CALCULATIONS_WORKSPACES, 'service-cost-calculations/form', {
       id,
       periodMonth,
+    })
+  },
+
+  getFinancialReports(year, month) {
+    return get(FINANCIAL_REPORTS_WORKSPACES, 'financial-reports', {
+      year,
+      month,
     })
   },
 

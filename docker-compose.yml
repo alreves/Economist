@@ -508,6 +508,39 @@ services:
     ports:
       - "8091:8080"
 
+  financial-reports:
+    build:
+      context: .
+      dockerfile: Server/Microservices/FinancialReports/FinancialReports.Api/Dockerfile
+    image: economist-financial-reports:dev
+    container_name: economist-financial-reports
+    restart: unless-stopped
+    depends_on:
+      auth:
+        condition: service_started
+      register:
+        condition: service_started
+      organization:
+        condition: service_started
+      actual-service-quantities:
+        condition: service_started
+      service-provision:
+        condition: service_started
+      expense-distribution-register:
+        condition: service_started
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      RegisterService__BaseUrl: "http://register:8080/"
+      OrganizationService__BaseUrl: "http://organization:8080/"
+      ActualServiceQuantitiesService__BaseUrl: "http://actual-service-quantities:8080/"
+      ServiceProvisionService__BaseUrl: "http://service-provision:8080/"
+      ExpenseDistributionRegisterService__BaseUrl: "http://expense-distribution-register:8080/"
+      Auth__Authority: "http://auth:8080"
+      Auth__Audience: "economist-api"
+      Auth__Issuer: "http://localhost:8090/"
+    ports:
+      - "8094:8080"
+
   income-expenses:
     build:
       context: .
@@ -602,6 +635,7 @@ services:
       - actual-service-quantities
       - actual-service-quantities-register
       - expense-distribution-register
+      - financial-reports
       - service-cost-calculations
       - income-expenses
       - user-settings

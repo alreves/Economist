@@ -1,0 +1,20 @@
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
+WORKDIR /app
+ENV ASPNETCORE_URLS=http://+:8080 DOTNET_RUNNING_IN_CONTAINER=true
+
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
+WORKDIR /src
+COPY Directory.Build.props Directory.Packages.props ./
+COPY Server/Economist.slnx Server/
+COPY Server/Shared/Economist.Documents/Economist.Documents.csproj Server/Shared/Economist.Documents/
+COPY Server/Microservices/FinancialReports/FinancialReports.Api/FinancialReports.Api.csproj Server/Microservices/FinancialReports/FinancialReports.Api/
+RUN dotnet restore Server/Microservices/FinancialReports/FinancialReports.Api/FinancialReports.Api.csproj
+COPY Server/Microservices/FinancialReports/FinancialReports.Api Server/Microservices/FinancialReports/FinancialReports.Api
+COPY Server/Shared/Economist.Documents Server/Shared/Economist.Documents
+RUN dotnet publish Server/Microservices/FinancialReports/FinancialReports.Api/FinancialReports.Api.csproj -c Release -o /app/publish /p:UseAppHost=false
+
+FROM runtime AS final
+WORKDIR /app
+COPY --from=build /app/publish .
+EXPOSE 8080
+ENTRYPOINT ["dotnet", "FinancialReports.Api.dll"]

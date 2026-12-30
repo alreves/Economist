@@ -20,6 +20,9 @@
   <Project Path="Microservices/ExpenseDistributionRegister/ExpenseDistributionRegister.DataAccess/ExpenseDistributionRegister.DataAccess.csproj" />
   <Project Path="Microservices/ExpenseDistributionRegister/ExpenseDistributionRegister.Api.Tests/ExpenseDistributionRegister.Api.Tests.csproj" />
 
+  <Project Path="Microservices/FinancialReports/FinancialReports.Api/FinancialReports.Api.csproj" />
+  <Project Path="Microservices/FinancialReports/FinancialReports.Api.Tests/FinancialReports.Api.Tests.csproj" />
+
   <Project Path="Microservices/ServiceCostCalculations/ServiceCostCalculations.Api/ServiceCostCalculations.Api.csproj" />
   <Project Path="Microservices/ServiceCostCalculations/ServiceCostCalculations.DataAccess/ServiceCostCalculations.DataAccess.csproj" />
   <Project Path="Microservices/ServiceCostCalculations/ServiceCostCalculations.Api.Tests/ServiceCostCalculations.Api.Tests.csproj" />

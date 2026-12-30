@@ -29,6 +29,7 @@ ASP.NET Core (.NET 11) microservices with EF Core + PostgreSQL, a separate OpenI
 - `ExpenseDistributionRegister.DataAccess` — EF Core model and migrations for the expense-distribution register database
 - `ServiceCostCalculations.Api` — monthly service-cost calculation document microservice
 - `ServiceCostCalculations.DataAccess` — EF Core model and migrations for the service-cost calculations database
+- `FinancialReports.Api` — read-only financial reporting microservice that combines owning services into ready report contracts
 - `Economist.Documents` — shared system-wide `DocumentType` enum and document ID codec
 - `Economist.Outbox` — shared transactional outbox entity, EF configuration, relay and DI registration
 - `Economist.Messaging` — shared integration-event contracts and Kafka topic names
@@ -43,6 +44,7 @@ ASP.NET Core (.NET 11) microservices with EF Core + PostgreSQL, a separate OpenI
 - `ActualServiceQuantitiesRegister.Api.Tests` — asynchronous actual-service register projection and workspace tests
 - `ExpenseDistributionRegister.Api.Tests` — source-recipient contribution and deduplication tests
 - `ServiceCostCalculations.Api.Tests` — monthly cost-calculation document tests
+- `FinancialReports.Api.Tests` — group rollups, transfers, article calculation, dynamics and quality-control tests
 - `IncomeExpenses.Api.Tests` — income/expense document, outbox and ready form tests
 - `Economist.slnx` — solution file
 - `Client/` — Vue 3 + Vite web UI (subdivisions, income/expense articles and monthly records), using `@flaticon/flaticon-uicons` regular-rounded icons
@@ -296,6 +298,40 @@ The `Auth` server is a standalone OpenIddict authorization server:
   expenses, uncovered remainder, reversal, financial result and outgoing
   transfers by recipient.
 
+## Financial reports
+
+- `FinancialReports.Api` is a read-only microservice without a database. The
+  UI calls its single public workspace endpoint through
+  `/financial-reports-api/api/workspaces/financial-reports`; the browser does
+  not gather data from other services.
+- The report workspace is loaded for one calendar month in one request. The
+  service calls the internal APIs of `Register.Api`, `Organization.Api`,
+  `ActualServiceQuantities.Api`, `ServiceProvision.Api` and
+  `ExpenseDistributionRegister.Api`, forwarding the current user token, and
+  returns one ready-to-render DTO.
+- `Register.Api` exposes an internal yearly register query so month-over-month
+  dynamics and year-to-date results are calculated without twelve browser or
+  service requests. Register rows also expose their operation date, source
+  document number and document type for the detailed distribution report.
+- The page at `/financial-reports` contains seven server-calculated tabs:
+  financial result by subdivision and group; incoming/outgoing distribution;
+  calculation by article; monthly dynamics; inter-subdivision transfers;
+  actual services; and calculation-data quality control.
+- Rows follow the subdivision hierarchy returned by the organization service.
+  A group rolls up all descendant subdivisions, while system totals are summed
+  from direct rows only, so group rows never cause double counting.
+- `Expenses = own + indirect`; indirect reversals remain negative and reduce
+  the total. `Financial result = income - expenses`, and profitability is
+  calculated on the backend when income is positive.
+- Transfers within one immediate organization group are marked separately
+  from transfers between groups. Actual services and indirect transfers are
+  aggregated by source, recipient and service/article on the backend.
+- Quality control reports uncovered expenses without recipients, missing
+  actual services for the selected distribution method, actual services
+  without a service-provision document, distribution links without register
+  transfers, incomplete hierarchy levels, missing hierarchy nodes and missing
+  effective subdivision characteristics.
+
 ## Conditionally fixed expenses
 
 - A `ConditionallyFixedExpenseDocument` stores an operation date, one expense
@@ -422,6 +458,7 @@ docker build -t economist-actual-service-quantities:dev -f Server/Microservices/
 docker build -t economist-actual-service-quantities-register:dev -f Server/Microservices/ActualServiceQuantitiesRegister/ActualServiceQuantitiesRegister.Api/Dockerfile .
 docker build -t economist-expense-distribution-register:dev -f Server/Microservices/ExpenseDistributionRegister/ExpenseDistributionRegister.Api/Dockerfile .
 docker build -t economist-service-cost-calculations:dev -f Server/Microservices/ServiceCostCalculations/ServiceCostCalculations.Api/Dockerfile .
+docker build -t economist-financial-reports:dev -f Server/Microservices/FinancialReports/FinancialReports.Api/Dockerfile .
 docker build -t economist-client:dev -f Client/Dockerfile Client
 docker compose up -d --no-build
 ```
@@ -435,6 +472,7 @@ docker compose up -d --no-build
 - Income expenses API: http://localhost:8088
 - Actual service quantities API: http://localhost:8089
 - Service cost calculations API: http://localhost:8091
+- Financial reports API: http://localhost:8094
 - Kafka external bootstrap server: `localhost:9094`
 - Register database: `localhost:5435`
 - Fixed expenses database: `localhost:5436`
@@ -485,6 +523,9 @@ cd Server/Microservices/ExpenseDistributionRegister/ExpenseDistributionRegister.
 
 # Service cost calculations microservice (http://localhost:5043)
 cd Server/Microservices/ServiceCostCalculations/ServiceCostCalculations.Api && dotnet run
+
+# Financial reports microservice (http://localhost:5046)
+cd Server/Microservices/FinancialReports/FinancialReports.Api && dotnet run
 
 # Client (http://localhost:5173)
 cd Client && npm install && npm run dev
@@ -548,6 +589,7 @@ proxies each frontend API prefix to its owning service.
   `/actual-service-quantities-register-api`.
   The expense-distribution register uses `/expense-distribution-register-api`.
   Service cost calculations use `/service-cost-calculations-api`.
+  Financial reports use `/financial-reports-api`.
 - Each screen uses one ready workspace DTO from its owning service. The browser
   does not call internal service APIs or merge reference data from multiple
   services.
@@ -570,6 +612,9 @@ proxies each frontend API prefix to its owning service.
   register and consumes contributions from multiple document types.
 - `ServiceCostCalculations.Api` owns monthly calculation documents and obtains
   monthly totals from the internal Actual Service Quantities API.
+- `FinancialReports.Api` owns the read-only report workspace and combines the
+  income/expense register, organization hierarchy, actual services and
+  distribution metadata on the backend.
 - `IncomeExpenses.Api` owns input documents, lines, `ВД`/`ВР` numbering and its
   outbox. It calls Organization and Articles internally for validation and ready
   screen DTOs.

@@ -28,16 +28,38 @@ public sealed class InternalRegisterController : ControllerBase
         }
 
         var start = new DateOnly(year, month, 1);
-        var end = start.AddMonths(1);
-        var entries = await _dbContext.Entries
+        return Ok(await GetEntriesAsync(start, start.AddMonths(1), cancellationToken));
+    }
+
+    [HttpGet("year")]
+    public async Task<ActionResult<IReadOnlyList<RegisterCalculationEntryDto>>> GetYear(
+        [FromQuery] int year,
+        CancellationToken cancellationToken)
+    {
+        if (year is < 2000 or > 2100)
+        {
+            return BadRequest(new { error = "Некорректный период." });
+        }
+
+        var start = new DateOnly(year, 1, 1);
+        return Ok(await GetEntriesAsync(start, start.AddYears(1), cancellationToken));
+    }
+
+    private async Task<List<RegisterCalculationEntryDto>> GetEntriesAsync(
+        DateOnly start,
+        DateOnly end,
+        CancellationToken cancellationToken) =>
+        await _dbContext.Entries
             .AsNoTracking()
             .Where(x => x.OperationDate >= start && x.OperationDate < end)
-            .OrderBy(x => x.SubdivisionName)
+            .OrderBy(x => x.OperationDate)
+            .ThenBy(x => x.SubdivisionName)
             .ThenBy(x => x.ArticleName)
             .Select(x => new RegisterCalculationEntryDto
             {
                 SourceDocumentType = x.SourceDocumentType,
                 SourceDocumentId = x.SourceDocumentId.ToString(),
+                SourceDocumentNumber = x.SourceDocumentNumber,
                 SubdivisionId = x.SubdivisionId,
                 SubdivisionName = x.SubdivisionName,
                 SourceSubdivisionId = x.SourceSubdivisionId,
@@ -46,9 +68,8 @@ public sealed class InternalRegisterController : ControllerBase
                 ArticleName = x.ArticleName,
                 TypeId = x.TypeId,
                 IncomeExpenseKindId = x.IncomeExpenseKindId,
-                Amount = x.Amount
+                Amount = x.Amount,
+                OperationDate = x.OperationDate
             })
             .ToListAsync(cancellationToken);
-        return Ok(entries);
-    }
 }
