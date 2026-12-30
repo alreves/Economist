@@ -276,7 +276,16 @@ The `Auth` server is a standalone OpenIddict authorization server:
   creating, viewing, processing, cancelling, reprocessing, and deleting the
   single monthly document. A processed document exposes an icon action that
   renders the stored hierarchy as a directed SVG graph, including multiple
-  roots and explicit subdivision levels.
+  roots and explicit subdivision levels. Each node shows final monthly income,
+  total expenses, own expenses and indirect expenses from the income/expense
+  register. Links show the amount transferred by the current calculation
+  document, and stroke width follows a square-root scale normalized to the
+  largest transfer so medium amounts remain clearly distinguishable.
+- Every graph node has an icon action that opens a read-only details popup. It
+  breaks income and expenses down by article, shows own and indirect amounts,
+  and explains the indirect-cost calculation: incoming transfers, available
+  expenses, uncovered remainder, reversal, financial result and outgoing
+  transfers by recipient.
 
 ## Conditionally fixed expenses
 

@@ -10,6 +10,7 @@ public class ServiceCostCalculationHierarchyBuilderTests : IDisposable
 {
     private readonly ServiceCostCalculationsDbContext _dbContext;
     private readonly FakeRegisterClient _client = new();
+    private readonly FakeLedgerClient _ledger = new();
     private readonly ServiceCostCalculationHierarchyBuilder _builder;
     private readonly ServiceCostCalculationDocument _document;
 
@@ -96,7 +97,7 @@ public class ServiceCostCalculationHierarchyBuilderTests : IDisposable
         ];
         await _builder.BuildAsync(_document);
         await _dbContext.SaveChangesAsync();
-        var service = new ServiceCostCalculationHierarchyService(_dbContext);
+        var service = new ServiceCostCalculationHierarchyService(_dbContext, _ledger);
 
         var graph = await service.GetAsync(_document.Id);
 
@@ -109,6 +110,80 @@ public class ServiceCostCalculationHierarchyBuilderTests : IDisposable
         Assert.Equal(2, graph.Edges.Count);
     }
 
+    [Fact]
+    public async Task HierarchyService_ReturnsFinalTotalsAndTransferAmounts()
+    {
+        _client.Pairs =
+        [
+            Pair(1, "A", 2, "B", 2)
+        ];
+        await _builder.BuildAsync(_document);
+        await _dbContext.SaveChangesAsync();
+        _ledger.Entries =
+        [
+            Ledger("IncomeExpensesInput", 100, 1, "A", 1, 1, 100m),
+            Ledger("ConditionallyFixedExpense", 101, 1, "A", 2, 1, 400m),
+            Ledger(
+                "ServiceCostCalculationDocument",
+                _document.Id,
+                1,
+                "A",
+                2,
+                2,
+                -300m,
+                1,
+                "A"),
+            Ledger(
+                "ServiceCostCalculationDocument",
+                _document.Id,
+                2,
+                "B",
+                2,
+                2,
+                300m,
+                1,
+                "A"),
+            Ledger("ServiceCostCalculationDocument", 999, 2, "B", 2, 2, 999m, 1, "A"),
+            Ledger("IncomeExpensesInput", 102, 2, "B", 1, 1, 300m),
+            Ledger("ConditionallyFixedExpense", 103, 2, "B", 2, 1, 700m)
+        ];
+        var service = new ServiceCostCalculationHierarchyService(_dbContext, _ledger);
+
+        var graph = await service.GetAsync(_document.Id);
+
+        Assert.NotNull(graph);
+        var source = graph!.Nodes.Single(x => x.SubdivisionId == 1);
+        Assert.Equal(100m, source.IncomeTotal);
+        Assert.Equal(400m, source.OwnExpenseTotal);
+        Assert.Equal(-300m, source.IndirectExpenseTotal);
+        Assert.Equal(100m, source.ExpenseTotal);
+        var sourceArticle = Assert.Single(source.ExpenseArticles);
+        Assert.Equal(100m, sourceArticle.TotalAmount);
+        Assert.Equal(400m, sourceArticle.OwnAmount);
+        Assert.Equal(-300m, sourceArticle.IndirectAmount);
+        Assert.Equal(100m, Assert.Single(source.IncomeArticles).TotalAmount);
+        Assert.Equal(400m, source.IndirectCalculation.AvailableExpenseTotal);
+        Assert.Equal(300m, source.IndirectCalculation.UncoveredAmount);
+        Assert.Equal(300m, source.IndirectCalculation.ReversalAmount);
+        Assert.Equal(0m, source.IndirectCalculation.FinancialResult);
+        Assert.Empty(source.IndirectCalculation.IncomingTransfers);
+        var outgoingTransfer = Assert.Single(source.IndirectCalculation.OutgoingTransfers);
+        Assert.Equal(2, outgoingTransfer.RelatedSubdivisionId);
+        Assert.Equal(300m, outgoingTransfer.Amount);
+        var recipient = graph.Nodes.Single(x => x.SubdivisionId == 2);
+        Assert.Equal(300m, recipient.IncomeTotal);
+        Assert.Equal(700m, recipient.OwnExpenseTotal);
+        Assert.Equal(1299m, recipient.IndirectExpenseTotal);
+        Assert.Equal(1999m, recipient.ExpenseTotal);
+        Assert.Equal(1000m, recipient.IndirectCalculation.AvailableExpenseTotal);
+        Assert.Equal(700m, recipient.IndirectCalculation.UncoveredAmount);
+        Assert.Equal(-1699m, recipient.IndirectCalculation.FinancialResult);
+        var incomingTransfer = Assert.Single(recipient.IndirectCalculation.IncomingTransfers);
+        Assert.Equal(1, incomingTransfer.RelatedSubdivisionId);
+        Assert.Equal(300m, incomingTransfer.Amount);
+        Assert.Equal(300m, Assert.Single(graph.Edges).TransferAmount);
+    }
+
     private static ExpenseDistributionPair Pair(
         int sourceId,
         string sourceName,
@@ -116,6 +191,29 @@ public class ServiceCostCalculationHierarchyBuilderTests : IDisposable
         string recipientName,
         int? recipientLevel = null) =>
         new(sourceId, sourceName, recipientId, recipientName, recipientLevel);
+
+    private static RegisterLedgerEntry Ledger(
+        string documentType,
+        ulong documentId,
+        int subdivisionId,
+        string subdivisionName,
+        int typeId,
+        int kindId,
+        decimal amount,
+        int sourceSubdivisionId = 0,
+        string? sourceSubdivisionName = null) =>
+        new(
+            documentType,
+            documentId,
+            subdivisionId,
+            subdivisionName,
+            1,
+            "Article",
+            typeId,
+            kindId,
+            amount,
+            sourceSubdivisionId,
+            sourceSubdivisionName);
 
     private sealed class FakeRegisterClient : IExpenseDistributionRegisterClient
     {
@@ -126,5 +224,16 @@ public class ServiceCostCalculationHierarchyBuilderTests : IDisposable
             int month,
             CancellationToken cancellationToken = default) =>
             Task.FromResult(Pairs);
+    }
+
+    private sealed class FakeLedgerClient : IRegisterLedgerClient
+    {
+        public IReadOnlyList<RegisterLedgerEntry> Entries { get; set; } = [];
+
+        public Task<IReadOnlyList<RegisterLedgerEntry>> GetMonthEntriesAsync(
+            int year,
+            int month,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(Entries);
     }
 }
