@@ -116,6 +116,10 @@ public class ServiceCostCalculationDocumentFormDto
 }
 public class ServiceCostCalculationsWorkspaceDto
 {
+    public int Year { get; set; }
+
+    public int Month { get; set; }
+
     public ServiceCostCalculationDocumentListItemDto? Document { get; set; }
 }
 

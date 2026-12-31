@@ -85,7 +85,7 @@ function sourceTypeClass(entry) {
   <div>
     <p v-if="error" class="error">{{ error }}</p>
 
-    <div class="summary-grid" aria-label="Итоги регистра за выбранный месяц">
+    <div class="summary-grid" aria-label="Итоги регистра за выбранный период">
       <div class="card summary-card">
         <span class="summary-label">Доходы</span>
         <strong class="summary-value amount-income">{{ formatAmount(incomeTotal) }}</strong>
@@ -180,7 +180,7 @@ function sourceTypeClass(entry) {
           </tr>
         </tbody>
       </table>
-      <p v-else class="muted">За выбранный месяц записей регистра нет.</p>
+      <p v-else class="muted">За выбранный период записей регистра нет.</p>
     </div>
   </div>
 </template>

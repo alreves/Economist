@@ -43,6 +43,47 @@ public sealed class ConditionallyFixedExpenseDocumentService
         CancellationToken cancellationToken = default)
     {
         ValidateMonth(year, month);
+        var start = new DateOnly(year, month, 1);
+        return await GetListByDateRangeAsync(
+            start,
+            start.AddMonths(1),
+            sortBy,
+            sortDirection,
+            cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<ConditionallyFixedExpenseDocumentListItemDto>> GetByPeriodAsync(
+        DateOnly from,
+        DateOnly to,
+        DocumentListSortField sortBy = DocumentListSortField.Date,
+        DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
+        CancellationToken cancellationToken = default)
+    {
+        if (to < from)
+        {
+            throw new ArgumentException(
+                "Дата окончания периода не может быть раньше даты начала.",
+                nameof(to));
+        }
+
+        var start = new DateOnly(from.Year, from.Month, 1);
+        var end = new DateOnly(to.Year, to.Month, 1).AddMonths(1);
+        return await GetListByDateRangeAsync(
+            start,
+            end,
+            sortBy,
+            sortDirection,
+            cancellationToken);
+    }
+
+    private async Task<IReadOnlyList<ConditionallyFixedExpenseDocumentListItemDto>>
+        GetListByDateRangeAsync(
+            DateOnly start,
+            DateOnly end,
+            DocumentListSortField sortBy,
+            DocumentSortDirection sortDirection,
+            CancellationToken cancellationToken)
+    {
         if (!Enum.IsDefined(sortBy) || !Enum.IsDefined(sortDirection))
         {
             throw new ArgumentException(
@@ -57,8 +98,6 @@ public sealed class ConditionallyFixedExpenseDocumentService
                 nameof(sortBy));
         }
 
-        var start = new DateOnly(year, month, 1);
-        var end = start.AddMonths(1);
         var query = _dbContext.ConditionallyFixedExpenseDocuments
             .AsNoTracking()
             .Where(x => x.OperationDate >= start && x.OperationDate < end);
@@ -95,6 +134,19 @@ public sealed class ConditionallyFixedExpenseDocumentService
             })
             .ToListAsync(cancellationToken);
         return documents;
+    }
+
+    public async Task<DateOnly?> GetLatestPeriodMonthAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var latestDate = await _dbContext.ConditionallyFixedExpenseDocuments
+            .AsNoTracking()
+            .OrderByDescending(x => x.OperationDate)
+            .Select(x => x.OperationDate)
+            .FirstOrDefaultAsync(cancellationToken);
+        return latestDate == default
+            ? null
+            : new DateOnly(latestDate.Year, latestDate.Month, 1);
     }
 
     public async Task<ConditionallyFixedExpenseDocumentDetailsDto?> GetByIdAsync(

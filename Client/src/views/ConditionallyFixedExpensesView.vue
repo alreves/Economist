@@ -4,9 +4,16 @@ import AppSelect from '../components/AppSelect.vue'
 import DocumentEditorTabs from '../components/DocumentEditorTabs.vue'
 import FilterPanel from '../components/FilterPanel.vue'
 import PageHeader from '../components/PageHeader.vue'
+import PeriodRangePicker from '../components/PeriodRangePicker.vue'
 import SortableTableHeader from '../components/SortableTableHeader.vue'
 import { conditionallyFixedExpensesApi } from '../api/conditionallyFixedExpenses'
 import { uiWorkspacesApi } from '../api/uiWorkspaces'
+import {
+  createPeriod,
+  formatPeriodSummary,
+  periodQuery,
+  readWorkspacePeriod,
+} from '../utils/period'
 
 const amountFormatter = new Intl.NumberFormat('ru-RU', {
   style: 'currency',
@@ -22,10 +29,6 @@ function localDateString(date = new Date()) {
   return `${year}-${month}-${day}`
 }
 
-function currentMonth() {
-  return localDateString().slice(0, 7)
-}
-
 const documents = ref([])
 const formOptions = ref({
   articles: [],
@@ -37,7 +40,7 @@ const error = ref('')
 const formError = ref('')
 const formLoading = ref(false)
 const saving = ref(false)
-const selectedMonth = ref(currentMonth())
+const selectedPeriod = ref(createPeriod())
 const sortBy = ref('Date')
 const sortDirection = ref('Descending')
 const showForm = ref(false)
@@ -66,19 +69,14 @@ const characteristicOptions = computed(() =>
 const subdivisionOptions = computed(() =>
   formOptions.value.subdivisions.map((item) => ({ value: item.id, label: item.name })),
 )
-
-function monthParts() {
-  const [year, month] = selectedMonth.value.split('-').map(Number)
-  return { year, month }
-}
+const filterSummary = computed(() => [formatPeriodSummary(selectedPeriod.value)])
 
 async function initialize() {
   loading.value = true
   error.value = ''
 
   try {
-    const { year, month } = monthParts()
-    await loadWorkspace(year, month)
+    await loadWorkspace(true)
   } catch (e) {
     error.value = e.message
   } finally {
@@ -86,14 +84,21 @@ async function initialize() {
   }
 }
 
-async function loadWorkspace(year = null, month = null) {
-  const period = year === null ? monthParts() : { year, month }
+async function loadWorkspace(resolveLatest = false) {
+  const { from, to } = resolveLatest
+    ? { from: null, to: null }
+    : periodQuery(selectedPeriod.value)
   const workspace = await uiWorkspacesApi.getConditionallyFixedExpenses(
-    period.year,
-    period.month,
+    null,
+    null,
     sortBy.value,
     sortDirection.value,
+    from,
+    to,
   )
+  if (resolveLatest) {
+    selectedPeriod.value = readWorkspacePeriod(workspace)
+  }
   documents.value = workspace.documents
 }
 
@@ -141,9 +146,9 @@ function createLine(subdivisionId = null) {
 
 function openCreate() {
   const today = localDateString()
-  const operationDate = today.startsWith(selectedMonth.value)
+  const operationDate = today.startsWith(selectedPeriod.value.from)
     ? today
-    : `${selectedMonth.value}-01`
+    : `${selectedPeriod.value.from}-01`
   return openForm(null, operationDate)
 }
 
@@ -251,7 +256,7 @@ async function save() {
       editingId.value === null
         ? await conditionallyFixedExpensesApi.create(payload)
         : await conditionallyFixedExpensesApi.update(editingId.value, payload)
-    selectedMonth.value = saved.operationDate.slice(0, 7)
+    selectedPeriod.value = createPeriod(saved.operationDate.slice(0, 7))
     closeForm()
     await reloadWorkspace()
   } catch (e) {
@@ -297,15 +302,13 @@ onMounted(initialize)
       </template>
     </PageHeader>
     <p v-if="error" class="error">{{ error }}</p>
-    <FilterPanel>
+    <FilterPanel :summary="filterSummary">
       <div class="period-controls">
         <div class="form-field">
-          <label for="fixed-expense-month">Месяц</label>
-          <input
-            id="fixed-expense-month"
-            v-model="selectedMonth"
-            type="month"
-            required
+          <label>Период</label>
+          <PeriodRangePicker
+            id-prefix="fixed-expense-period"
+            v-model="selectedPeriod"
             @change="reloadWorkspace"
           />
         </div>
@@ -382,7 +385,7 @@ onMounted(initialize)
           </tr>
         </tbody>
       </table>
-      <p v-else class="muted">За выбранный месяц документов нет.</p>
+      <p v-else class="muted">За выбранный период документов нет.</p>
     </div>
 
     <Teleport to="body">

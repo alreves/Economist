@@ -82,6 +82,21 @@ const characteristicSelectOptions = computed(() =>
     label: `${item.name}${item.unit ? ` (${item.unit})` : ''}`,
   })),
 )
+const filterSummary = computed(() => {
+  const subdivision = subdivisions.value.find(
+    (item) => String(item.id) === String(registerSubdivisionId.value),
+  )
+  const characteristic = characteristics.value.find(
+    (item) => String(item.id) === String(registerCharacteristicId.value),
+  )
+  return [
+    registerShowHistory.value
+      ? 'Вся история'
+      : `На ${formatDate(registerAsOfDate.value)}`,
+    subdivision ? `Подразделение: ${subdivision.name}` : 'Все подразделения',
+    characteristic ? `Характеристика: ${characteristic.name}` : 'Все характеристики',
+  ]
+})
 const documentSubdivisionSelectOptions = computed(() =>
   documentFormOptions.value.subdivisions.map((item) => ({ value: item.id, label: item.name })),
 )
@@ -557,12 +572,13 @@ onMounted(initialize)
         </div>
       </div>
 
-      <FilterPanel>
+      <FilterPanel :summary="filterSummary">
         <div class="register-controls">
         <div class="form-field">
           <label for="characteristic-register-date">Значения на дату</label>
           <input
             id="characteristic-register-date"
+            class="date-filter-input"
             v-model="registerAsOfDate"
             type="date"
             :disabled="registerShowHistory"
@@ -950,6 +966,14 @@ onMounted(initialize)
 
 .register-controls .form-field {
   margin-bottom: 0;
+}
+
+.date-filter-input {
+  height: 40px;
+  padding: 7px 11px;
+  border-color: #cbd5e1;
+  font-size: 1rem;
+  font-weight: 500;
 }
 
 .history-toggle {

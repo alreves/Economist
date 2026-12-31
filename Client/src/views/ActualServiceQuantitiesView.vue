@@ -3,12 +3,19 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import AppSelect from '../components/AppSelect.vue'
 import DocumentEditorTabs from '../components/DocumentEditorTabs.vue'
 import FilterPanel from '../components/FilterPanel.vue'
+import PeriodRangePicker from '../components/PeriodRangePicker.vue'
 import SearchableSubdivisionSelect from '../components/SearchableSubdivisionSelect.vue'
 import SortableTableHeader from '../components/SortableTableHeader.vue'
 import { actualServiceQuantitiesApi } from '../api/actualServiceQuantities'
 import { providedServicesApi } from '../api/providedServices'
 import { uiWorkspacesApi } from '../api/uiWorkspaces'
 import { buildGroupOptions } from '../utils/hierarchy'
+import {
+  createPeriod,
+  formatPeriodSummary,
+  periodQuery,
+  readWorkspacePeriod,
+} from '../utils/period'
 
 const periodFormatter = new Intl.DateTimeFormat('ru-RU', {
   month: 'long',
@@ -26,15 +33,6 @@ function localDateString(date = new Date()) {
   return `${year}-${month}-${day}`
 }
 
-function currentMonth() {
-  return localDateString().slice(0, 7)
-}
-
-function monthParts() {
-  const [year, month] = selectedMonth.value.split('-').map(Number)
-  return { year, month }
-}
-
 function formatPeriod(value) {
   const [year, month] = value.split('-').map(Number)
   return periodFormatter.format(new Date(year, month - 1, 1))
@@ -45,7 +43,7 @@ function formatQuantity(value) {
 }
 
 const activeTab = ref('documents')
-const selectedMonth = ref(currentMonth())
+const selectedPeriod = ref(createPeriod())
 const sortBy = ref('Date')
 const sortDirection = ref('Descending')
 const serviceParentId = ref(null)
@@ -63,6 +61,7 @@ const currentServices = computed(() =>
 const serviceItemCount = computed(
   () => services.value.all.filter((item) => !item.isFolder).length,
 )
+const filterSummary = computed(() => [formatPeriodSummary(selectedPeriod.value)])
 
 const showServiceForm = ref(false)
 const editingServiceId = ref(null)
@@ -129,14 +128,25 @@ async function initialize() {
 }
 
 async function loadWorkspace() {
-  const { year, month } = monthParts()
+  return loadWorkspaceForPeriod(true)
+}
+
+async function loadWorkspaceForPeriod(resolveLatest = false) {
+  const { from, to } = resolveLatest
+    ? { from: null, to: null }
+    : periodQuery(selectedPeriod.value)
   const workspace = await uiWorkspacesApi.getActualServiceQuantities(
-    year,
-    month,
+    null,
+    null,
     serviceParentId.value,
     sortBy.value,
     sortDirection.value,
+    from,
+    to,
   )
+  if (resolveLatest) {
+    selectedPeriod.value = readWorkspacePeriod(workspace)
+  }
   documents.value = workspace.documents
   services.value = workspace.services
 }
@@ -145,7 +155,7 @@ async function reloadWorkspace() {
   loading.value = true
   error.value = ''
   try {
-    await loadWorkspace()
+    await loadWorkspaceForPeriod()
   } catch (e) {
     error.value = e.message
   } finally {
@@ -267,7 +277,7 @@ function preferredSubdivisionId(excludedIds = []) {
 }
 
 function openCreateDocument() {
-  return openDocumentForm(null, `${selectedMonth.value}-01`)
+  return openDocumentForm(null, `${selectedPeriod.value.from}-01`)
 }
 
 function openEditDocument(document) {
@@ -421,7 +431,7 @@ async function saveDocument() {
       editingDocumentId.value === null
         ? await actualServiceQuantitiesApi.create(payload)
         : await actualServiceQuantitiesApi.update(editingDocumentId.value, payload)
-    selectedMonth.value = saved.periodMonth.slice(0, 7)
+    selectedPeriod.value = createPeriod(saved.periodMonth.slice(0, 7))
     closeDocumentForm()
     await reloadWorkspace()
   } catch (e) {
@@ -489,15 +499,13 @@ onMounted(initialize)
     </div>
 
     <template v-if="activeTab === 'documents'">
-      <FilterPanel>
+      <FilterPanel :summary="filterSummary">
         <div class="period-controls">
           <div class="form-field">
-            <label for="actual-services-month">Месяц</label>
-            <input
-              id="actual-services-month"
-              v-model="selectedMonth"
-              type="month"
-              required
+            <label>Период</label>
+            <PeriodRangePicker
+              id-prefix="actual-services-period"
+              v-model="selectedPeriod"
               @change="reloadWorkspace"
             />
           </div>
@@ -580,7 +588,7 @@ onMounted(initialize)
             </tr>
           </tbody>
         </table>
-        <p v-else class="muted">За выбранный месяц документов нет.</p>
+        <p v-else class="muted">За выбранный период документов нет.</p>
       </div>
     </template>
 

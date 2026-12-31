@@ -6,6 +6,14 @@ namespace FixedExpenses.Api.Models;
 
 public class ConditionallyFixedExpenseWorkspaceDto
 {
+    public int Year { get; set; }
+
+    public int Month { get; set; }
+
+    public DateOnly PeriodFrom { get; set; }
+
+    public DateOnly PeriodTo { get; set; }
+
     public IReadOnlyList<ConditionallyFixedExpenseDocumentListItemDto> Documents { get; set; } = [];
 }
 

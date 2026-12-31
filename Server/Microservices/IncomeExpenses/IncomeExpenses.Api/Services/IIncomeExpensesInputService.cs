@@ -6,6 +6,9 @@ namespace IncomeExpenses.Api.Services;
 
 public interface IIncomeExpensesInputService
 {
+    Task<DateOnly?> GetLatestPeriodMonthAsync(
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<IncomeExpensesInputDto>> GetByMonthAsync(
         int year,
         int month,
@@ -16,6 +19,15 @@ public interface IIncomeExpensesInputService
     Task<IReadOnlyList<IncomeExpensesInputListItemDto>> GetListByMonthAsync(
         int year,
         int month,
+        int? subdivisionId = null,
+        IncomeExpensesTypes? typeId = null,
+        DocumentListSortField sortBy = DocumentListSortField.Date,
+        DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<IncomeExpensesInputListItemDto>> GetListByPeriodAsync(
+        DateOnly from,
+        DateOnly to,
         int? subdivisionId = null,
         IncomeExpensesTypes? typeId = null,
         DocumentListSortField sortBy = DocumentListSortField.Date,

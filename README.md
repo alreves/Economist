@@ -633,6 +633,11 @@ proxies each frontend API prefix to its owning service.
   the factual-services and expense-distribution registers support source and
   recipient subdivisions; the characteristic register supports effective date
   and subdivision.
+- Document lists and monthly registers accept an inclusive calendar-month
+  range through `from` and `to` (`yyyy-MM-01`) and return the resolved
+  `periodFrom`/`periodTo`. When the period is omitted, the workspace selects
+  the latest period with available data. Single-month workspaces remain
+  backward compatible through `year`/`month`.
 
 ## Organization cache
 
@@ -643,6 +648,36 @@ proxies each frontend API prefix to its owning service.
 - If Redis is temporarily unavailable, organization reads fall back to PostgreSQL and continue working without cache.
 
 ## Tests
+
+Для повторной очистки прикладных баз и загрузки согласованного тестового
+набора используется скрипт:
+
+```bash
+node scripts/seed-test-data.mjs
+```
+
+Скрипт останавливает прикладные сервисы, пересоздаёт схемы баз данных
+микросервисов, очищает Redis и темы Kafka, запускает сервисы и применяет
+миграции. База Auth с demo-пользователями сохраняется. Затем создаются
+10 корневых групп и 100 статей, 10 корневых групп и 70 подразделений,
+характеристики подразделений, документы доходов/расходов, оказания услуг,
+фактических услуг и условно-постоянных расходов за октябрь–декабрь 2027 года,
+а также три обработанных документа «Расчёт стоимости услуг».
+
+Каждый запуск получает новый случайный seed и печатает команду для его
+повторения. Суммы документов, количество строк, наборы статей, подразделения-
+участники, способы распределения, характеристики и объёмы услуг варьируются
+по месяцам и подразделениям. Для воспроизводимого набора:
+
+```bash
+node scripts/seed-test-data.mjs --seed=4017916492
+```
+
+Проверить только справочники без изменения данных:
+
+```bash
+node scripts/seed-test-data.mjs --validate-only
+```
 
 ```bash
 dotnet test Server/Economist.slnx

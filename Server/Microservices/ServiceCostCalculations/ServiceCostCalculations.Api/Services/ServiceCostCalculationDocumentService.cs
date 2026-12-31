@@ -56,6 +56,17 @@ public sealed class ServiceCostCalculationDocumentService
             };
     }
 
+    public async Task<DateOnly?> GetLatestPeriodMonthAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var latest = await _dbContext.ServiceCostCalculationDocuments
+            .AsNoTracking()
+            .OrderByDescending(x => x.PeriodMonth)
+            .Select(x => x.PeriodMonth)
+            .FirstOrDefaultAsync(cancellationToken);
+        return latest == default ? null : latest;
+    }
+
     public async Task<ServiceCostCalculationDocumentDto?> GetByIdAsync(
         ulong id,
         CancellationToken cancellationToken = default)

@@ -65,6 +65,19 @@ public sealed class IncomeExpensesInputService : IIncomeExpensesInputService
         return inputs.Select(MapToDto).ToList();
     }
 
+    public async Task<DateOnly?> GetLatestPeriodMonthAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var latestDate = await _dbContext.IncomeExpensesInputs
+            .AsNoTracking()
+            .OrderByDescending(x => x.OperationDate)
+            .Select(x => x.OperationDate)
+            .FirstOrDefaultAsync(cancellationToken);
+        return latestDate == default
+            ? null
+            : new DateOnly(latestDate.Year, latestDate.Month, 1);
+    }
+
     public async Task<IncomeExpensesInputDto?> GetByIdAsync(
         ulong id,
         CancellationToken cancellationToken = default)
@@ -85,6 +98,54 @@ public sealed class IncomeExpensesInputService : IIncomeExpensesInputService
         CancellationToken cancellationToken = default)
     {
         ValidateMonth(year, month);
+        var start = new DateOnly(year, month, 1);
+        return await GetListByDateRangeAsync(
+            start,
+            start.AddMonths(1),
+            subdivisionId,
+            typeId,
+            sortBy,
+            sortDirection,
+            cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<IncomeExpensesInputListItemDto>> GetListByPeriodAsync(
+        DateOnly from,
+        DateOnly to,
+        int? subdivisionId = null,
+        IncomeExpensesTypes? typeId = null,
+        DocumentListSortField sortBy = DocumentListSortField.Date,
+        DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
+        CancellationToken cancellationToken = default)
+    {
+        if (to < from)
+        {
+            throw new ArgumentException(
+                "Дата окончания периода не может быть раньше даты начала.",
+                nameof(to));
+        }
+
+        var start = new DateOnly(from.Year, from.Month, 1);
+        var end = new DateOnly(to.Year, to.Month, 1).AddMonths(1);
+        return await GetListByDateRangeAsync(
+            start,
+            end,
+            subdivisionId,
+            typeId,
+            sortBy,
+            sortDirection,
+            cancellationToken);
+    }
+
+    private async Task<IReadOnlyList<IncomeExpensesInputListItemDto>> GetListByDateRangeAsync(
+        DateOnly start,
+        DateOnly end,
+        int? subdivisionId,
+        IncomeExpensesTypes? typeId,
+        DocumentListSortField sortBy,
+        DocumentSortDirection sortDirection,
+        CancellationToken cancellationToken)
+    {
         if (typeId is IncomeExpensesTypes type && !Enum.IsDefined(type))
         {
             throw new ArgumentException("Вид документа ввода указан неверно.", nameof(typeId));
@@ -97,8 +158,6 @@ public sealed class IncomeExpensesInputService : IIncomeExpensesInputService
                 nameof(sortBy));
         }
 
-        var start = new DateOnly(year, month, 1);
-        var end = start.AddMonths(1);
         var query = _dbContext.IncomeExpensesInputs
             .AsNoTracking()
             .Where(x => x.OperationDate >= start && x.OperationDate < end);

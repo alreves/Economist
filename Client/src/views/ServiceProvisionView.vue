@@ -5,9 +5,16 @@ import SearchableSubdivisionSelect from '../components/SearchableSubdivisionSele
 import DocumentEditorTabs from '../components/DocumentEditorTabs.vue'
 import FilterPanel from '../components/FilterPanel.vue'
 import PageHeader from '../components/PageHeader.vue'
+import PeriodRangePicker from '../components/PeriodRangePicker.vue'
 import SortableTableHeader from '../components/SortableTableHeader.vue'
 import { serviceProvisionApi } from '../api/serviceProvision'
 import { uiWorkspacesApi } from '../api/uiWorkspaces'
+import {
+  createPeriod,
+  formatPeriodSummary,
+  periodQuery,
+  readWorkspacePeriod,
+} from '../utils/period'
 
 const periodFormatter = new Intl.DateTimeFormat('ru-RU', {
   month: 'long',
@@ -22,15 +29,6 @@ function localDateString(date = new Date()) {
   return `${year}-${month}-${day}`
 }
 
-function currentMonth() {
-  return localDateString().slice(0, 7)
-}
-
-function monthParts() {
-  const [year, month] = selectedMonth.value.split('-').map(Number)
-  return { year, month }
-}
-
 const documents = ref([])
 const formOptions = ref({
   subdivisions: [],
@@ -42,7 +40,7 @@ const error = ref('')
 const saving = ref(false)
 const formError = ref('')
 const formLoading = ref(false)
-const selectedMonth = ref(currentMonth())
+const selectedPeriod = ref(createPeriod())
 const sortBy = ref('Date')
 const sortDirection = ref('Descending')
 const showForm = ref(false)
@@ -64,14 +62,14 @@ const distributionMethodOptions = computed(() =>
     label: item.name,
   })),
 )
+const filterSummary = computed(() => [formatPeriodSummary(selectedPeriod.value)])
 
 async function initialize() {
   loading.value = true
   error.value = ''
 
   try {
-    const { year, month } = monthParts()
-    await loadWorkspace(year, month)
+    await loadWorkspace(true)
   } catch (e) {
     error.value = e.message
   } finally {
@@ -79,14 +77,21 @@ async function initialize() {
   }
 }
 
-async function loadWorkspace(year = null, month = null) {
-  const period = year === null ? monthParts() : { year, month }
+async function loadWorkspace(resolveLatest = false) {
+  const { from, to } = resolveLatest
+    ? { from: null, to: null }
+    : periodQuery(selectedPeriod.value)
   const workspace = await uiWorkspacesApi.getServiceProvision(
-    period.year,
-    period.month,
+    null,
+    null,
     sortBy.value,
     sortDirection.value,
+    from,
+    to,
   )
+  if (resolveLatest) {
+    selectedPeriod.value = readWorkspacePeriod(workspace)
+  }
   documents.value = workspace.documents
 }
 
@@ -137,7 +142,7 @@ function createRecipientRow(subdivisionId = null) {
 }
 
 function openCreate() {
-  return openForm(null, `${selectedMonth.value}-01`)
+  return openForm(null, `${selectedPeriod.value.from}-01`)
 }
 
 function openEdit(document) {
@@ -258,7 +263,7 @@ async function save() {
       editingId.value === null
         ? await serviceProvisionApi.create(payload)
         : await serviceProvisionApi.update(editingId.value, payload)
-    selectedMonth.value = saved.periodMonth.slice(0, 7)
+    selectedPeriod.value = createPeriod(saved.periodMonth.slice(0, 7))
     closeForm()
     await reloadWorkspace()
   } catch (e) {
@@ -305,15 +310,13 @@ onMounted(initialize)
     </PageHeader>
     <p v-if="error" class="error">{{ error }}</p>
 
-    <FilterPanel>
+    <FilterPanel :summary="filterSummary">
       <div class="period-controls">
         <div class="form-field">
-          <label for="service-provision-month">Месяц</label>
-          <input
-            id="service-provision-month"
-            v-model="selectedMonth"
-            type="month"
-            required
+          <label>Период</label>
+          <PeriodRangePicker
+            id-prefix="service-provision-period"
+            v-model="selectedPeriod"
             @change="reloadWorkspace"
           />
         </div>
@@ -396,7 +399,7 @@ onMounted(initialize)
           </tr>
         </tbody>
       </table>
-      <p v-else class="muted">За выбранный месяц документов нет.</p>
+      <p v-else class="muted">За выбранный период документов нет.</p>
     </div>
 
     <Teleport to="body">

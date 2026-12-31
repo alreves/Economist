@@ -16,17 +16,65 @@ public sealed class ExpenseDistributionRegisterWorkspaceService
     }
 
     public async Task<ExpenseDistributionRegisterWorkspaceDto> GetByMonthAsync(
-        int year,
-        int month,
+        int? year,
+        int? month,
         RegisterListSortField sortBy = RegisterListSortField.Date,
         DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
         CancellationToken cancellationToken = default)
     {
-        if (year is < 2000 or > 2100 || month is < 1 or > 12)
+        if ((year.HasValue && year.Value is < 2000 or > 2100)
+            || (month.HasValue && month.Value is < 1 or > 12))
         {
             throw new ArgumentException("Некорректный период.");
         }
 
+        var periodMonth = year.HasValue && month.HasValue
+            ? new DateOnly(year.Value, month.Value, 1)
+            : await _dbContext.Entries
+                .AsNoTracking()
+                .OrderByDescending(x => x.PeriodMonth)
+                .Select(x => (DateOnly?)x.PeriodMonth)
+                .FirstOrDefaultAsync(cancellationToken)
+                ?? new DateOnly(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1);
+        return await GetByPeriodCoreAsync(
+            periodMonth,
+            periodMonth,
+            sortBy,
+            sortDirection,
+            cancellationToken);
+    }
+
+    public async Task<ExpenseDistributionRegisterWorkspaceDto> GetByPeriodAsync(
+        DateOnly from,
+        DateOnly to,
+        RegisterListSortField sortBy = RegisterListSortField.Date,
+        DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
+        CancellationToken cancellationToken = default)
+    {
+        if (to < from)
+        {
+            throw new ArgumentException(
+                "Дата окончания периода не может быть раньше даты начала.",
+                nameof(to));
+        }
+
+        var periodFrom = new DateOnly(from.Year, from.Month, 1);
+        var periodTo = new DateOnly(to.Year, to.Month, 1);
+        return await GetByPeriodCoreAsync(
+            periodFrom,
+            periodTo,
+            sortBy,
+            sortDirection,
+            cancellationToken);
+    }
+
+    private async Task<ExpenseDistributionRegisterWorkspaceDto> GetByPeriodCoreAsync(
+        DateOnly periodFrom,
+        DateOnly periodTo,
+        RegisterListSortField sortBy,
+        DocumentSortDirection sortDirection,
+        CancellationToken cancellationToken)
+    {
         if (!Enum.IsDefined(sortBy) || !Enum.IsDefined(sortDirection))
         {
             throw new ArgumentException(
@@ -34,10 +82,9 @@ public sealed class ExpenseDistributionRegisterWorkspaceService
                 nameof(sortBy));
         }
 
-        var periodMonth = new DateOnly(year, month, 1);
         var query = _dbContext.Entries
             .AsNoTracking()
-            .Where(x => x.PeriodMonth == periodMonth);
+            .Where(x => x.PeriodMonth >= periodFrom && x.PeriodMonth <= periodTo);
         var ordered = sortBy switch
         {
             RegisterListSortField.Date => sortDirection == DocumentSortDirection.Ascending
@@ -70,6 +117,10 @@ public sealed class ExpenseDistributionRegisterWorkspaceService
             .ToListAsync(cancellationToken);
         return new ExpenseDistributionRegisterWorkspaceDto
         {
+            Year = periodFrom.Year,
+            Month = periodFrom.Month,
+            PeriodFrom = periodFrom,
+            PeriodTo = periodTo,
             Entries = entries
         };
     }

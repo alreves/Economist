@@ -5,9 +5,19 @@ namespace FixedExpenses.Api.Services;
 
 public interface IConditionallyFixedExpenseDocumentService
 {
+    Task<DateOnly?> GetLatestPeriodMonthAsync(
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<ConditionallyFixedExpenseDocumentListItemDto>> GetByMonthAsync(
         int year,
         int month,
+        DocumentListSortField sortBy = DocumentListSortField.Date,
+        DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<ConditionallyFixedExpenseDocumentListItemDto>> GetByPeriodAsync(
+        DateOnly from,
+        DateOnly to,
         DocumentListSortField sortBy = DocumentListSortField.Date,
         DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
         CancellationToken cancellationToken = default);

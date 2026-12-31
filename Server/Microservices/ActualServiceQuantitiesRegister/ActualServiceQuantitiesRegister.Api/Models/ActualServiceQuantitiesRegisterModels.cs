@@ -2,6 +2,14 @@ namespace ActualServiceQuantitiesRegister.Api.Models;
 
 public sealed class ActualServiceQuantitiesRegisterWorkspaceDto
 {
+    public int Year { get; set; }
+
+    public int Month { get; set; }
+
+    public DateOnly PeriodFrom { get; set; }
+
+    public DateOnly PeriodTo { get; set; }
+
     public IReadOnlyList<ActualServiceQuantitiesRegisterEntryDto> Entries { get; set; } = [];
 }
 

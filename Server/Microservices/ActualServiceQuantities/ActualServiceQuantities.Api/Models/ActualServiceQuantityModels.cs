@@ -191,6 +191,14 @@ public class ProvidedServiceOptionDto
 
 public class ActualServiceQuantitiesWorkspaceDto
 {
+    public int Year { get; set; }
+
+    public int Month { get; set; }
+
+    public DateOnly PeriodFrom { get; set; }
+
+    public DateOnly PeriodTo { get; set; }
+
     public IReadOnlyList<ActualServiceQuantityDocumentListItemDto> Documents { get; set; } = [];
 
     public ProvidedServicesWorkspaceDto Services { get; set; } = new();

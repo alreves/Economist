@@ -1,8 +1,10 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import FilterPanel from '../components/FilterPanel.vue'
+import MonthPicker from '../components/MonthPicker.vue'
 import PageHeader from '../components/PageHeader.vue'
 import { uiWorkspacesApi } from '../api/uiWorkspaces'
+import { formatMonth as formatPeriodMonth } from '../utils/period'
 
 const tabs = [
   {
@@ -71,6 +73,7 @@ const activeTab = ref('results')
 const workspace = ref(null)
 const loading = ref(false)
 const error = ref('')
+const filterSummary = computed(() => [formatPeriodMonth(selectedMonth.value)])
 
 const selectedPeriodLabel = computed(() => {
   const [year, month] = selectedMonth.value.split('-').map(Number)
@@ -156,15 +159,14 @@ onMounted(loadWorkspace)
       </template>
     </PageHeader>
 
-    <FilterPanel>
+    <FilterPanel :summary="filterSummary">
       <div class="report-filter-fields">
         <div class="form-field">
-          <label for="financial-report-month">Календарный месяц</label>
-          <input
+          <label for="financial-report-month">Отчётный месяц</label>
+          <MonthPicker
             id="financial-report-month"
             v-model="selectedMonth"
-            type="month"
-            required
+            aria-label="Отчётный месяц"
             @change="loadWorkspace"
           />
         </div>

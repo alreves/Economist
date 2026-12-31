@@ -1,5 +1,5 @@
 <script setup>
-import { ref, shallowRef, watch } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import dagre from '@dagrejs/dagre'
 import {
   Background,
@@ -51,6 +51,57 @@ const flowNodes = shallowRef([])
 const flowEdges = shallowRef([])
 const selectedNode = ref(null)
 const showDetails = ref(false)
+const incomingTransferGroups = computed(() =>
+  groupTransfers(selectedNode.value?.indirectCalculation?.incomingTransfers),
+)
+const outgoingTransferGroups = computed(() =>
+  groupTransfers(selectedNode.value?.indirectCalculation?.outgoingTransfers),
+)
+
+function groupTransfers(transfers) {
+  if (!Array.isArray(transfers) || !transfers.length) return []
+  const groups = new Map()
+  for (const transfer of transfers) {
+    const groupKey = String(transfer.relatedSubdivisionId)
+    if (!groups.has(groupKey)) {
+      groups.set(groupKey, {
+        subdivisionId: transfer.relatedSubdivisionId,
+        subdivisionName:
+          transfer.relatedSubdivisionName
+          || `Подразделение №${transfer.relatedSubdivisionId}`,
+        totalAmount: 0,
+        articles: new Map(),
+      })
+    }
+    const group = groups.get(groupKey)
+    const amount = Number(transfer.amount) || 0
+    group.totalAmount += amount
+    const articleKey = String(transfer.articleId)
+    if (!group.articles.has(articleKey)) {
+      group.articles.set(articleKey, {
+        articleId: transfer.articleId,
+        articleName: transfer.articleName || 'Статья',
+        amount: 0,
+      })
+    }
+    group.articles.get(articleKey).amount += amount
+  }
+
+  return [...groups.values()]
+    .map((group) => ({
+      ...group,
+      articles: [...group.articles.values()].sort(
+        (left, right) =>
+          right.amount - left.amount
+          || left.articleName.localeCompare(right.articleName, 'ru'),
+      ),
+    }))
+    .sort(
+      (left, right) =>
+        right.totalAmount - left.totalAmount
+        || left.subdivisionName.localeCompare(right.subdivisionName, 'ru'),
+    )
+}
 
 function openDetails(node) {
   selectedNode.value = node
@@ -471,55 +522,75 @@ watch(() => [props.nodes, props.edges], layoutGraph, { immediate: true })
 
           <div class="transfer-block">
             <h4>Получено от других подразделений</h4>
-            <table
-              v-if="selectedNode.indirectCalculation.incomingTransfers?.length"
-              class="details-table"
-            >
-              <thead>
-                <tr>
-                  <th>Подразделение-источник</th>
-                  <th>Статья</th>
-                  <th class="numeric">Сумма</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr
-                  v-for="item in selectedNode.indirectCalculation.incomingTransfers"
-                  :key="`${item.relatedSubdivisionId}-${item.articleId}`"
-                >
-                  <td>{{ item.relatedSubdivisionName }}</td>
-                  <td>{{ item.articleName }}</td>
-                  <td class="numeric">{{ formatAmount(item.amount) }}</td>
-                </tr>
-              </tbody>
-            </table>
+            <div v-if="incomingTransferGroups.length" class="transfer-groups">
+              <details
+                v-for="group in incomingTransferGroups"
+                :key="group.subdivisionId"
+                class="transfer-group"
+              >
+                <summary>
+                  <span class="transfer-group-name">{{ group.subdivisionName }}</span>
+                  <span class="transfer-group-total">
+                    {{ group.articles.length }} ст. · {{ formatAmount(group.totalAmount) }}
+                  </span>
+                  <i class="fi fi-rr-angle-small-right transfer-group-chevron" aria-hidden="true"></i>
+                </summary>
+                <table class="details-table transfer-group-table">
+                  <thead>
+                    <tr>
+                      <th>Статья</th>
+                      <th class="numeric">Сумма</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr
+                      v-for="article in group.articles"
+                      :key="article.articleId"
+                    >
+                      <td>{{ article.articleName }}</td>
+                      <td class="numeric">{{ formatAmount(article.amount) }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </details>
+            </div>
             <p v-else class="muted">Входящих косвенных переносов нет.</p>
           </div>
 
           <div class="transfer-block">
             <h4>Передано другим подразделениям</h4>
-            <table
-              v-if="selectedNode.indirectCalculation.outgoingTransfers?.length"
-              class="details-table"
-            >
-              <thead>
-                <tr>
-                  <th>Подразделение-получатель</th>
-                  <th>Статья</th>
-                  <th class="numeric">Сумма</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr
-                  v-for="item in selectedNode.indirectCalculation.outgoingTransfers"
-                  :key="`${item.relatedSubdivisionId}-${item.articleId}`"
-                >
-                  <td>{{ item.relatedSubdivisionName }}</td>
-                  <td>{{ item.articleName }}</td>
-                  <td class="numeric">{{ formatAmount(item.amount) }}</td>
-                </tr>
-              </tbody>
-            </table>
+            <div v-if="outgoingTransferGroups.length" class="transfer-groups">
+              <details
+                v-for="group in outgoingTransferGroups"
+                :key="group.subdivisionId"
+                class="transfer-group"
+              >
+                <summary>
+                  <span class="transfer-group-name">{{ group.subdivisionName }}</span>
+                  <span class="transfer-group-total">
+                    {{ group.articles.length }} ст. · {{ formatAmount(group.totalAmount) }}
+                  </span>
+                  <i class="fi fi-rr-angle-small-right transfer-group-chevron" aria-hidden="true"></i>
+                </summary>
+                <table class="details-table transfer-group-table">
+                  <thead>
+                    <tr>
+                      <th>Статья</th>
+                      <th class="numeric">Сумма</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr
+                      v-for="article in group.articles"
+                      :key="article.articleId"
+                    >
+                      <td>{{ article.articleName }}</td>
+                      <td class="numeric">{{ formatAmount(article.amount) }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </details>
+            </div>
             <p v-else class="muted">Исходящих косвенных переносов нет.</p>
           </div>
         </section>
@@ -853,6 +924,80 @@ watch(() => [props.nodes, props.edges], layoutGraph, { immediate: true })
 
 .transfer-block {
   margin-top: 12px;
+}
+
+.transfer-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.transfer-group {
+  overflow: hidden;
+  border: 1px solid #dbe3ee;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.transfer-group summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 22px;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  background: #f8fafc;
+  color: #1e293b;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.transfer-group summary::-webkit-details-marker {
+  display: none;
+}
+
+.transfer-group summary:hover {
+  background: #f1f5f9;
+}
+
+.transfer-group-name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.84rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.transfer-group-total {
+  color: #334155;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.transfer-group-chevron {
+  justify-self: center;
+  color: #64748b;
+  font-size: 0.95rem;
+  transition: transform 0.15s ease;
+}
+
+.transfer-group[open] .transfer-group-chevron {
+  transform: rotate(90deg);
+}
+
+.transfer-group-table {
+  border-top: 1px solid #e2e8f0;
+}
+
+.transfer-group-table th:first-child,
+.transfer-group-table td:first-child {
+  padding-left: 18px;
+}
+
+.transfer-group-table tbody tr:last-child td {
+  border-bottom: 0;
 }
 
 .graph-empty {

@@ -22,35 +22,63 @@ public sealed class IncomeExpensesWorkspaceService : IIncomeExpensesWorkspaceSer
     }
 
     public async Task<IncomeExpensesWorkspaceDto> GetByMonthAsync(
-        int year,
-        int month,
+        int? year,
+        int? month,
         int? subdivisionId,
         DocumentListSortField sortBy = DocumentListSortField.Date,
         DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
         CancellationToken cancellationToken = default)
     {
+        var requestedPeriod = year.HasValue && month.HasValue
+            ? new DateOnly(year.Value, month.Value, 1)
+            : await _inputService.GetLatestPeriodMonthAsync(cancellationToken)
+                ?? new DateOnly(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1);
         var inputs = await _inputService.GetListByMonthAsync(
-            year,
-            month,
+            requestedPeriod.Year,
+            requestedPeriod.Month,
             subdivisionId,
             null,
             sortBy,
             sortDirection,
             cancellationToken);
-        var subdivisions = (await _organizationDirectory.GetAllSubdivisionsAsync(
-                cancellationToken))
-            .Where(x => !x.IsFolder)
-            .OrderBy(x => x.Name)
-            .Select(x => new IncomeExpensesInputFormOptionDto
-            {
-                Id = x.Id,
-                Name = x.Name
-            })
-            .ToList();
+        var subdivisions = await GetSubdivisionOptionsAsync(cancellationToken);
         return new IncomeExpensesWorkspaceDto
         {
+            Year = requestedPeriod.Year,
+            Month = requestedPeriod.Month,
+            PeriodFrom = requestedPeriod,
+            PeriodTo = requestedPeriod,
             Inputs = inputs,
             Subdivisions = subdivisions
+        };
+    }
+
+    public async Task<IncomeExpensesWorkspaceDto> GetByPeriodAsync(
+        DateOnly from,
+        DateOnly to,
+        int? subdivisionId,
+        DocumentListSortField sortBy = DocumentListSortField.Date,
+        DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
+        CancellationToken cancellationToken = default)
+    {
+        var periodFrom = new DateOnly(from.Year, from.Month, 1);
+        var periodTo = new DateOnly(to.Year, to.Month, 1);
+        var inputs = await _inputService.GetListByPeriodAsync(
+            periodFrom,
+            periodTo,
+            subdivisionId,
+            null,
+            sortBy,
+            sortDirection,
+            cancellationToken);
+        return new IncomeExpensesWorkspaceDto
+        {
+            Year = periodFrom.Year,
+            Month = periodFrom.Month,
+            PeriodFrom = periodFrom,
+            PeriodTo = periodTo,
+            Inputs = inputs,
+            Subdivisions = await GetSubdivisionOptionsAsync(cancellationToken)
         };
     }
 
@@ -154,4 +182,16 @@ public sealed class IncomeExpensesWorkspaceService : IIncomeExpensesWorkspaceSer
             }
         }
     }
+
+    private async Task<List<IncomeExpensesInputFormOptionDto>> GetSubdivisionOptionsAsync(
+        CancellationToken cancellationToken) =>
+        (await _organizationDirectory.GetAllSubdivisionsAsync(cancellationToken))
+            .Where(x => !x.IsFolder)
+            .OrderBy(x => x.Name)
+            .Select(x => new IncomeExpensesInputFormOptionDto
+            {
+                Id = x.Id,
+                Name = x.Name
+            })
+            .ToList();
 }

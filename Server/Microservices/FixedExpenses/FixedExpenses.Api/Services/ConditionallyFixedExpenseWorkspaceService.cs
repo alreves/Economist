@@ -25,20 +25,54 @@ public sealed class ConditionallyFixedExpenseWorkspaceService
     }
 
     public async Task<ConditionallyFixedExpenseWorkspaceDto> GetByMonthAsync(
-        int year,
-        int month,
+        int? year,
+        int? month,
         DocumentListSortField sortBy = DocumentListSortField.Date,
         DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
-        CancellationToken cancellationToken = default) =>
-        new()
+        CancellationToken cancellationToken = default)
+    {
+        var requestedPeriod = year.HasValue && month.HasValue
+            ? new DateOnly(year.Value, month.Value, 1)
+            : await _documentService.GetLatestPeriodMonthAsync(cancellationToken)
+                ?? new DateOnly(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1);
+        return new ConditionallyFixedExpenseWorkspaceDto
         {
+            Year = requestedPeriod.Year,
+            Month = requestedPeriod.Month,
+            PeriodFrom = requestedPeriod,
+            PeriodTo = requestedPeriod,
             Documents = await _documentService.GetByMonthAsync(
-                year,
-                month,
+                requestedPeriod.Year,
+                requestedPeriod.Month,
                 sortBy,
                 sortDirection,
                 cancellationToken)
         };
+    }
+
+    public async Task<ConditionallyFixedExpenseWorkspaceDto> GetByPeriodAsync(
+        DateOnly from,
+        DateOnly to,
+        DocumentListSortField sortBy = DocumentListSortField.Date,
+        DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
+        CancellationToken cancellationToken = default)
+    {
+        var periodFrom = new DateOnly(from.Year, from.Month, 1);
+        var periodTo = new DateOnly(to.Year, to.Month, 1);
+        return new ConditionallyFixedExpenseWorkspaceDto
+        {
+            Year = periodFrom.Year,
+            Month = periodFrom.Month,
+            PeriodFrom = periodFrom,
+            PeriodTo = periodTo,
+            Documents = await _documentService.GetByPeriodAsync(
+                periodFrom,
+                periodTo,
+                sortBy,
+                sortDirection,
+                cancellationToken)
+        };
+    }
 
     public async Task<ConditionallyFixedExpenseDocumentFormDto?> GetFormAsync(
         ulong? id,

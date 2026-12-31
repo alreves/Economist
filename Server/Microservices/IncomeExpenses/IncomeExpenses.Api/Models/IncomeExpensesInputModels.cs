@@ -216,6 +216,14 @@ public class IncomeExpensesInputFormOptionDto
 
 public class IncomeExpensesWorkspaceDto
 {
+    public int Year { get; set; }
+
+    public int Month { get; set; }
+
+    public DateOnly PeriodFrom { get; set; }
+
+    public DateOnly PeriodTo { get; set; }
+
     public IReadOnlyList<IncomeExpensesInputListItemDto> Inputs { get; set; } = [];
 
     public IReadOnlyList<IncomeExpensesInputFormOptionDto> Subdivisions { get; set; } = [];

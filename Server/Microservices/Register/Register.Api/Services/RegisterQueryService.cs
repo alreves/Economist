@@ -24,6 +24,50 @@ public class RegisterQueryService
         DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
         CancellationToken cancellationToken = default)
     {
+        var start = new DateOnly(year, month, 1);
+        return await GetByDateRangeAsync(
+            start,
+            start.AddMonths(1),
+            subdivisionId,
+            sortBy,
+            sortDirection,
+            cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<RegisterEntryDto>> GetByPeriodAsync(
+        DateOnly from,
+        DateOnly to,
+        int? subdivisionId,
+        RegisterListSortField sortBy = RegisterListSortField.Date,
+        DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
+        CancellationToken cancellationToken = default)
+    {
+        if (to < from)
+        {
+            throw new ArgumentException(
+                "Дата окончания периода не может быть раньше даты начала.",
+                nameof(to));
+        }
+
+        var start = new DateOnly(from.Year, from.Month, 1);
+        var end = new DateOnly(to.Year, to.Month, 1).AddMonths(1);
+        return await GetByDateRangeAsync(
+            start,
+            end,
+            subdivisionId,
+            sortBy,
+            sortDirection,
+            cancellationToken);
+    }
+
+    private async Task<IReadOnlyList<RegisterEntryDto>> GetByDateRangeAsync(
+        DateOnly start,
+        DateOnly end,
+        int? subdivisionId,
+        RegisterListSortField sortBy,
+        DocumentSortDirection sortDirection,
+        CancellationToken cancellationToken)
+    {
         if (!Enum.IsDefined(sortBy)
             || !Enum.IsDefined(sortDirection)
             || sortBy == RegisterListSortField.RecipientSubdivision)
@@ -33,8 +77,6 @@ public class RegisterQueryService
                 nameof(sortBy));
         }
 
-        var start = new DateOnly(year, month, 1);
-        var end = start.AddMonths(1);
         var query = _dbContext.Entries
             .AsNoTracking()
             .Where(x => x.OperationDate >= start && x.OperationDate < end);
@@ -72,6 +114,19 @@ public class RegisterQueryService
             .AsNoTracking()
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         return entry is null ? null : MapToDto(entry);
+    }
+
+    public async Task<DateOnly?> GetLatestPeriodMonthAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var latest = await _dbContext.Entries
+            .AsNoTracking()
+            .OrderByDescending(x => x.OperationDate)
+            .Select(x => x.OperationDate)
+            .FirstOrDefaultAsync(cancellationToken);
+        return latest == default
+            ? null
+            : new DateOnly(latest.Year, latest.Month, 1);
     }
 
     private static RegisterEntryDto MapToDto(RegisterProjectionEntry entry)

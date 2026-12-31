@@ -5,6 +5,9 @@ namespace ServiceProvision.Api.Services;
 
 public interface ISubdivisionServiceProvisionDocumentService
 {
+    Task<DateOnly?> GetLatestPeriodMonthAsync(
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<SubdivisionServiceProvisionDocumentDto>> GetByMonthAsync(
         int year,
         int month,
@@ -13,6 +16,13 @@ public interface ISubdivisionServiceProvisionDocumentService
     Task<IReadOnlyList<SubdivisionServiceProvisionDocumentListItemDto>> GetListByMonthAsync(
         int year,
         int month,
+        DocumentListSortField sortBy = DocumentListSortField.Date,
+        DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<SubdivisionServiceProvisionDocumentListItemDto>> GetListByPeriodAsync(
+        DateOnly from,
+        DateOnly to,
         DocumentListSortField sortBy = DocumentListSortField.Date,
         DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
         CancellationToken cancellationToken = default);

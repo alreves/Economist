@@ -2,6 +2,14 @@ namespace ExpenseDistributionRegister.Api.Models;
 
 public sealed class ExpenseDistributionRegisterWorkspaceDto
 {
+    public int Year { get; set; }
+
+    public int Month { get; set; }
+
+    public DateOnly PeriodFrom { get; set; }
+
+    public DateOnly PeriodTo { get; set; }
+
     public IReadOnlyList<ExpenseDistributionRegisterEntryDto> Entries { get; set; } = [];
 }
 

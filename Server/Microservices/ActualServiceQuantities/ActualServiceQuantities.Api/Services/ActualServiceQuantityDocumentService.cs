@@ -42,6 +42,47 @@ public sealed class ActualServiceQuantityDocumentService
         CancellationToken cancellationToken = default)
     {
         ValidateMonth(year, month);
+        var start = new DateOnly(year, month, 1);
+        return await GetListByDateRangeAsync(
+            start,
+            start.AddMonths(1),
+            sortBy,
+            sortDirection,
+            cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<ActualServiceQuantityDocumentListItemDto>> GetListByPeriodAsync(
+        DateOnly from,
+        DateOnly to,
+        DocumentListSortField sortBy = DocumentListSortField.Date,
+        DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
+        CancellationToken cancellationToken = default)
+    {
+        if (to < from)
+        {
+            throw new ArgumentException(
+                "Дата окончания периода не может быть раньше даты начала.",
+                nameof(to));
+        }
+
+        var start = new DateOnly(from.Year, from.Month, 1);
+        var end = new DateOnly(to.Year, to.Month, 1).AddMonths(1);
+        return await GetListByDateRangeAsync(
+            start,
+            end,
+            sortBy,
+            sortDirection,
+            cancellationToken);
+    }
+
+    private async Task<IReadOnlyList<ActualServiceQuantityDocumentListItemDto>>
+        GetListByDateRangeAsync(
+            DateOnly start,
+            DateOnly end,
+            DocumentListSortField sortBy,
+            DocumentSortDirection sortDirection,
+            CancellationToken cancellationToken)
+    {
         if (!Enum.IsDefined(sortBy) || !Enum.IsDefined(sortDirection))
         {
             throw new ArgumentException(
@@ -49,10 +90,9 @@ public sealed class ActualServiceQuantityDocumentService
                 nameof(sortBy));
         }
 
-        var periodMonth = new DateOnly(year, month, 1);
         var query = _dbContext.ActualServiceQuantityDocuments
             .AsNoTracking()
-            .Where(x => x.PeriodMonth == periodMonth);
+            .Where(x => x.PeriodMonth >= start && x.PeriodMonth < end);
         var ordered = sortBy switch
         {
             DocumentListSortField.Number => sortDirection == DocumentSortDirection.Ascending
@@ -81,6 +121,17 @@ public sealed class ActualServiceQuantityDocumentService
                 TotalQuantity = x.Lines.Sum(line => line.Quantity)
             })
             .ToListAsync(cancellationToken);
+    }
+
+    public async Task<DateOnly?> GetLatestPeriodMonthAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var latest = await _dbContext.ActualServiceQuantityDocuments
+            .AsNoTracking()
+            .OrderByDescending(x => x.PeriodMonth)
+            .Select(x => x.PeriodMonth)
+            .FirstOrDefaultAsync(cancellationToken);
+        return latest == default ? null : latest;
     }
 
     public async Task<ActualServiceQuantityDocumentDto?> GetByIdAsync(

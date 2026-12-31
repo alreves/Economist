@@ -44,6 +44,17 @@ public sealed class SubdivisionServiceProvisionDocumentService
         return documents.Select(MapToDto).ToList();
     }
 
+    public async Task<DateOnly?> GetLatestPeriodMonthAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var latest = await _dbContext.SubdivisionServiceProvisionDocuments
+            .AsNoTracking()
+            .OrderByDescending(x => x.PeriodMonth)
+            .Select(x => x.PeriodMonth)
+            .FirstOrDefaultAsync(cancellationToken);
+        return latest == default ? null : latest;
+    }
+
     public async Task<SubdivisionServiceProvisionDocumentDto?> GetByIdAsync(
         ulong id,
         CancellationToken cancellationToken = default)
@@ -62,6 +73,47 @@ public sealed class SubdivisionServiceProvisionDocumentService
         CancellationToken cancellationToken = default)
     {
         ValidateMonth(year, month);
+        var start = new DateOnly(year, month, 1);
+        return await GetListByDateRangeAsync(
+            start,
+            start.AddMonths(1),
+            sortBy,
+            sortDirection,
+            cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<SubdivisionServiceProvisionDocumentListItemDto>> GetListByPeriodAsync(
+        DateOnly from,
+        DateOnly to,
+        DocumentListSortField sortBy = DocumentListSortField.Date,
+        DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
+        CancellationToken cancellationToken = default)
+    {
+        if (to < from)
+        {
+            throw new ArgumentException(
+                "Дата окончания периода не может быть раньше даты начала.",
+                nameof(to));
+        }
+
+        var start = new DateOnly(from.Year, from.Month, 1);
+        var end = new DateOnly(to.Year, to.Month, 1).AddMonths(1);
+        return await GetListByDateRangeAsync(
+            start,
+            end,
+            sortBy,
+            sortDirection,
+            cancellationToken);
+    }
+
+    private async Task<IReadOnlyList<SubdivisionServiceProvisionDocumentListItemDto>>
+        GetListByDateRangeAsync(
+            DateOnly start,
+            DateOnly end,
+            DocumentListSortField sortBy,
+            DocumentSortDirection sortDirection,
+            CancellationToken cancellationToken)
+    {
         if (!Enum.IsDefined(sortBy) || !Enum.IsDefined(sortDirection))
         {
             throw new ArgumentException(
@@ -69,10 +121,9 @@ public sealed class SubdivisionServiceProvisionDocumentService
                 nameof(sortBy));
         }
 
-        var periodMonth = new DateOnly(year, month, 1);
         var query = _dbContext.SubdivisionServiceProvisionDocuments
             .AsNoTracking()
-            .Where(x => x.PeriodMonth == periodMonth);
+            .Where(x => x.PeriodMonth >= start && x.PeriodMonth < end);
         var ordered = sortBy switch
         {
             DocumentListSortField.Number => sortDirection == DocumentSortDirection.Ascending

@@ -3,43 +3,55 @@ import { computed, onMounted, ref } from 'vue'
 import AppSelect from '../components/AppSelect.vue'
 import FilterPanel from '../components/FilterPanel.vue'
 import IncomeExpensesRegisterPanel from '../components/IncomeExpensesRegisterPanel.vue'
+import PeriodRangePicker from '../components/PeriodRangePicker.vue'
 import { uiWorkspacesApi } from '../api/uiWorkspaces'
-
-function localDateString(date) {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
-
-function currentMonth() {
-  return localDateString(new Date()).slice(0, 7)
-}
+import {
+  createPeriod,
+  formatPeriodSummary,
+  periodQuery,
+  readWorkspacePeriod,
+} from '../utils/period'
 
 const subdivisions = ref([])
 const entries = ref([])
 const loading = ref(false)
 const error = ref('')
-const selectedMonth = ref(currentMonth())
+const selectedPeriod = ref(createPeriod())
 const selectedSubdivisionId = ref('')
 const sortBy = ref('Date')
 const sortDirection = ref('Descending')
 const subdivisionOptions = computed(() =>
   subdivisions.value.map((item) => ({ value: item.id, label: item.name })),
 )
+const filterSummary = computed(() => {
+  const subdivision = subdivisions.value.find(
+    (item) => String(item.id) === String(selectedSubdivisionId.value),
+  )
+  return [
+    formatPeriodSummary(selectedPeriod.value),
+    subdivision ? `Подразделение: ${subdivision.name}` : 'Все подразделения',
+  ]
+})
 
-async function loadWorkspace() {
+async function loadWorkspace(resolveLatest = false) {
   loading.value = true
   error.value = ''
   try {
-    const [year, month] = selectedMonth.value.split('-').map(Number)
+    const { from, to } = resolveLatest
+      ? { from: null, to: null }
+      : periodQuery(selectedPeriod.value)
     const workspace = await uiWorkspacesApi.getIncomeExpensesRegister(
-      year,
-      month,
+      null,
+      null,
       selectedSubdivisionId.value,
       sortBy.value,
       sortDirection.value,
+      from,
+      to,
     )
+    if (resolveLatest) {
+      selectedPeriod.value = readWorkspacePeriod(workspace)
+    }
     subdivisions.value = workspace.subdivisions
     entries.value = workspace.entries
   } catch (e) {
@@ -55,7 +67,7 @@ function changeSort({ field, direction }) {
   return loadWorkspace()
 }
 
-onMounted(loadWorkspace)
+onMounted(() => loadWorkspace(true))
 </script>
 
 <template>
@@ -64,16 +76,14 @@ onMounted(loadWorkspace)
       <h1>Регистр доходов и расходов</h1>
     </div>
 
-    <FilterPanel>
+    <FilterPanel :summary="filterSummary">
       <div class="period-controls">
         <div class="form-field">
-          <label for="register-month">Календарный месяц</label>
-          <input
-            id="register-month"
-            v-model="selectedMonth"
-            type="month"
-            required
-            @change="loadWorkspace"
+          <label>Период</label>
+          <PeriodRangePicker
+            id-prefix="income-register-period"
+            v-model="selectedPeriod"
+            @change="loadWorkspace()"
           />
         </div>
         <div class="form-field">

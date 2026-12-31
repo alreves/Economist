@@ -1,38 +1,42 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import FilterPanel from '../components/FilterPanel.vue'
+import PeriodRangePicker from '../components/PeriodRangePicker.vue'
 import SortableTableHeader from '../components/SortableTableHeader.vue'
 import { uiWorkspacesApi } from '../api/uiWorkspaces'
+import {
+  createPeriod,
+  formatPeriodSummary,
+  periodQuery,
+  readWorkspacePeriod,
+} from '../utils/period'
 
-function localDateString(date = new Date()) {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
-
-function currentMonth() {
-  return localDateString().slice(0, 7)
-}
-
-const selectedMonth = ref(currentMonth())
+const selectedPeriod = ref(createPeriod())
 const sortBy = ref('Date')
 const sortDirection = ref('Descending')
 const entries = ref([])
 const loading = ref(false)
 const error = ref('')
+const filterSummary = computed(() => [formatPeriodSummary(selectedPeriod.value)])
 
-async function loadWorkspace() {
+async function loadWorkspace(resolveLatest = false) {
   loading.value = true
   error.value = ''
   try {
-    const [year, month] = selectedMonth.value.split('-').map(Number)
+    const { from, to } = resolveLatest
+      ? { from: null, to: null }
+      : periodQuery(selectedPeriod.value)
     const workspace = await uiWorkspacesApi.getExpenseDistributionRegister(
-      year,
-      month,
+      null,
+      null,
       sortBy.value,
       sortDirection.value,
+      from,
+      to,
     )
+    if (resolveLatest) {
+      selectedPeriod.value = readWorkspacePeriod(workspace)
+    }
     entries.value = workspace.entries
   } catch (e) {
     error.value = e.message
@@ -47,7 +51,7 @@ function changeSort({ field, direction }) {
   return loadWorkspace()
 }
 
-onMounted(loadWorkspace)
+onMounted(() => loadWorkspace(true))
 </script>
 
 <template>
@@ -56,16 +60,14 @@ onMounted(loadWorkspace)
       <h1>Распределение расходов между подразделениями</h1>
     </div>
 
-    <FilterPanel>
+    <FilterPanel :summary="filterSummary">
       <div class="period-controls">
         <div class="form-field">
-          <label for="expense-distribution-register-month">Календарный месяц</label>
-          <input
-            id="expense-distribution-register-month"
-            v-model="selectedMonth"
-            type="month"
-            required
-            @change="loadWorkspace"
+          <label>Период</label>
+          <PeriodRangePicker
+            id-prefix="distribution-register-period"
+            v-model="selectedPeriod"
+            @change="loadWorkspace()"
           />
         </div>
       </div>
@@ -107,7 +109,7 @@ onMounted(loadWorkspace)
           </tr>
         </tbody>
       </table>
-      <p v-else class="muted">За выбранный месяц записей регистра нет.</p>
+      <p v-else class="muted">За выбранный период записей регистра нет.</p>
     </div>
   </div>
 </template>

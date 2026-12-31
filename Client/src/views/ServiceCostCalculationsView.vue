@@ -3,9 +3,11 @@ import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, reactive, r
 import ConfirmDialog from '../components/ConfirmDialog.vue'
 import DocumentEditorTabs from '../components/DocumentEditorTabs.vue'
 import FilterPanel from '../components/FilterPanel.vue'
+import MonthPicker from '../components/MonthPicker.vue'
 import PageHeader from '../components/PageHeader.vue'
 import { serviceCostCalculationsApi } from '../api/serviceCostCalculations'
 import { uiWorkspacesApi } from '../api/uiWorkspaces'
+import { formatMonth } from '../utils/period'
 
 const HierarchyGraph = defineAsyncComponent(
   () => import('../components/HierarchyGraph.vue'),
@@ -63,6 +65,7 @@ function statusClass(name) {
 }
 
 const selectedMonth = ref(currentMonth())
+const filterSummary = computed(() => [formatMonth(selectedMonth.value)])
 const calculationDocument = ref(null)
 const loading = ref(false)
 const error = ref('')
@@ -169,7 +172,7 @@ async function initialize() {
   loading.value = true
   error.value = ''
   try {
-    await loadWorkspace()
+    await loadWorkspace(true)
     scheduleProcessingPolling()
   } catch (e) {
     error.value = e.message
@@ -178,9 +181,12 @@ async function initialize() {
   }
 }
 
-async function loadWorkspace() {
-  const { year, month } = monthParts()
+async function loadWorkspace(resolveLatest = false) {
+  const { year, month } = resolveLatest ? { year: null, month: null } : monthParts()
   const workspace = await uiWorkspacesApi.getServiceCostCalculations(year, month)
+  if (resolveLatest && workspace.year && workspace.month) {
+    selectedMonth.value = `${workspace.year}-${String(workspace.month).padStart(2, '0')}`
+  }
   calculationDocument.value = workspace.document
 }
 
@@ -412,15 +418,14 @@ onBeforeUnmount(stopProcessingPolling)
     </PageHeader>
     <p v-if="error" class="error">{{ error }}</p>
 
-    <FilterPanel>
+    <FilterPanel :summary="filterSummary">
       <div class="period-controls">
         <div class="form-field">
-          <label for="cost-calculation-month">Календарный месяц</label>
-          <input
+          <label for="cost-calculation-month">Месяц расчёта</label>
+          <MonthPicker
             id="cost-calculation-month"
             v-model="selectedMonth"
-            type="month"
-            required
+            aria-label="Месяц расчёта"
             @change="reloadWorkspace"
           />
         </div>

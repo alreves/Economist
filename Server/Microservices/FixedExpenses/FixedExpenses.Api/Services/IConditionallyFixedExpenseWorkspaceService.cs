@@ -6,8 +6,15 @@ namespace FixedExpenses.Api.Services;
 public interface IConditionallyFixedExpenseWorkspaceService
 {
     Task<ConditionallyFixedExpenseWorkspaceDto> GetByMonthAsync(
-        int year,
-        int month,
+        int? year,
+        int? month,
+        DocumentListSortField sortBy = DocumentListSortField.Date,
+        DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
+        CancellationToken cancellationToken = default);
+
+    Task<ConditionallyFixedExpenseWorkspaceDto> GetByPeriodAsync(
+        DateOnly from,
+        DateOnly to,
         DocumentListSortField sortBy = DocumentListSortField.Date,
         DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
         CancellationToken cancellationToken = default);

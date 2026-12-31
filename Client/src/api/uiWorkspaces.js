@@ -62,13 +62,23 @@ export const uiWorkspacesApi = {
     return get(ARTICLES_WORKSPACES, 'income-expenses-items', { parentId })
   },
 
-  getIncomeExpenses(year, month, subdivisionId = null, sortBy = null, sortDirection = null) {
+  getIncomeExpenses(
+    year = null,
+    month = null,
+    subdivisionId = null,
+    sortBy = null,
+    sortDirection = null,
+    from = null,
+    to = null,
+  ) {
     return get(INCOME_EXPENSES_WORKSPACES, 'income-expenses', {
       year,
       month,
       subdivisionId,
       sortBy,
       sortDirection,
+      from,
+      to,
     })
   },
 
@@ -81,11 +91,13 @@ export const uiWorkspacesApi = {
   },
 
   getIncomeExpensesRegister(
-    year,
-    month,
+    year = null,
+    month = null,
     subdivisionId = null,
     sortBy = null,
     sortDirection = null,
+    from = null,
+    to = null,
   ) {
     return get(REGISTER_WORKSPACES, 'income-expenses-register', {
       year,
@@ -93,6 +105,8 @@ export const uiWorkspacesApi = {
       subdivisionId,
       sortBy,
       sortDirection,
+      from,
+      to,
     })
   },
 
@@ -125,12 +139,21 @@ export const uiWorkspacesApi = {
     })
   },
 
-  getServiceProvision(year, month, sortBy = null, sortDirection = null) {
+  getServiceProvision(
+    year = null,
+    month = null,
+    sortBy = null,
+    sortDirection = null,
+    from = null,
+    to = null,
+  ) {
     return get(SERVICE_PROVISION_WORKSPACES, 'subdivision-service-provision', {
       year,
       month,
       sortBy,
       sortDirection,
+      from,
+      to,
     })
   },
 
@@ -142,11 +165,13 @@ export const uiWorkspacesApi = {
   },
 
   getActualServiceQuantities(
-    year,
-    month,
+    year = null,
+    month = null,
     serviceParentId = null,
     sortBy = null,
     sortDirection = null,
+    from = null,
+    to = null,
   ) {
     return get(ACTUAL_SERVICE_QUANTITIES_WORKSPACES, 'actual-service-quantities', {
       year,
@@ -154,6 +179,8 @@ export const uiWorkspacesApi = {
       serviceParentId,
       sortBy,
       sortDirection,
+      from,
+      to,
     })
   },
 
@@ -165,25 +192,38 @@ export const uiWorkspacesApi = {
   },
 
   getActualServiceQuantitiesRegister(
-    year,
-    month,
+    year = null,
+    month = null,
     sortBy = null,
     sortDirection = null,
+    from = null,
+    to = null,
   ) {
     return get(ACTUAL_SERVICE_QUANTITIES_REGISTER_WORKSPACES, 'actual-service-quantities-register', {
       year,
       month,
       sortBy,
       sortDirection,
+      from,
+      to,
     })
   },
 
-  getExpenseDistributionRegister(year, month, sortBy = null, sortDirection = null) {
+  getExpenseDistributionRegister(
+    year = null,
+    month = null,
+    sortBy = null,
+    sortDirection = null,
+    from = null,
+    to = null,
+  ) {
     return get(EXPENSE_DISTRIBUTION_REGISTER_WORKSPACES, 'expense-distribution-register', {
       year,
       month,
       sortBy,
       sortDirection,
+      from,
+      to,
     })
   },
 
@@ -208,12 +248,21 @@ export const uiWorkspacesApi = {
     })
   },
 
-  getConditionallyFixedExpenses(year, month, sortBy = null, sortDirection = null) {
+  getConditionallyFixedExpenses(
+    year = null,
+    month = null,
+    sortBy = null,
+    sortDirection = null,
+    from = null,
+    to = null,
+  ) {
     return get(FIXED_EXPENSES_WORKSPACES, 'conditionally-fixed-expenses', {
       year,
       month,
       sortBy,
       sortDirection,
+      from,
+      to,
     })
   },
 

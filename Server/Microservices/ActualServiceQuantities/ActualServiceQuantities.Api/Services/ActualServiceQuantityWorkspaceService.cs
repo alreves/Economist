@@ -23,19 +23,65 @@ public sealed class ActualServiceQuantityWorkspaceService
     }
 
     public async Task<ActualServiceQuantitiesWorkspaceDto> GetByMonthAsync(
-        int year,
-        int month,
+        int? year,
+        int? month,
         int? serviceParentId,
         DocumentListSortField sortBy = DocumentListSortField.Date,
         DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
         CancellationToken cancellationToken = default)
     {
+        var requestedPeriod = year.HasValue && month.HasValue
+            ? new DateOnly(year.Value, month.Value, 1)
+            : await _documentService.GetLatestPeriodMonthAsync(cancellationToken)
+                ?? new DateOnly(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1);
         var documents = await _documentService.GetListByMonthAsync(
-            year,
-            month,
+            requestedPeriod.Year,
+            requestedPeriod.Month,
             sortBy,
             sortDirection,
             cancellationToken);
+        return new ActualServiceQuantitiesWorkspaceDto
+        {
+            Year = requestedPeriod.Year,
+            Month = requestedPeriod.Month,
+            PeriodFrom = requestedPeriod,
+            PeriodTo = requestedPeriod,
+            Documents = documents,
+            Services = await GetServicesWorkspaceAsync(serviceParentId, cancellationToken)
+        };
+    }
+
+    public async Task<ActualServiceQuantitiesWorkspaceDto> GetByPeriodAsync(
+        DateOnly from,
+        DateOnly to,
+        int? serviceParentId,
+        DocumentListSortField sortBy = DocumentListSortField.Date,
+        DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
+        CancellationToken cancellationToken = default)
+    {
+        var periodFrom = new DateOnly(from.Year, from.Month, 1);
+        var periodTo = new DateOnly(to.Year, to.Month, 1);
+        var documents = await _documentService.GetListByPeriodAsync(
+            periodFrom,
+            periodTo,
+            sortBy,
+            sortDirection,
+            cancellationToken);
+        return new ActualServiceQuantitiesWorkspaceDto
+        {
+            Year = periodFrom.Year,
+            Month = periodFrom.Month,
+            PeriodFrom = periodFrom,
+            PeriodTo = periodTo,
+            Documents = documents,
+            Services = await GetServicesWorkspaceAsync(serviceParentId, cancellationToken)
+        };
+    }
+
+    private async Task<ProvidedServicesWorkspaceDto> GetServicesWorkspaceAsync(
+        int? serviceParentId,
+        CancellationToken cancellationToken)
+    {
         var allServices = await _providedServiceService.GetAllAsync(cancellationToken);
         var children = allServices
             .Where(x => x.ParentId == serviceParentId)
@@ -47,15 +93,11 @@ public sealed class ActualServiceQuantityWorkspaceService
             : await _providedServiceService.GetPathAsync(
                 serviceParentId.Value,
                 cancellationToken) ?? [];
-        return new ActualServiceQuantitiesWorkspaceDto
+        return new ProvidedServicesWorkspaceDto
         {
-            Documents = documents,
-            Services = new ProvidedServicesWorkspaceDto
-            {
-                Children = children,
-                Path = path,
-                All = allServices
-            }
+            Children = children,
+            Path = path,
+            All = allServices
         };
     }
 

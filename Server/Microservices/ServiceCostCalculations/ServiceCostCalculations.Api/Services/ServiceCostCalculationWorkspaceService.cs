@@ -15,16 +15,30 @@ public sealed class ServiceCostCalculationWorkspaceService
     }
 
     public async Task<ServiceCostCalculationsWorkspaceDto> GetByMonthAsync(
-        int year,
-        int month,
-        CancellationToken cancellationToken = default) =>
-        new()
+        int? year,
+        int? month,
+        CancellationToken cancellationToken = default)
+    {
+        if ((year.HasValue && year.Value is < 2000 or > 2100)
+            || (month.HasValue && month.Value is < 1 or > 12))
         {
+            throw new ArgumentException("Некорректный период.");
+        }
+
+        var requestedPeriod = year.HasValue && month.HasValue
+            ? new DateOnly(year.Value, month.Value, 1)
+            : await _documentService.GetLatestPeriodMonthAsync(cancellationToken)
+                ?? new DateOnly(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1);
+        return new ServiceCostCalculationsWorkspaceDto
+        {
+            Year = requestedPeriod.Year,
+            Month = requestedPeriod.Month,
             Document = await _documentService.GetByMonthAsync(
-                year,
-                month,
+                requestedPeriod.Year,
+                requestedPeriod.Month,
                 cancellationToken)
         };
+    }
 
     public async Task<ServiceCostCalculationDocumentFormDto?> GetFormAsync(
         ulong? id,

@@ -17,8 +17,8 @@ public sealed class UiWorkspacesController : ControllerBase
 
     [HttpGet("service-cost-calculations")]
     public async Task<ActionResult<ServiceCostCalculationsWorkspaceDto>> GetByMonth(
-        [FromQuery] int year,
-        [FromQuery] int month,
+        [FromQuery] int? year,
+        [FromQuery] int? month,
         CancellationToken cancellationToken)
     {
         try

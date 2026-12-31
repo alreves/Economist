@@ -180,6 +180,14 @@ public class SubdivisionDto
 
 public class SubdivisionServiceProvisionWorkspaceDto
 {
+    public int Year { get; set; }
+
+    public int Month { get; set; }
+
+    public DateOnly PeriodFrom { get; set; }
+
+    public DateOnly PeriodTo { get; set; }
+
     public IReadOnlyList<SubdivisionServiceProvisionDocumentListItemDto> Documents { get; set; } = [];
 }
 

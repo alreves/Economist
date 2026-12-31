@@ -18,14 +18,31 @@ public sealed class UiWorkspacesController : ControllerBase
 
     [HttpGet("actual-service-quantities-register")]
     public async Task<ActionResult<ActualServiceQuantitiesRegisterWorkspaceDto>> GetByMonth(
-        [FromQuery] int year,
-        [FromQuery] int month,
+        [FromQuery] int? year,
+        [FromQuery] int? month,
+        [FromQuery] DateOnly? from,
+        [FromQuery] DateOnly? to,
         [FromQuery] RegisterListSortField sortBy = RegisterListSortField.Date,
         [FromQuery] DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
         CancellationToken cancellationToken = default)
     {
         try
         {
+            if (from.HasValue || to.HasValue)
+            {
+                if (!from.HasValue || !to.HasValue || from > to)
+                {
+                    throw new ArgumentException("Укажите корректный период: дата начала не позже даты окончания.");
+                }
+
+                return Ok(await _service.GetByPeriodAsync(
+                    from.Value,
+                    to.Value,
+                    sortBy,
+                    sortDirection,
+                    cancellationToken));
+            }
+
             return Ok(await _service.GetByMonthAsync(
                 year,
                 month,

@@ -4,7 +4,7 @@ const GAP = 4
 const VIEWPORT_PADDING = 8
 const MAX_HEIGHT = 280
 
-export function useFixedDropdownPanel({ root, panel, open }) {
+export function useFixedDropdownPanel({ root, panel, open, minWidth = 0 }) {
   const panelStyle = ref({
     left: '0px',
     top: '0px',
@@ -30,7 +30,7 @@ export function useFixedDropdownPanel({ root, panel, open }) {
     const visibleHeight = Math.min(panelHeight, maxHeight)
     const top = openUp ? rect.top - GAP - visibleHeight : rect.bottom + GAP
     const width = Math.min(
-      Math.max(0, rect.width),
+      Math.max(minWidth, rect.width),
       window.innerWidth - VIEWPORT_PADDING * 2,
     )
     const left = Math.min(

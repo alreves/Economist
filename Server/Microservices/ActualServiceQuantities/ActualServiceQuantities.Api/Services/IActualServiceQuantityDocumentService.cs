@@ -5,9 +5,19 @@ namespace ActualServiceQuantities.Api.Services;
 
 public interface IActualServiceQuantityDocumentService
 {
+    Task<DateOnly?> GetLatestPeriodMonthAsync(
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<ActualServiceQuantityDocumentListItemDto>> GetListByMonthAsync(
         int year,
         int month,
+        DocumentListSortField sortBy = DocumentListSortField.Date,
+        DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<ActualServiceQuantityDocumentListItemDto>> GetListByPeriodAsync(
+        DateOnly from,
+        DateOnly to,
         DocumentListSortField sortBy = DocumentListSortField.Date,
         DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
         CancellationToken cancellationToken = default);

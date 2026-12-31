@@ -18,8 +18,10 @@ public sealed class UiWorkspacesController : ControllerBase
 
     [HttpGet("actual-service-quantities")]
     public async Task<ActionResult<ActualServiceQuantitiesWorkspaceDto>> GetByMonth(
-        [FromQuery] int year,
-        [FromQuery] int month,
+        [FromQuery] int? year,
+        [FromQuery] int? month,
+        [FromQuery] DateOnly? from,
+        [FromQuery] DateOnly? to,
         [FromQuery] int? serviceParentId,
         [FromQuery] DocumentListSortField sortBy = DocumentListSortField.Date,
         [FromQuery] DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
@@ -27,6 +29,22 @@ public sealed class UiWorkspacesController : ControllerBase
     {
         try
         {
+            if (from.HasValue || to.HasValue)
+            {
+                if (!from.HasValue || !to.HasValue || from > to)
+                {
+                    throw new ArgumentException("Укажите корректный период: дата начала не позже даты окончания.");
+                }
+
+                return Ok(await _workspaceService.GetByPeriodAsync(
+                    from.Value,
+                    to.Value,
+                    serviceParentId,
+                    sortBy,
+                    sortDirection,
+                    cancellationToken));
+            }
+
             return Ok(await _workspaceService.GetByMonthAsync(
                 year,
                 month,

@@ -4,6 +4,9 @@ namespace ServiceCostCalculations.Api.Services;
 
 public interface IServiceCostCalculationDocumentService
 {
+    Task<DateOnly?> GetLatestPeriodMonthAsync(
+        CancellationToken cancellationToken = default);
+
     Task<ServiceCostCalculationDocumentListItemDto?> GetByMonthAsync(
         int year,
         int month,

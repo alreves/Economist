@@ -3,9 +3,16 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import AppSelect from '../components/AppSelect.vue'
 import DocumentEditorTabs from '../components/DocumentEditorTabs.vue'
 import FilterPanel from '../components/FilterPanel.vue'
+import PeriodRangePicker from '../components/PeriodRangePicker.vue'
 import SortableTableHeader from '../components/SortableTableHeader.vue'
 import { incomeExpensesInputsApi } from '../api/incomeExpensesInputs'
 import { uiWorkspacesApi } from '../api/uiWorkspaces'
+import {
+  createPeriod,
+  formatPeriodSummary,
+  periodQuery,
+  readWorkspacePeriod,
+} from '../utils/period'
 
 const amountFormatter = new Intl.NumberFormat('ru-RU', {
   style: 'currency',
@@ -22,10 +29,6 @@ function localDateString(date) {
   return `${year}-${month}-${day}`
 }
 
-function currentMonth() {
-  return localDateString(new Date()).slice(0, 7)
-}
-
 const inputs = ref([])
 const formOptions = ref({ articles: [], subdivisions: [] })
 const filterSubdivisions = ref([])
@@ -37,7 +40,7 @@ const saving = ref(false)
 const showForm = ref(false)
 const editingId = ref(null)
 const editingNumber = ref('')
-const selectedMonth = ref(currentMonth())
+const selectedPeriod = ref(createPeriod())
 const selectedSubdivisionId = ref('')
 const sortBy = ref('Date')
 const sortDirection = ref('Descending')
@@ -60,20 +63,29 @@ const documentSections = computed(() => [
     title: 'Ввод доходов',
     items: incomeInputs.value,
     totalClass: 'amount-income',
-    emptyMessage: 'За выбранный месяц вводов доходов нет.',
+    emptyMessage: 'За выбранный период вводов доходов нет.',
   },
   {
     typeId: 2,
     title: 'Ввод расходов',
     items: expenseInputs.value,
     totalClass: 'amount-expense',
-    emptyMessage: 'За выбранный месяц вводов расходов нет.',
+    emptyMessage: 'За выбранный период вводов расходов нет.',
   },
 ])
 const activeDocumentSection = computed(() =>
   documentSections.value.find((section) => section.typeId === activeDocumentType.value)
     ?? documentSections.value[0],
 )
+const filterSummary = computed(() => {
+  const subdivision = filterSubdivisions.value.find(
+    (item) => String(item.id) === String(selectedSubdivisionId.value),
+  )
+  return [
+    formatPeriodSummary(selectedPeriod.value),
+    subdivision ? `Подразделение: ${subdivision.name}` : 'Все подразделения',
+  ]
+})
 const subdivisionSelectOptions = computed(() =>
   formOptions.value.subdivisions.map((item) => ({ value: item.id, label: item.name })),
 )
@@ -107,11 +119,6 @@ function formatDate(value) {
   return new Date(year, month - 1, day).toLocaleDateString('ru-RU')
 }
 
-function monthParts() {
-  const [year, month] = selectedMonth.value.split('-').map(Number)
-  return { year, month }
-}
-
 function documentTypeName(typeId) {
   return typeId === 1 ? 'доходов' : 'расходов'
 }
@@ -140,14 +147,14 @@ async function initialize() {
   error.value = ''
 
   try {
-    const { year, month } = monthParts()
     const workspace = await uiWorkspacesApi.getIncomeExpenses(
-      year,
-      month,
+      null,
+      null,
       null,
       sortBy.value,
       sortDirection.value,
     )
+    selectedPeriod.value = readWorkspacePeriod(workspace)
     inputs.value = workspace.inputs
     filterSubdivisions.value = workspace.subdivisions ?? []
   } catch (e) {
@@ -162,13 +169,15 @@ async function loadData() {
   error.value = ''
 
   try {
-    const { year, month } = monthParts()
+    const { from, to } = periodQuery(selectedPeriod.value)
     const workspace = await uiWorkspacesApi.getIncomeExpenses(
-      year,
-      month,
+      null,
+      null,
       selectedSubdivisionId.value,
       sortBy.value,
       sortDirection.value,
+      from,
+      to,
     )
     inputs.value = workspace.inputs
     filterSubdivisions.value = workspace.subdivisions ?? []
@@ -187,9 +196,9 @@ function changeSort({ field, direction }) {
 
 function openCreate(typeId) {
   const today = localDateString(new Date())
-  const operationDate = today.startsWith(selectedMonth.value)
+  const operationDate = today.startsWith(selectedPeriod.value.from)
     ? today
-    : `${selectedMonth.value}-01`
+    : `${selectedPeriod.value.from}-01`
   return openForm(null, typeId, operationDate)
 }
 
@@ -292,7 +301,7 @@ async function save() {
         : await incomeExpensesInputsApi.update(editingId.value, payload)
 
     closeForm()
-    selectedMonth.value = saved.operationDate.slice(0, 7)
+    selectedPeriod.value = createPeriod(saved.operationDate.slice(0, 7))
     if (
       selectedSubdivisionId.value &&
       Number(selectedSubdivisionId.value) !== saved.subdivisionId
@@ -336,15 +345,13 @@ onMounted(initialize)
 
     <p v-if="error" class="error">{{ error }}</p>
 
-    <FilterPanel>
+    <FilterPanel :summary="filterSummary">
       <div class="period-controls">
         <div class="form-field">
-          <label for="record-month">Календарный месяц</label>
-          <input
-            id="record-month"
-            v-model="selectedMonth"
-            type="month"
-            required
+          <label>Период</label>
+          <PeriodRangePicker
+            id-prefix="income-expenses-period"
+            v-model="selectedPeriod"
             @change="loadData"
           />
         </div>

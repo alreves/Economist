@@ -19,20 +19,54 @@ public sealed class SubdivisionServiceProvisionWorkspaceService
     }
 
     public async Task<SubdivisionServiceProvisionWorkspaceDto> GetByMonthAsync(
-        int year,
-        int month,
+        int? year,
+        int? month,
         DocumentListSortField sortBy = DocumentListSortField.Date,
         DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
-        CancellationToken cancellationToken = default) =>
-        new()
+        CancellationToken cancellationToken = default)
+    {
+        var requestedPeriod = year.HasValue && month.HasValue
+            ? new DateOnly(year.Value, month.Value, 1)
+            : await _documentService.GetLatestPeriodMonthAsync(cancellationToken)
+                ?? new DateOnly(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1);
+        return new SubdivisionServiceProvisionWorkspaceDto
         {
+            Year = requestedPeriod.Year,
+            Month = requestedPeriod.Month,
+            PeriodFrom = requestedPeriod,
+            PeriodTo = requestedPeriod,
             Documents = await _documentService.GetListByMonthAsync(
-                year,
-                month,
+                requestedPeriod.Year,
+                requestedPeriod.Month,
                 sortBy,
                 sortDirection,
                 cancellationToken)
         };
+    }
+
+    public async Task<SubdivisionServiceProvisionWorkspaceDto> GetByPeriodAsync(
+        DateOnly from,
+        DateOnly to,
+        DocumentListSortField sortBy = DocumentListSortField.Date,
+        DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
+        CancellationToken cancellationToken = default)
+    {
+        var periodFrom = new DateOnly(from.Year, from.Month, 1);
+        var periodTo = new DateOnly(to.Year, to.Month, 1);
+        return new SubdivisionServiceProvisionWorkspaceDto
+        {
+            Year = periodFrom.Year,
+            Month = periodFrom.Month,
+            PeriodFrom = periodFrom,
+            PeriodTo = periodTo,
+            Documents = await _documentService.GetListByPeriodAsync(
+                periodFrom,
+                periodTo,
+                sortBy,
+                sortDirection,
+                cancellationToken)
+        };
+    }
 
     public async Task<SubdivisionServiceProvisionDocumentFormDto?> GetFormAsync(
         ulong? id,
