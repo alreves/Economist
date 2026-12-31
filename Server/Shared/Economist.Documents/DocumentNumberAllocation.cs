@@ -1,3 +1,3 @@
-namespace Organization.Api.Models;
+namespace Economist.Documents;
 
 public sealed record DocumentNumberAllocation(string Number, int Year);

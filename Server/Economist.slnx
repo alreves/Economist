@@ -3,6 +3,9 @@
 
   <Project Path="Shared/Economist.Messaging/Economist.Messaging.csproj" />
   <Project Path="Shared/Economist.Documents/Economist.Documents.csproj" />
+  <Project Path="Shared/Economist.Http/Economist.Http.csproj" />
+  <Project Path="Shared/Economist.Articles/Economist.Articles.csproj" />
+  <Project Path="Shared/Economist.Organization/Economist.Organization.csproj" />
   <Project Path="Shared/Economist.Outbox/Economist.Outbox.csproj" />
   <Project Path="Shared/Economist.DataAccess/Economist.DataAccess.csproj" />
   <Project Path="Shared/Economist.Data/Economist.Data.csproj" />

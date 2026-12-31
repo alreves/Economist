@@ -1,4 +1,6 @@
-using IncomeExpenses.Api.Clients;
+using Economist.Articles;
+using Economist.Http;
+using Economist.Organization;
 using IncomeExpenses.Api.Messaging;
 using IncomeExpenses.Api.Services;
 using IncomeExpenses.DataAccess;
@@ -26,7 +28,7 @@ builder.Services
 var articlesBaseUrl =
     (builder.Configuration["ArticlesService:BaseUrl"] ?? "http://localhost:5038").TrimEnd('/') + "/";
 builder.Services
-    .AddHttpClient<IIncomeExpensesItemClient, HttpIncomeExpensesItemClient>(client =>
+    .AddHttpClient<IArticlesDirectoryClient, HttpArticlesDirectoryClient>(client =>
     {
         client.BaseAddress = new Uri(articlesBaseUrl);
     })

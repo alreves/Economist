@@ -6,6 +6,8 @@ FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 COPY Directory.Build.props Directory.Packages.props ./
 COPY Server/Economist.slnx Server/
+COPY Server/Shared/Economist.Http/Economist.Http.csproj Server/Shared/Economist.Http/
+COPY Server/Shared/Economist.Organization/Economist.Organization.csproj Server/Shared/Economist.Organization/
 COPY Server/Microservices/Register/Register.Api/Register.Api.csproj Server/Microservices/Register/Register.Api/
 COPY Server/Microservices/Register/Register.DataAccess/Register.DataAccess.csproj Server/Microservices/Register/Register.DataAccess/
 COPY Server/Shared/Economist.Documents/Economist.Documents.csproj Server/Shared/Economist.Documents/
@@ -15,6 +17,8 @@ COPY Server/Microservices/Register/Register.Api Server/Microservices/Register/Re
 COPY Server/Microservices/Register/Register.DataAccess Server/Microservices/Register/Register.DataAccess
 COPY Server/Shared/Economist.Documents Server/Shared/Economist.Documents
 COPY Server/Shared/Economist.Messaging Server/Shared/Economist.Messaging
+COPY Server/Shared/Economist.Http Server/Shared/Economist.Http
+COPY Server/Shared/Economist.Organization Server/Shared/Economist.Organization
 RUN dotnet publish Server/Microservices/Register/Register.Api/Register.Api.csproj -c Release -o /app/publish /p:UseAppHost=false
 
 FROM runtime AS final

@@ -1,6 +1,6 @@
 using Economist.Documents;
 using ActualServiceQuantities.Api.Models;
-using ActualServiceQuantities.Api.Organization;
+using Economist.Organization;
 using ActualServiceQuantities.Api.Register;
 using ActualServiceQuantities.DataAccess;
 using ActualServiceQuantities.DataAccess.Entities;
@@ -12,8 +12,6 @@ namespace ActualServiceQuantities.Api.Services;
 public sealed class ActualServiceQuantityDocumentService
     : IActualServiceQuantityDocumentService
 {
-    private const int MinimumYear = 2000;
-    private const int MaximumYear = 2100;
     private const int MaximumRecipients = 100;
     private const decimal MaximumQuantity = 999_999_999.9999m;
     private const decimal MinimumQuantity = 0.0001m;
@@ -41,7 +39,7 @@ public sealed class ActualServiceQuantityDocumentService
         DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
         CancellationToken cancellationToken = default)
     {
-        ValidateMonth(year, month);
+        DocumentPeriod.EnsureValidMonth(year, month);
         var start = new DateOnly(year, month, 1);
         return await GetListByDateRangeAsync(
             start,
@@ -149,7 +147,7 @@ public sealed class ActualServiceQuantityDocumentService
         int month,
         CancellationToken cancellationToken = default)
     {
-        ValidateMonth(year, month);
+        DocumentPeriod.EnsureValidMonth(year, month);
         var periodMonth = new DateOnly(year, month, 1);
         return await (
                 from document in _dbContext.ActualServiceQuantityDocuments.AsNoTracking()
@@ -264,7 +262,7 @@ public sealed class ActualServiceQuantityDocumentService
             DocumentNumber = documentNumber.Number,
             DocumentNumberYear = documentNumber.Year,
             CreatedAt = now,
-            CreatedBy = NormalizeActor(createdBy)
+            CreatedBy = DocumentAudit.NormalizeActor(createdBy)
         };
 
         foreach (var line in model.Lines)
@@ -370,7 +368,7 @@ public sealed class ActualServiceQuantityDocumentService
         document.ProvidedService = service;
         document.ProvidedServiceName = service.Name;
         document.UpdatedAt = now;
-        document.UpdatedBy = NormalizeActor(updatedBy);
+        document.UpdatedBy = DocumentAudit.NormalizeActor(updatedBy);
         AddRegisterOutboxMessage(document, false, now);
         AddExpenseDistributionOutboxMessage(document, false, now);
         try
@@ -516,7 +514,7 @@ public sealed class ActualServiceQuantityDocumentService
 
     private static DateOnly ValidateModel(SaveActualServiceQuantityDocumentDto model)
     {
-        ValidateMonth(model.PeriodMonth.Year, model.PeriodMonth.Month);
+        DocumentPeriod.EnsureValidMonth(model.PeriodMonth.Year, model.PeriodMonth.Month);
         if (model.SourceSubdivisionId <= 0)
         {
             throw new ArgumentException(
@@ -573,36 +571,8 @@ public sealed class ActualServiceQuantityDocumentService
         return new DateOnly(model.PeriodMonth.Year, model.PeriodMonth.Month, 1);
     }
 
-    private static void ValidateMonth(int year, int month)
-    {
-        if (year is < MinimumYear or > MaximumYear)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(year),
-                $"Год должен быть в диапазоне от {MinimumYear} до {MaximumYear}.");
-        }
-
-        if (month is < 1 or > 12)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(month),
-                "Месяц должен быть в диапазоне от 1 до 12.");
-        }
-    }
-
     private static decimal RoundQuantity(decimal value) =>
         decimal.Round(value, 4, MidpointRounding.AwayFromZero);
-
-    private static string? NormalizeActor(string? actor)
-    {
-        if (string.IsNullOrWhiteSpace(actor))
-        {
-            return null;
-        }
-
-        var trimmed = actor.Trim();
-        return trimmed.Length <= 200 ? trimmed : trimmed[..200];
-    }
 
     private static ActualServiceQuantityDocumentDto MapToDto(
         ActualServiceQuantityDocument document) => new()

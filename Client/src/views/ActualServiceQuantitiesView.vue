@@ -26,13 +26,6 @@ const quantityFormatter = new Intl.NumberFormat('ru-RU', {
 })
 let nextLineKey = 1
 
-function localDateString(date = new Date()) {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
-
 function formatPeriod(value) {
   const [year, month] = value.split('-').map(Number)
   return periodFormatter.format(new Date(year, month - 1, 1))

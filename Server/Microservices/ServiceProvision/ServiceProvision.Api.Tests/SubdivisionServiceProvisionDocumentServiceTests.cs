@@ -3,7 +3,7 @@ using Economist.Documents;
 using Economist.Messaging;
 using Microsoft.EntityFrameworkCore;
 using ServiceProvision.Api.Models;
-using ServiceProvision.Api.Organization;
+using Economist.Organization;
 using ServiceProvision.Api.Services;
 using ServiceProvision.DataAccess;
 using ServiceProvision.DataAccess.Entities;

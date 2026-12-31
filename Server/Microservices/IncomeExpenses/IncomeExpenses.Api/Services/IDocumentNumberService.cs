@@ -11,5 +11,3 @@ public interface IDocumentNumberService
         IncomeExpensesTypes incomeExpensesType,
         CancellationToken cancellationToken = default);
 }
-
-public sealed record DocumentNumberAllocation(string Number, int Year);

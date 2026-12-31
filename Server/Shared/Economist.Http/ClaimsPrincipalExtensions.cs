@@ -1,6 +1,6 @@
 using System.Security.Claims;
 
-namespace Organization.Api.Extensions;
+namespace Economist.Http;
 
 public static class ClaimsPrincipalExtensions
 {
@@ -11,7 +11,8 @@ public static class ClaimsPrincipalExtensions
 
         if (string.IsNullOrWhiteSpace(userId))
         {
-            throw new InvalidOperationException("Authenticated user identifier is missing.");
+            throw new InvalidOperationException(
+                "Authenticated user identifier is missing.");
         }
 
         return userId;
@@ -23,7 +24,8 @@ public static class ClaimsPrincipalExtensions
             ?? principal.FindFirst("preferred_username")?.Value
             ?? principal.FindFirst("name")?.Value
             ?? principal.FindFirst("sub")?.Value;
-
-        return string.IsNullOrWhiteSpace(userName) ? "Неизвестный пользователь" : userName;
+        return string.IsNullOrWhiteSpace(userName)
+            ? "Неизвестный пользователь"
+            : userName;
     }
 }

@@ -1,6 +1,6 @@
 using System.Net.Http.Headers;
 
-namespace ServiceCostCalculations.Api.Clients;
+namespace Economist.Http;
 
 public sealed class ServiceAccessTokenHandler : DelegatingHandler
 {

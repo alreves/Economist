@@ -180,7 +180,7 @@ public class SubdivisionCharacteristicDocumentService
             DocumentNumber = documentNumber.Number,
             DocumentNumberYear = documentNumber.Year,
             CreatedAt = now,
-            CreatedBy = NormalizeActor(createdBy)
+            CreatedBy = DocumentAudit.NormalizeActor(createdBy)
         };
 
         foreach (var lineModel in model.Lines)
@@ -270,7 +270,7 @@ public class SubdivisionCharacteristicDocumentService
 
         document.EffectiveDate = model.EffectiveDate;
         document.UpdatedAt = now;
-        document.UpdatedBy = NormalizeActor(updatedBy);
+        document.UpdatedBy = DocumentAudit.NormalizeActor(updatedBy);
 
         foreach (var lineModel in model.Lines)
         {
@@ -521,17 +521,6 @@ public class SubdivisionCharacteristicDocumentService
             Value = value,
             CreatedAt = now
         };
-    }
-
-    private static string? NormalizeActor(string? actor)
-    {
-        if (string.IsNullOrWhiteSpace(actor))
-        {
-            return null;
-        }
-
-        var trimmed = actor.Trim();
-        return trimmed.Length <= 200 ? trimmed : trimmed[..200];
     }
 
     private static SubdivisionCharacteristicDocumentDto MapToDto(

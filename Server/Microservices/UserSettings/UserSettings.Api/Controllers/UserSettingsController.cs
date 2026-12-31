@@ -1,6 +1,6 @@
 using System.Text.Json;
+using Economist.Http;
 using Microsoft.AspNetCore.Mvc;
-using UserSettings.Api.Extensions;
 using UserSettings.Api.Models;
 using UserSettings.Api.Services;
 

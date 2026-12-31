@@ -1,7 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 
-namespace FixedExpenses.Api.Organization;
+namespace Economist.Organization;
 
 public sealed class HttpOrganizationDirectoryClient : IOrganizationDirectoryClient
 {
@@ -28,14 +28,17 @@ public sealed class HttpOrganizationDirectoryClient : IOrganizationDirectoryClie
         int id,
         CancellationToken cancellationToken = default)
     {
-        using var response = await _httpClient.GetAsync($"api/subdivision/{id}", cancellationToken);
+        using var response = await _httpClient.GetAsync(
+            $"api/subdivision/{id}",
+            cancellationToken);
         if (response.StatusCode == HttpStatusCode.NotFound)
         {
             return null;
         }
 
         response.EnsureSuccessStatusCode();
-        var subdivision = await response.Content.ReadFromJsonAsync<SubdivisionContract>(cancellationToken);
+        var subdivision = await response.Content.ReadFromJsonAsync<SubdivisionContract>(
+            cancellationToken);
         return subdivision is null || subdivision.IsFolder
             ? null
             : new OrganizationSubdivision(subdivision.Id, subdivision.Name, false);
@@ -43,17 +46,10 @@ public sealed class HttpOrganizationDirectoryClient : IOrganizationDirectoryClie
 
     public async Task<IReadOnlyDictionary<int, OrganizationSubdivision>> GetSubdivisionsAsync(
         IReadOnlyCollection<int> ids,
-        CancellationToken cancellationToken = default)
-    {
-        var subdivisions = await _httpClient.GetFromJsonAsync<List<SubdivisionContract>>(
-            "api/subdivision",
-            cancellationToken);
-        return (subdivisions ?? [])
+        CancellationToken cancellationToken = default) =>
+        (await GetAllSubdivisionsAsync(cancellationToken))
             .Where(x => ids.Contains(x.Id) && !x.IsFolder)
-            .ToDictionary(
-                x => x.Id,
-                x => new OrganizationSubdivision(x.Id, x.Name, false));
-    }
+            .ToDictionary(x => x.Id);
 
     public async Task<OrganizationCharacteristic?> GetCharacteristicAsync(
         int id,
@@ -108,20 +104,25 @@ public sealed class HttpOrganizationDirectoryClient : IOrganizationDirectoryClie
     private sealed class SubdivisionContract
     {
         public int Id { get; set; }
+
         public string Name { get; set; } = string.Empty;
+
         public bool IsFolder { get; set; }
     }
 
     private sealed class CharacteristicContract
     {
         public int Id { get; set; }
+
         public string Name { get; set; } = string.Empty;
+
         public string? Unit { get; set; }
     }
 
     private sealed class CharacteristicValueContract
     {
         public int SubdivisionId { get; set; }
+
         public decimal Value { get; set; }
     }
 }

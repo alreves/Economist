@@ -1,6 +1,7 @@
+using Economist.Articles;
+using Economist.Http;
 using FixedExpenses.Api.Messaging;
-using FixedExpenses.Api.Organization;
-using FixedExpenses.Api.Articles;
+using Economist.Organization;
 using FixedExpenses.Api.Services;
 using FixedExpenses.DataAccess;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -26,7 +27,7 @@ builder.Services
 var articlesBaseUrl =
     (builder.Configuration["ArticlesService:BaseUrl"] ?? "http://localhost:5038").TrimEnd('/') + "/";
 builder.Services
-    .AddHttpClient<IIncomeExpensesArticleClient, HttpIncomeExpensesArticleClient>(client =>
+    .AddHttpClient<IArticlesDirectoryClient, HttpArticlesDirectoryClient>(client =>
     {
         client.BaseAddress = new Uri(articlesBaseUrl);
     })

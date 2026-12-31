@@ -1,5 +1,6 @@
+using Economist.Articles;
 using Economist.Documents;
-using IncomeExpenses.Api.Clients;
+using Economist.Organization;
 using IncomeExpenses.Api.Models;
 using IncomeExpenses.Api.Register;
 using IncomeExpenses.DataAccess;
@@ -15,14 +16,14 @@ public sealed class IncomeExpensesInputService : IIncomeExpensesInputService
     private readonly IDocumentIdService _documentIdService;
     private readonly IDocumentNumberService _documentNumberService;
     private readonly IOrganizationDirectoryClient _organizationDirectoryClient;
-    private readonly IIncomeExpensesItemClient _articleClient;
+    private readonly IArticlesDirectoryClient _articleClient;
 
     public IncomeExpensesInputService(
         IncomeExpensesDbContext dbContext,
         IDocumentIdService documentIdService,
         IDocumentNumberService documentNumberService,
         IOrganizationDirectoryClient organizationDirectoryClient,
-        IIncomeExpensesItemClient articleClient)
+        IArticlesDirectoryClient articleClient)
     {
         _dbContext = dbContext;
         _documentIdService = documentIdService;
@@ -38,7 +39,7 @@ public sealed class IncomeExpensesInputService : IIncomeExpensesInputService
         IncomeExpensesTypes? typeId = null,
         CancellationToken cancellationToken = default)
     {
-        ValidateMonth(year, month);
+        DocumentPeriod.EnsureValidMonth(year, month);
         if (typeId is IncomeExpensesTypes type && !Enum.IsDefined(type))
         {
             throw new ArgumentException("Вид документа ввода указан неверно.", nameof(typeId));
@@ -97,7 +98,7 @@ public sealed class IncomeExpensesInputService : IIncomeExpensesInputService
         DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
         CancellationToken cancellationToken = default)
     {
-        ValidateMonth(year, month);
+        DocumentPeriod.EnsureValidMonth(year, month);
         var start = new DateOnly(year, month, 1);
         return await GetListByDateRangeAsync(
             start,
@@ -240,7 +241,7 @@ public sealed class IncomeExpensesInputService : IIncomeExpensesInputService
             DocumentNumber = documentNumber.Number,
             DocumentNumberYear = documentNumber.Year,
             CreatedAt = now,
-            CreatedBy = NormalizeActor(createdBy)
+            CreatedBy = DocumentAudit.NormalizeActor(createdBy)
         };
 
         foreach (var lineModel in model.Lines)
@@ -310,7 +311,7 @@ public sealed class IncomeExpensesInputService : IIncomeExpensesInputService
         input.SubdivisionName = subdivision.Name;
         input.OperationDate = model.OperationDate;
         input.UpdatedAt = now;
-        input.UpdatedBy = NormalizeActor(updatedBy);
+        input.UpdatedBy = DocumentAudit.NormalizeActor(updatedBy);
 
         foreach (var lineModel in model.Lines)
         {
@@ -420,17 +421,6 @@ public sealed class IncomeExpensesInputService : IIncomeExpensesInputService
         DateTime now) =>
         _dbContext.OutboxMessages.Add(
             RegisterDocumentOutboxFactory.CreateForMutation(input, deleted, now));
-
-    private static string? NormalizeActor(string? actor)
-    {
-        if (string.IsNullOrWhiteSpace(actor))
-        {
-            return null;
-        }
-
-        var trimmed = actor.Trim();
-        return trimmed.Length <= 200 ? trimmed : trimmed[..200];
-    }
 
     private static IncomeExpensesInputDto MapToDto(IncomeExpensesInput input)
     {
@@ -552,20 +542,4 @@ public sealed class IncomeExpensesInputService : IIncomeExpensesInputService
         }
     }
 
-    private static void ValidateMonth(int year, int month)
-    {
-        if (year is < 2000 or > 2100)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(year),
-                "Год должен быть в диапазоне от 2000 до 2100.");
-        }
-
-        if (month is < 1 or > 12)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(month),
-                "Месяц должен быть в диапазоне от 1 до 12.");
-        }
-    }
 }

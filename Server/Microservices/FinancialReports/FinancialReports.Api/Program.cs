@@ -1,3 +1,4 @@
+using Economist.Http;
 using FinancialReports.Api.Clients;
 using FinancialReports.Api.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;

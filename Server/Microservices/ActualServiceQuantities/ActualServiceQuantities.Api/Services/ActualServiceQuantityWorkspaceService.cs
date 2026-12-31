@@ -1,7 +1,7 @@
 using Economist.Documents;
 using System.Globalization;
 using ActualServiceQuantities.Api.Models;
-using ActualServiceQuantities.Api.Organization;
+using Economist.Organization;
 
 namespace ActualServiceQuantities.Api.Services;
 

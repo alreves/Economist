@@ -131,7 +131,7 @@ public sealed class ServiceCostCalculationDocumentService
             DocumentNumberYear = number.Year,
             Status = ServiceCostCalculationStatus.New,
             CreatedAt = DateTime.UtcNow,
-            CreatedBy = NormalizeActor(createdBy)
+            CreatedBy = DocumentAudit.NormalizeActor(createdBy)
         };
 
         _dbContext.ServiceCostCalculationDocuments.Add(document);
@@ -164,7 +164,7 @@ public sealed class ServiceCostCalculationDocumentService
         var now = DateTime.UtcNow;
         document.PeriodMonth = periodMonth;
         document.UpdatedAt = now;
-        document.UpdatedBy = NormalizeActor(updatedBy);
+        document.UpdatedBy = DocumentAudit.NormalizeActor(updatedBy);
         await _dbContext.SaveChangesAsync(cancellationToken);
         return MapToDto(document);
     }
@@ -333,17 +333,6 @@ public sealed class ServiceCostCalculationDocumentService
         }
 
         return new DateOnly(value.Year, value.Month, 1);
-    }
-
-    private static string? NormalizeActor(string? actor)
-    {
-        if (string.IsNullOrWhiteSpace(actor))
-        {
-            return null;
-        }
-
-        var trimmed = actor.Trim();
-        return trimmed.Length <= 200 ? trimmed : trimmed[..200];
     }
 
     private static ServiceCostCalculationDocumentDto MapToDto(

@@ -1,27 +1,8 @@
 using System.ComponentModel.DataAnnotations;
-using System.Globalization;
-using System.Text.Json;
 using System.Text.Json.Serialization;
 using FixedExpenses.DataAccess.Entities;
 
 namespace FixedExpenses.Api.Models;
-
-public sealed class UInt64StringJsonConverter : JsonConverter<ulong>
-{
-    public override ulong Read(
-        ref Utf8JsonReader reader,
-        Type typeToConvert,
-        JsonSerializerOptions options) =>
-        reader.TokenType == JsonTokenType.String
-            ? ulong.Parse(reader.GetString()!, CultureInfo.InvariantCulture)
-            : reader.GetUInt64();
-
-    public override void Write(
-        Utf8JsonWriter writer,
-        ulong value,
-        JsonSerializerOptions options) =>
-        writer.WriteStringValue(value.ToString(CultureInfo.InvariantCulture));
-}
 
 public class ConditionallyFixedExpenseDocumentDetailsDto
 {
@@ -113,8 +94,6 @@ public class SaveConditionallyFixedExpenseDocumentRequest
     [MaxLength(100)]
     public List<int> SubdivisionIds { get; set; } = [];
 }
-
-public sealed record DocumentNumberAllocation(string Number, int Year);
 
 public static class FixedExpenseDocumentType
 {

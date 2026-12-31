@@ -1,7 +1,7 @@
 using System.Text.Json;
 using Economist.Documents;
 using ActualServiceQuantities.Api.Models;
-using ActualServiceQuantities.Api.Organization;
+using Economist.Organization;
 using ActualServiceQuantities.Api.Services;
 using ActualServiceQuantities.DataAccess;
 using ActualServiceQuantities.DataAccess.Entities;

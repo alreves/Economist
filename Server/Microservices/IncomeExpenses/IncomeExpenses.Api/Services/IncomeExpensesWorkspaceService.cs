@@ -1,5 +1,6 @@
+using Economist.Articles;
 using Economist.Documents;
-using IncomeExpenses.Api.Clients;
+using Economist.Organization;
 using IncomeExpenses.Api.Models;
 using IncomeExpenses.DataAccess.Entities;
 
@@ -9,12 +10,12 @@ public sealed class IncomeExpensesWorkspaceService : IIncomeExpensesWorkspaceSer
 {
     private readonly IIncomeExpensesInputService _inputService;
     private readonly IOrganizationDirectoryClient _organizationDirectory;
-    private readonly IIncomeExpensesItemClient _articleClient;
+    private readonly IArticlesDirectoryClient _articleClient;
 
     public IncomeExpensesWorkspaceService(
         IIncomeExpensesInputService inputService,
         IOrganizationDirectoryClient organizationDirectory,
-        IIncomeExpensesItemClient articleClient)
+        IArticlesDirectoryClient articleClient)
     {
         _inputService = inputService;
         _organizationDirectory = organizationDirectory;

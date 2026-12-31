@@ -1,5 +1,5 @@
 using Economist.Documents;
-using FixedExpenses.Api.Extensions;
+using Economist.Http;
 using FixedExpenses.Api.Models;
 using FixedExpenses.Api.Services;
 using Microsoft.AspNetCore.Mvc;

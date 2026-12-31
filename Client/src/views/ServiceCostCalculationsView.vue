@@ -7,7 +7,7 @@ import MonthPicker from '../components/MonthPicker.vue'
 import PageHeader from '../components/PageHeader.vue'
 import { serviceCostCalculationsApi } from '../api/serviceCostCalculations'
 import { uiWorkspacesApi } from '../api/uiWorkspaces'
-import { formatMonth } from '../utils/period'
+import { currentMonth, formatMonth } from '../utils/period'
 
 const HierarchyGraph = defineAsyncComponent(
   () => import('../components/HierarchyGraph.vue'),
@@ -26,17 +26,6 @@ const stageDateFormatter = new Intl.DateTimeFormat('ru-RU', {
   minute: '2-digit',
   second: '2-digit',
 })
-
-function localDateString(date = new Date()) {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
-
-function currentMonth() {
-  return localDateString().slice(0, 7)
-}
 
 function monthParts() {
   const [year, month] = selectedMonth.value.split('-').map(Number)

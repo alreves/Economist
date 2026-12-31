@@ -1,4 +1,6 @@
-namespace FinancialReports.Api.Clients;
+using Microsoft.AspNetCore.Http;
+
+namespace Economist.Http;
 
 public sealed class ForwardAuthorizationHandler : DelegatingHandler
 {

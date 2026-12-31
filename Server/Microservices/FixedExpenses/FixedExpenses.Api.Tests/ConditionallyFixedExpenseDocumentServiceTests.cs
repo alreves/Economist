@@ -1,9 +1,9 @@
 using System.Text.Json;
+using Economist.Articles;
 using Economist.Documents;
 using Economist.Messaging;
-using FixedExpenses.Api.Articles;
 using FixedExpenses.Api.Models;
-using FixedExpenses.Api.Organization;
+using Economist.Organization;
 using FixedExpenses.Api.Services;
 using FixedExpenses.DataAccess;
 using FixedExpenses.DataAccess.Entities;
@@ -246,7 +246,7 @@ public class ConditionallyFixedExpenseDocumentServiceTests : IDisposable
         }
     }
 
-    private sealed class FakeArticleClient : IIncomeExpensesArticleClient
+    private sealed class FakeArticleClient : IArticlesDirectoryClient
     {
         public Task<IReadOnlyList<ArticleInfo>> GetAllAsync(
             CancellationToken cancellationToken = default) =>

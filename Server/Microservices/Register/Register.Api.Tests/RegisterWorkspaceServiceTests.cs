@@ -1,7 +1,7 @@
 using Economist.Documents;
 using Economist.Messaging;
 using Microsoft.EntityFrameworkCore;
-using Register.Api.Organization;
+using Economist.Organization;
 using Register.Api.Services;
 using Register.DataAccess;
 
@@ -145,12 +145,12 @@ public class RegisterWorkspaceServiceTests : IDisposable
 
     private sealed class FakeOrganizationDirectoryClient : IOrganizationDirectoryClient
     {
-        public Task<IReadOnlyList<RegisterOrganizationSubdivision>> GetAllSubdivisionsAsync(
+        public Task<IReadOnlyList<OrganizationSubdivision>> GetAllSubdivisionsAsync(
             CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<RegisterOrganizationSubdivision>>(
+            Task.FromResult<IReadOnlyList<OrganizationSubdivision>>(
             [
-                new RegisterOrganizationSubdivision(5, "Корпуса", true),
-                new RegisterOrganizationSubdivision(10, "Гинекология", false)
+                new OrganizationSubdivision(5, "Корпуса", true),
+                new OrganizationSubdivision(10, "Гинекология", false)
             ]);
     }
 }

@@ -4,7 +4,7 @@ import FilterPanel from '../components/FilterPanel.vue'
 import MonthPicker from '../components/MonthPicker.vue'
 import PageHeader from '../components/PageHeader.vue'
 import { uiWorkspacesApi } from '../api/uiWorkspaces'
-import { formatMonth as formatPeriodMonth } from '../utils/period'
+import { currentMonth, formatMonth as formatPeriodMonth } from '../utils/period'
 
 const tabs = [
   {
@@ -56,17 +56,6 @@ const amountFormatter = new Intl.NumberFormat('ru-RU', {
 const quantityFormatter = new Intl.NumberFormat('ru-RU', {
   maximumFractionDigits: 4,
 })
-
-function localDateString(date = new Date()) {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
-
-function currentMonth() {
-  return localDateString().slice(0, 7)
-}
 
 const selectedMonth = ref(currentMonth())
 const activeTab = ref('results')

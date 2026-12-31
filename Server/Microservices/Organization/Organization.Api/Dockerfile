@@ -9,6 +9,7 @@ WORKDIR /src
 
 COPY Directory.Build.props Directory.Packages.props ./
 COPY Server/Economist.slnx Server/
+COPY Server/Shared/Economist.Http/Economist.Http.csproj Server/Shared/Economist.Http/
 COPY Server/Shared/Economist.Documents/Economist.Documents.csproj Server/Shared/Economist.Documents/
 COPY Server/Microservices/Organization/Organization.Api/Organization.Api.csproj Server/Microservices/Organization/Organization.Api/
 COPY Server/Microservices/Organization/Organization.DataAccess/Organization.DataAccess.csproj Server/Microservices/Organization/Organization.DataAccess/
@@ -18,6 +19,7 @@ RUN dotnet restore Server/Microservices/Organization/Organization.Api/Organizati
 COPY Server/Microservices/Organization/Organization.Api Server/Microservices/Organization/Organization.Api
 COPY Server/Microservices/Organization/Organization.DataAccess Server/Microservices/Organization/Organization.DataAccess
 COPY Server/Shared/Economist.Documents Server/Shared/Economist.Documents
+COPY Server/Shared/Economist.Http Server/Shared/Economist.Http
 
 RUN dotnet publish Server/Microservices/Organization/Organization.Api/Organization.Api.csproj -c Release -o /app/publish /p:UseAppHost=false
 

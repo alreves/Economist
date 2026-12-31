@@ -1,6 +1,6 @@
 using Economist.Documents;
 using Microsoft.AspNetCore.Mvc;
-using ServiceProvision.Api.Extensions;
+using Economist.Http;
 using ServiceProvision.Api.Models;
 using ServiceProvision.Api.Services;
 

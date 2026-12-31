@@ -1,8 +1,9 @@
+using Economist.Http;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Register.Api.Messaging;
-using Register.Api.Organization;
+using Economist.Organization;
 using Register.Api.Services;
 using Register.DataAccess;
 

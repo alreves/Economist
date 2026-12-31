@@ -1,13 +1,13 @@
 using System.Net;
 using System.Net.Http.Json;
 
-namespace FixedExpenses.Api.Articles;
+namespace Economist.Articles;
 
-public sealed class HttpIncomeExpensesArticleClient : IIncomeExpensesArticleClient
+public sealed class HttpArticlesDirectoryClient : IArticlesDirectoryClient
 {
     private readonly HttpClient _httpClient;
 
-    public HttpIncomeExpensesArticleClient(HttpClient httpClient)
+    public HttpArticlesDirectoryClient(HttpClient httpClient)
     {
         _httpClient = httpClient;
     }
@@ -19,11 +19,7 @@ public sealed class HttpIncomeExpensesArticleClient : IIncomeExpensesArticleClie
             "api/income-expenses-items",
             cancellationToken);
         return (articles ?? [])
-            .Select(article => new ArticleInfo(
-                article.Id,
-                article.Name,
-                article.IsFolder,
-                article.TypeId))
+            .Select(x => new ArticleInfo(x.Id, x.Name, x.IsFolder, x.TypeId))
             .ToList();
     }
 
@@ -50,8 +46,11 @@ public sealed class HttpIncomeExpensesArticleClient : IIncomeExpensesArticleClie
     private sealed class ArticleContract
     {
         public int Id { get; set; }
+
         public string Name { get; set; } = string.Empty;
+
         public bool IsFolder { get; set; }
+
         public int? TypeId { get; set; }
     }
 }

@@ -11,6 +11,7 @@ import { uiWorkspacesApi } from '../api/uiWorkspaces'
 import {
   createPeriod,
   formatPeriodSummary,
+  localDateString,
   periodQuery,
   readWorkspacePeriod,
 } from '../utils/period'
@@ -21,13 +22,6 @@ const amountFormatter = new Intl.NumberFormat('ru-RU', {
   minimumFractionDigits: 2,
 })
 let nextLineKey = 1
-
-function localDateString(date = new Date()) {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
 
 const documents = ref([])
 const formOptions = ref({

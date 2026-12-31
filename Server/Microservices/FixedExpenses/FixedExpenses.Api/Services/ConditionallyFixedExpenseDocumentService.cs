@@ -1,9 +1,9 @@
 using System.Text.Json;
+using Economist.Articles;
 using Economist.Messaging;
 using Economist.Documents;
-using FixedExpenses.Api.Articles;
 using FixedExpenses.Api.Models;
-using FixedExpenses.Api.Organization;
+using Economist.Organization;
 using FixedExpenses.DataAccess;
 using FixedExpenses.DataAccess.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -19,14 +19,14 @@ public sealed class ConditionallyFixedExpenseDocumentService
     private readonly IDocumentIdService _documentIdService;
     private readonly IDocumentNumberService _documentNumberService;
     private readonly IOrganizationDirectoryClient _organizationDirectoryClient;
-    private readonly IIncomeExpensesArticleClient _articleClient;
+    private readonly IArticlesDirectoryClient _articleClient;
 
     public ConditionallyFixedExpenseDocumentService(
         FixedExpensesDbContext dbContext,
         IDocumentIdService documentIdService,
         IDocumentNumberService documentNumberService,
         IOrganizationDirectoryClient organizationDirectoryClient,
-        IIncomeExpensesArticleClient articleClient)
+        IArticlesDirectoryClient articleClient)
     {
         _dbContext = dbContext;
         _documentIdService = documentIdService;
@@ -42,7 +42,7 @@ public sealed class ConditionallyFixedExpenseDocumentService
         DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
         CancellationToken cancellationToken = default)
     {
-        ValidateMonth(year, month);
+        DocumentPeriod.EnsureValidMonth(year, month);
         var start = new DateOnly(year, month, 1);
         return await GetListByDateRangeAsync(
             start,
@@ -196,7 +196,7 @@ public sealed class ConditionallyFixedExpenseDocumentService
             CharacteristicUnit = characteristic.Unit,
             TotalAmount = model.TotalAmount,
             CreatedAt = now,
-            CreatedBy = NormalizeActor(createdBy)
+            CreatedBy = DocumentAudit.NormalizeActor(createdBy)
         };
 
         foreach (var share in shares)
@@ -247,7 +247,7 @@ public sealed class ConditionallyFixedExpenseDocumentService
         document.CharacteristicUnit = characteristic.Unit;
         document.TotalAmount = model.TotalAmount;
         document.UpdatedAt = now;
-        document.UpdatedBy = NormalizeActor(updatedBy);
+        document.UpdatedBy = DocumentAudit.NormalizeActor(updatedBy);
 
         foreach (var share in shares)
         {
@@ -450,7 +450,7 @@ public sealed class ConditionallyFixedExpenseDocumentService
 
     private static void ValidateModel(SaveConditionallyFixedExpenseDocumentRequest model)
     {
-        ValidateMonth(model.OperationDate.Year, model.OperationDate.Month);
+        DocumentPeriod.EnsureValidMonth(model.OperationDate.Year, model.OperationDate.Month);
         if (model.ArticleId <= 0)
         {
             throw new ArgumentException("Выберите статью расходов.", nameof(model));
@@ -490,34 +490,6 @@ public sealed class ConditionallyFixedExpenseDocumentService
                 "Подразделения указаны неверно или повторяются.",
                 nameof(model));
         }
-    }
-
-    private static void ValidateMonth(int year, int month)
-    {
-        if (year is < 2000 or > 2100)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(year),
-                "Год должен быть в диапазоне от 2000 до 2100.");
-        }
-
-        if (month is < 1 or > 12)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(month),
-                "Месяц должен быть в диапазоне от 1 до 12.");
-        }
-    }
-
-    private static string? NormalizeActor(string? actor)
-    {
-        if (string.IsNullOrWhiteSpace(actor))
-        {
-            return null;
-        }
-
-        var trimmed = actor.Trim();
-        return trimmed.Length <= 200 ? trimmed : trimmed[..200];
     }
 
     private static ConditionallyFixedExpenseDocumentDetailsDto MapToDetailsDto(

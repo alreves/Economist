@@ -1,7 +1,7 @@
+using Economist.Articles;
 using Economist.Documents;
-using FixedExpenses.Api.Articles;
 using FixedExpenses.Api.Models;
-using FixedExpenses.Api.Organization;
+using Economist.Organization;
 
 namespace FixedExpenses.Api.Services;
 
@@ -12,12 +12,12 @@ public sealed class ConditionallyFixedExpenseWorkspaceService
 
     private readonly IConditionallyFixedExpenseDocumentService _documentService;
     private readonly IOrganizationDirectoryClient _organizationDirectory;
-    private readonly IIncomeExpensesArticleClient _articleClient;
+    private readonly IArticlesDirectoryClient _articleClient;
 
     public ConditionallyFixedExpenseWorkspaceService(
         IConditionallyFixedExpenseDocumentService documentService,
         IOrganizationDirectoryClient organizationDirectory,
-        IIncomeExpensesArticleClient articleClient)
+        IArticlesDirectoryClient articleClient)
     {
         _documentService = documentService;
         _organizationDirectory = organizationDirectory;

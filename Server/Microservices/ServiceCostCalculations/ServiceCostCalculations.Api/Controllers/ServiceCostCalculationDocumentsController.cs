@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
-using ServiceCostCalculations.Api.Extensions;
+using Economist.Http;
 using ServiceCostCalculations.Api.Models;
 using ServiceCostCalculations.Api.Services;
 

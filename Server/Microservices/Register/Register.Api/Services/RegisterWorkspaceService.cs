@@ -1,6 +1,6 @@
 using Economist.Documents;
 using Register.Api.Models;
-using Register.Api.Organization;
+using Economist.Organization;
 
 namespace Register.Api.Services;
 

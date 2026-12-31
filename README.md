@@ -30,7 +30,13 @@ ASP.NET Core (.NET 11) microservices with EF Core + PostgreSQL, a separate OpenI
 - `ServiceCostCalculations.Api` — monthly service-cost calculation document microservice
 - `ServiceCostCalculations.DataAccess` — EF Core model and migrations for the service-cost calculations database
 - `FinancialReports.Api` — read-only financial reporting microservice that combines owning services into ready report contracts
-- `Economist.Documents` — shared system-wide `DocumentType` enum and document ID codec
+- `Economist.Documents` — shared document types, ID codec, number allocation,
+  audit normalization, month validation and JSON converters for 64-bit IDs
+- `Economist.Http` — shared authorization forwarding, service-token HTTP handlers
+  and current-user helpers
+- `Economist.Organization` — shared typed HTTP client for subdivisions and
+  subdivision characteristics
+- `Economist.Articles` — shared typed HTTP client for the income/expense article directory
 - `Economist.Outbox` — shared transactional outbox entity, EF configuration, relay and DI registration
 - `Economist.Messaging` — shared integration-event contracts and Kafka topic names
 - `Auth` — separate authentication server based on OpenIddict (OIDC / OAuth 2.0, authorization code + PKCE)

@@ -1,5 +1,5 @@
 using Economist.Documents;
-using IncomeExpenses.Api.Extensions;
+using Economist.Http;
 using IncomeExpenses.Api.Models;
 using IncomeExpenses.Api.Services;
 using IncomeExpenses.DataAccess.Entities;

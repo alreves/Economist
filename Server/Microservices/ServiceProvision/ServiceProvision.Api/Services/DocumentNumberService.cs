@@ -108,5 +108,3 @@ public sealed class DocumentNumberService : IDocumentNumberService
         }
     }
 }
-
-public sealed record DocumentNumberAllocation(string Number, int Year);

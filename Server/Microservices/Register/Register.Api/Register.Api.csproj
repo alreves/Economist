@@ -19,6 +19,8 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
+    <ProjectReference Include="..\..\..\Shared\Economist.Http\Economist.Http.csproj" />
+    <ProjectReference Include="..\..\..\Shared\Economist.Organization\Economist.Organization.csproj" />
     <ProjectReference Include="..\..\..\Shared\Economist.Documents\Economist.Documents.csproj" />
     <ProjectReference Include="..\..\..\Shared\Economist.Messaging\Economist.Messaging.csproj" />
     <ProjectReference Include="..\Register.DataAccess\Register.DataAccess.csproj" />

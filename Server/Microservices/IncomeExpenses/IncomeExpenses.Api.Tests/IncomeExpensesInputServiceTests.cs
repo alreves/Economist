@@ -1,7 +1,8 @@
 using System.Text.Json;
+using Economist.Articles;
 using Economist.Documents;
 using Economist.Messaging;
-using IncomeExpenses.Api.Clients;
+using Economist.Organization;
 using IncomeExpenses.Api.Models;
 using IncomeExpenses.Api.Services;
 using IncomeExpenses.DataAccess;
@@ -377,7 +378,7 @@ public class IncomeExpensesInputServiceTests : IDisposable
                 _items.Values.OrderBy(x => x.Name).ToList());
     }
 
-    private sealed class FakeArticleClient : IIncomeExpensesItemClient
+    private sealed class FakeArticleClient : IArticlesDirectoryClient
     {
         private readonly Dictionary<int, ArticleInfo> _items = [];
 

@@ -1,9 +1,10 @@
 using ActualServiceQuantities.Api.Messaging;
-using ActualServiceQuantities.Api.Organization;
+using Economist.Organization;
 using ActualServiceQuantities.Api.Register;
 using ActualServiceQuantities.Api.Services;
 using ActualServiceQuantities.DataAccess;
 using Economist.Outbox;
+using Economist.Http;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;

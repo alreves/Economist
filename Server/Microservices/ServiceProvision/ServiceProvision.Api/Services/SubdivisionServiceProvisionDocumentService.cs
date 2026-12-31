@@ -1,7 +1,7 @@
 using Economist.Documents;
 using Microsoft.EntityFrameworkCore;
 using ServiceProvision.Api.Models;
-using ServiceProvision.Api.Organization;
+using Economist.Organization;
 using ServiceProvision.Api.Register;
 using ServiceProvision.DataAccess;
 using ServiceProvision.DataAccess.Entities;
@@ -11,8 +11,6 @@ namespace ServiceProvision.Api.Services;
 public sealed class SubdivisionServiceProvisionDocumentService
     : ISubdivisionServiceProvisionDocumentService
 {
-    private const int MinimumYear = 2000;
-    private const int MaximumYear = 2100;
     private readonly ServiceProvisionDbContext _dbContext;
     private readonly IDocumentIdService _documentIdService;
     private readonly IDocumentNumberService _documentNumberService;
@@ -35,7 +33,7 @@ public sealed class SubdivisionServiceProvisionDocumentService
         int month,
         CancellationToken cancellationToken = default)
     {
-        ValidateMonth(year, month);
+        DocumentPeriod.EnsureValidMonth(year, month);
         var periodMonth = new DateOnly(year, month, 1);
         var documents = await DetailsQuery()
             .Where(x => x.PeriodMonth == periodMonth)
@@ -72,7 +70,7 @@ public sealed class SubdivisionServiceProvisionDocumentService
         DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
         CancellationToken cancellationToken = default)
     {
-        ValidateMonth(year, month);
+        DocumentPeriod.EnsureValidMonth(year, month);
         var start = new DateOnly(year, month, 1);
         return await GetListByDateRangeAsync(
             start,
@@ -235,7 +233,7 @@ public sealed class SubdivisionServiceProvisionDocumentService
             int month,
             CancellationToken cancellationToken = default)
     {
-        ValidateMonth(year, month);
+        DocumentPeriod.EnsureValidMonth(year, month);
         var periodMonth = new DateOnly(year, month, 1);
         return await _dbContext.SubdivisionServiceProvisionDocuments
             .AsNoTracking()
@@ -283,7 +281,7 @@ public sealed class SubdivisionServiceProvisionDocumentService
             DocumentNumber = documentNumber.Number,
             DocumentNumberYear = documentNumber.Year,
             CreatedAt = now,
-            CreatedBy = NormalizeActor(createdBy)
+            CreatedBy = DocumentAudit.NormalizeActor(createdBy)
         };
 
         foreach (var subdivisionId in model.RecipientSubdivisionIds)
@@ -364,7 +362,7 @@ public sealed class SubdivisionServiceProvisionDocumentService
         document.DistributionMethod = distributionMethod;
         document.PeriodMonth = periodMonth;
         document.UpdatedAt = now;
-        document.UpdatedBy = NormalizeActor(updatedBy);
+        document.UpdatedBy = DocumentAudit.NormalizeActor(updatedBy);
         AddExpenseDistributionOutboxMessage(document, false, now);
         await _dbContext.SaveChangesAsync(cancellationToken);
         return MapToDto(document);
@@ -473,7 +471,7 @@ public sealed class SubdivisionServiceProvisionDocumentService
 
     private static DateOnly ValidateModel(SaveSubdivisionServiceProvisionDocumentDto model)
     {
-        ValidateMonth(model.PeriodMonth.Year, model.PeriodMonth.Month);
+        DocumentPeriod.EnsureValidMonth(model.PeriodMonth.Year, model.PeriodMonth.Month);
         if (model.ExecutorSubdivisionId <= 0)
         {
             throw new ArgumentException(
@@ -519,34 +517,6 @@ public sealed class SubdivisionServiceProvisionDocumentService
         }
 
         return new DateOnly(model.PeriodMonth.Year, model.PeriodMonth.Month, 1);
-    }
-
-    private static void ValidateMonth(int year, int month)
-    {
-        if (year is < MinimumYear or > MaximumYear)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(year),
-                $"Год должен быть в диапазоне от {MinimumYear} до {MaximumYear}.");
-        }
-
-        if (month is < 1 or > 12)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(month),
-                "Месяц должен быть в диапазоне от 1 до 12.");
-        }
-    }
-
-    private static string? NormalizeActor(string? actor)
-    {
-        if (string.IsNullOrWhiteSpace(actor))
-        {
-            return null;
-        }
-
-        var trimmed = actor.Trim();
-        return trimmed.Length <= 200 ? trimmed : trimmed[..200];
     }
 
     private static SubdivisionServiceProvisionDocumentDto MapToDto(

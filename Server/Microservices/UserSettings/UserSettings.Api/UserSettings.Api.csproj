@@ -16,6 +16,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\..\Shared\Economist.Http\Economist.Http.csproj" />
     <ProjectReference Include="..\UserSettings.DataAccess\UserSettings.DataAccess.csproj" />
   </ItemGroup>
 

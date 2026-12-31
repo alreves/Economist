@@ -1,6 +1,6 @@
 using Economist.Documents;
 using ServiceProvision.Api.Models;
-using ServiceProvision.Api.Organization;
+using Economist.Organization;
 
 namespace ServiceProvision.Api.Services;
 
