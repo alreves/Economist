@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import AppSelect from '../components/AppSelect.vue'
+import PageHeader from '../components/PageHeader.vue'
 import { subdivisionsApi } from '../api/subdivisions'
 import { uiWorkspacesApi } from '../api/uiWorkspaces'
 import { buildGroupOptions } from '../utils/hierarchy'
@@ -149,9 +150,8 @@ onMounted(load)
 
 <template>
   <div>
-    <div class="page-header">
-      <h1>Подразделения</h1>
-      <div class="actions header-actions">
+    <PageHeader title="Подразделения">
+      <template #actions>
         <button
           class="icon-button page-action primary"
           type="button"
@@ -170,8 +170,8 @@ onMounted(load)
         >
           <i class="fi fi-rr-add-folder" aria-hidden="true"></i>
         </button>
-      </div>
-    </div>
+      </template>
+    </PageHeader>
 
     <nav class="breadcrumbs" aria-label="Навигационная цепочка">
       <button class="crumb-link" type="button" @click="goRoot">Подразделения</button>

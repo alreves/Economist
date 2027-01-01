@@ -58,6 +58,10 @@ public sealed class ActualServiceQuantitiesRegisterDeadLetterPublisher
                     $"Kafka did not persist dead-letter message at {position}.");
             }
 
+            KafkaTelemetry.RecordDeadLetter(
+                context.ConsumerContext.Topic,
+                _deadLetterTopic);
+
             _logger.LogError(
                 exception,
                 "Invalid Kafka message {Position} was moved to {DeadLetterTopic}",

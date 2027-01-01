@@ -25,6 +25,8 @@ public sealed class UiWorkspacesController : ControllerBase
         [FromQuery] int? subdivisionId,
         [FromQuery] RegisterListSortField sortBy = RegisterListSortField.Date,
         [FromQuery] DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
+        [FromQuery] int? page = null,
+        [FromQuery] int? pageSize = null,
         CancellationToken cancellationToken = default)
     {
         try
@@ -42,7 +44,9 @@ public sealed class UiWorkspacesController : ControllerBase
                     subdivisionId,
                     sortBy,
                     sortDirection,
-                    cancellationToken));
+                    cancellationToken,
+                    page,
+                    pageSize));
             }
 
             return Ok(await _service.GetByMonthAsync(
@@ -51,11 +55,13 @@ public sealed class UiWorkspacesController : ControllerBase
                 subdivisionId,
                 sortBy,
                 sortDirection,
-                cancellationToken));
+                cancellationToken,
+                page,
+                pageSize));
         }
         catch (ArgumentException ex)
         {
-            return BadRequest(new { error = ex.Message });
+            return Problem(statusCode: StatusCodes.Status400BadRequest, title: "Некорректный запрос", detail: ex.Message);
         }
     }
 }

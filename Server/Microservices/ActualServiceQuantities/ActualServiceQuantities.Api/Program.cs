@@ -12,6 +12,9 @@ using Microsoft.IdentityModel.Tokens;
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
+builder.Services.AddEconomistObservability(
+    builder.Configuration,
+    "actual-service-quantities-api");
 var connectionString = builder.Configuration.GetConnectionString("ActualServiceQuantitiesDb")
     ?? throw new InvalidOperationException(
         "Connection string 'ActualServiceQuantitiesDb' is not configured.");
@@ -92,6 +95,7 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
+app.UseEconomistObservability();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapGet("/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous();

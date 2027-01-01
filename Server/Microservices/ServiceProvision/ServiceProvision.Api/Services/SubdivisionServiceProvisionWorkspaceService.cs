@@ -23,24 +23,30 @@ public sealed class SubdivisionServiceProvisionWorkspaceService
         int? month,
         DocumentListSortField sortBy = DocumentListSortField.Date,
         DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        int? page = null,
+        int? pageSize = null)
     {
         var requestedPeriod = year.HasValue && month.HasValue
             ? new DateOnly(year.Value, month.Value, 1)
             : await _documentService.GetLatestPeriodMonthAsync(cancellationToken)
                 ?? new DateOnly(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1);
+        var result = await _documentService.GetPageByMonthAsync(
+            requestedPeriod.Year,
+            requestedPeriod.Month,
+            sortBy,
+            sortDirection,
+            cancellationToken,
+            page,
+            pageSize);
         return new SubdivisionServiceProvisionWorkspaceDto
         {
             Year = requestedPeriod.Year,
             Month = requestedPeriod.Month,
             PeriodFrom = requestedPeriod,
             PeriodTo = requestedPeriod.AddMonths(1).AddDays(-1),
-            Documents = await _documentService.GetListByMonthAsync(
-                requestedPeriod.Year,
-                requestedPeriod.Month,
-                sortBy,
-                sortDirection,
-                cancellationToken)
+            Pagination = result.Pagination,
+            Documents = result.Items
         };
     }
 
@@ -49,22 +55,28 @@ public sealed class SubdivisionServiceProvisionWorkspaceService
         DateOnly to,
         DocumentListSortField sortBy = DocumentListSortField.Date,
         DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        int? page = null,
+        int? pageSize = null)
     {
         var periodFrom = from;
         var periodTo = to;
+        var result = await _documentService.GetPageByPeriodAsync(
+            periodFrom,
+            periodTo,
+            sortBy,
+            sortDirection,
+            cancellationToken,
+            page,
+            pageSize);
         return new SubdivisionServiceProvisionWorkspaceDto
         {
             Year = periodFrom.Year,
             Month = periodFrom.Month,
             PeriodFrom = periodFrom,
             PeriodTo = periodTo,
-            Documents = await _documentService.GetListByPeriodAsync(
-                periodFrom,
-                periodTo,
-                sortBy,
-                sortDirection,
-                cancellationToken)
+            Pagination = result.Pagination,
+            Documents = result.Items
         };
     }
 

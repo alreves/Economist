@@ -3,12 +3,14 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import AppSelect from '../components/AppSelect.vue'
 import DocumentEditorTabs from '../components/DocumentEditorTabs.vue'
 import FilterPanel from '../components/FilterPanel.vue'
+import PageHeader from '../components/PageHeader.vue'
 import PeriodRangePicker from '../components/PeriodRangePicker.vue'
 import SearchableSubdivisionSelect from '../components/SearchableSubdivisionSelect.vue'
 import SortableTableHeader from '../components/SortableTableHeader.vue'
 import { actualServiceQuantitiesApi } from '../api/actualServiceQuantities'
 import { providedServicesApi } from '../api/providedServices'
 import { uiWorkspacesApi } from '../api/uiWorkspaces'
+import { useServerPagination } from '../composables/useServerPagination'
 import { buildGroupOptions } from '../utils/hierarchy'
 import {
   formatPeriodSummary,
@@ -41,6 +43,7 @@ function formatQuantity(value) {
 
 const activeTab = ref('documents')
 const selectedPeriod = useGlobalPeriod()
+const { pagination, applyPagination, resetPagination } = useServerPagination()
 const sortBy = ref('Date')
 const sortDirection = ref('Descending')
 const serviceParentId = ref(null)
@@ -139,8 +142,11 @@ async function loadWorkspaceForPeriod(resolveLatest = false) {
     sortDirection.value,
     from,
     to,
+    pagination.page,
+    pagination.pageSize,
   )
   if (!hadPeriod) acceptWorkspacePeriod(workspace)
+  applyPagination(workspace.pagination)
   documents.value = workspace.documents
   services.value = workspace.services
 }
@@ -160,6 +166,17 @@ async function reloadWorkspace() {
 function changeSort({ field, direction }) {
   sortBy.value = field
   sortDirection.value = direction
+  resetPagination()
+  return reloadWorkspace()
+}
+
+function reloadFromFirstPage() {
+  resetPagination()
+  return reloadWorkspace()
+}
+
+function changePage(page) {
+  pagination.page = page
   return reloadWorkspace()
 }
 
@@ -454,8 +471,8 @@ onMounted(initialize)
 
 <template>
   <div>
-    <div class="page-header">
-      <h1>Фактическое количество оказанных услуг</h1>
+    <PageHeader title="Фактическое количество оказанных услуг">
+      <template #actions>
       <button
         class="icon-button page-action primary"
         type="button"
@@ -466,7 +483,8 @@ onMounted(initialize)
       >
         <i class="fi fi-rr-add" aria-hidden="true"></i>
       </button>
-    </div>
+      </template>
+    </PageHeader>
 
     <p v-if="error" class="error">{{ error }}</p>
 
@@ -504,7 +522,7 @@ onMounted(initialize)
             <PeriodRangePicker
               id-prefix="actual-services-period"
               v-model="selectedPeriod"
-              @change="reloadWorkspace"
+              @change="reloadFromFirstPage"
             />
           </div>
         </div>
@@ -591,6 +609,11 @@ onMounted(initialize)
           </tbody>
         </table>
         <p v-else class="muted">За выбранный период документов нет.</p>
+        <TablePagination
+          :pagination="pagination"
+          :disabled="loading"
+          @change="changePage"
+        />
       </div>
     </template>
 

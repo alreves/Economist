@@ -28,19 +28,30 @@ public sealed class IncomeExpensesWorkspaceService : IIncomeExpensesWorkspaceSer
         int? subdivisionId,
         DocumentListSortField sortBy = DocumentListSortField.Date,
         DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        int? page = null,
+        int? pageSize = null,
+        IncomeExpensesTypes? typeId = null)
     {
         var requestedPeriod = year.HasValue && month.HasValue
             ? new DateOnly(year.Value, month.Value, 1)
             : await _inputService.GetLatestPeriodMonthAsync(cancellationToken)
                 ?? new DateOnly(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1);
-        var inputs = await _inputService.GetListByMonthAsync(
+        var result = await _inputService.GetListByMonthPageAsync(
             requestedPeriod.Year,
             requestedPeriod.Month,
             subdivisionId,
-            null,
+            typeId,
             sortBy,
             sortDirection,
+            cancellationToken,
+            page,
+            pageSize);
+        var periodTo = requestedPeriod.AddMonths(1).AddDays(-1);
+        var counts = await _inputService.GetTypeCountsByPeriodAsync(
+            requestedPeriod,
+            periodTo,
+            subdivisionId,
             cancellationToken);
         var subdivisions = await GetSubdivisionOptionsAsync(cancellationToken);
         return new IncomeExpensesWorkspaceDto
@@ -48,8 +59,11 @@ public sealed class IncomeExpensesWorkspaceService : IIncomeExpensesWorkspaceSer
             Year = requestedPeriod.Year,
             Month = requestedPeriod.Month,
             PeriodFrom = requestedPeriod,
-            PeriodTo = requestedPeriod.AddMonths(1).AddDays(-1),
-            Inputs = inputs,
+            PeriodTo = periodTo,
+            Pagination = result.Pagination,
+            IncomeCount = counts.IncomeCount,
+            ExpenseCount = counts.ExpenseCount,
+            Inputs = result.Items,
             Subdivisions = subdivisions
         };
     }
@@ -60,17 +74,27 @@ public sealed class IncomeExpensesWorkspaceService : IIncomeExpensesWorkspaceSer
         int? subdivisionId,
         DocumentListSortField sortBy = DocumentListSortField.Date,
         DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        int? page = null,
+        int? pageSize = null,
+        IncomeExpensesTypes? typeId = null)
     {
         var periodFrom = from;
         var periodTo = to;
-        var inputs = await _inputService.GetListByPeriodAsync(
+        var result = await _inputService.GetListByPeriodPageAsync(
             periodFrom,
             periodTo,
             subdivisionId,
-            null,
+            typeId,
             sortBy,
             sortDirection,
+            cancellationToken,
+            page,
+            pageSize);
+        var counts = await _inputService.GetTypeCountsByPeriodAsync(
+            periodFrom,
+            periodTo,
+            subdivisionId,
             cancellationToken);
         return new IncomeExpensesWorkspaceDto
         {
@@ -78,7 +102,10 @@ public sealed class IncomeExpensesWorkspaceService : IIncomeExpensesWorkspaceSer
             Month = periodFrom.Month,
             PeriodFrom = periodFrom,
             PeriodTo = periodTo,
-            Inputs = inputs,
+            Pagination = result.Pagination,
+            IncomeCount = counts.IncomeCount,
+            ExpenseCount = counts.ExpenseCount,
+            Inputs = result.Items,
             Subdivisions = await GetSubdivisionOptionsAsync(cancellationToken)
         };
     }

@@ -9,11 +9,13 @@ COPY Server/Economist.slnx Server/
 COPY Server/Microservices/ActualServiceQuantitiesRegister/ActualServiceQuantitiesRegister.Api/ActualServiceQuantitiesRegister.Api.csproj Server/Microservices/ActualServiceQuantitiesRegister/ActualServiceQuantitiesRegister.Api/
 COPY Server/Microservices/ActualServiceQuantitiesRegister/ActualServiceQuantitiesRegister.DataAccess/ActualServiceQuantitiesRegister.DataAccess.csproj Server/Microservices/ActualServiceQuantitiesRegister/ActualServiceQuantitiesRegister.DataAccess/
 COPY Server/Shared/Economist.Documents/Economist.Documents.csproj Server/Shared/Economist.Documents/
+COPY Server/Shared/Economist.Http/Economist.Http.csproj Server/Shared/Economist.Http/
 COPY Server/Shared/Economist.Messaging/Economist.Messaging.csproj Server/Shared/Economist.Messaging/
 RUN dotnet restore Server/Microservices/ActualServiceQuantitiesRegister/ActualServiceQuantitiesRegister.Api/ActualServiceQuantitiesRegister.Api.csproj
 COPY Server/Microservices/ActualServiceQuantitiesRegister/ActualServiceQuantitiesRegister.Api Server/Microservices/ActualServiceQuantitiesRegister/ActualServiceQuantitiesRegister.Api
 COPY Server/Microservices/ActualServiceQuantitiesRegister/ActualServiceQuantitiesRegister.DataAccess Server/Microservices/ActualServiceQuantitiesRegister/ActualServiceQuantitiesRegister.DataAccess
 COPY Server/Shared/Economist.Documents Server/Shared/Economist.Documents
+COPY Server/Shared/Economist.Http Server/Shared/Economist.Http
 COPY Server/Shared/Economist.Messaging Server/Shared/Economist.Messaging
 RUN dotnet publish Server/Microservices/ActualServiceQuantitiesRegister/ActualServiceQuantitiesRegister.Api/ActualServiceQuantitiesRegister.Api.csproj -c Release -o /app/publish /p:UseAppHost=false
 

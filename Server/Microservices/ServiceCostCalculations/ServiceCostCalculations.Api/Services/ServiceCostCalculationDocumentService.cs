@@ -68,10 +68,36 @@ public sealed class ServiceCostCalculationDocumentService
             throw new ArgumentException("Дата окончания периода не может быть раньше даты начала.");
         }
 
-        var rows = await _dbContext.ServiceCostCalculationDocuments
+        return (await GetPageByPeriodAsync(
+            from,
+            to,
+            cancellationToken)).Items;
+    }
+
+    public async Task<PagedResult<ServiceCostCalculationDocumentListItemDto>> GetPageByPeriodAsync(
+        DateOnly from,
+        DateOnly to,
+        CancellationToken cancellationToken = default,
+        int? page = null,
+        int? pageSize = null)
+    {
+        var periodFrom = ValidateMonth(from);
+        var periodTo = ValidateMonth(to);
+        if (periodTo < periodFrom)
+        {
+            throw new ArgumentException("Дата окончания периода не может быть раньше даты начала.");
+        }
+
+        var query = _dbContext.ServiceCostCalculationDocuments
             .AsNoTracking()
             .Where(x => x.PeriodMonth >= periodFrom && x.PeriodMonth <= periodTo)
             .OrderByDescending(x => x.PeriodMonth)
+            .ThenByDescending(x => x.Id);
+        var pageRequest = PageRequest.From(page, pageSize);
+        var totalCount = pageRequest.IsPaged
+            ? await query.LongCountAsync(cancellationToken)
+            : 0;
+        var rows = await pageRequest.Apply(query)
             .Select(x => new
             {
                 x.Id,
@@ -80,13 +106,19 @@ public sealed class ServiceCostCalculationDocumentService
                 x.Status
             })
             .ToListAsync(cancellationToken);
-        return rows.Select(x => new ServiceCostCalculationDocumentListItemDto
+        var items = rows.Select(x => new ServiceCostCalculationDocumentListItemDto
         {
             Id = x.Id,
             PeriodMonth = x.PeriodMonth,
             DocumentNumber = x.DocumentNumber,
             StatusName = ServiceCostCalculationStatusCatalog.GetName(x.Status)
         }).ToList();
+        if (!pageRequest.IsPaged) totalCount = items.Count;
+        return new PagedResult<ServiceCostCalculationDocumentListItemDto>
+        {
+            Items = items,
+            Pagination = pageRequest.ToPageInfo(totalCount)
+        };
     }
 
     public async Task<DateOnly?> GetLatestPeriodMonthAsync(

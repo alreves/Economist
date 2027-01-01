@@ -1,5 +1,6 @@
 using Articles.Api.Services;
 using Articles.DataAccess;
+using Economist.Http;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -7,6 +8,9 @@ using Microsoft.IdentityModel.Tokens;
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
+builder.Services.AddEconomistObservability(
+    builder.Configuration,
+    "articles-api");
 var connectionString = builder.Configuration.GetConnectionString("ArticlesDb")
     ?? throw new InvalidOperationException("Connection string 'ArticlesDb' is not configured.");
 builder.Services.AddDbContext<ArticlesDbContext>(options => options.UseNpgsql(connectionString));
@@ -63,6 +67,7 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
+app.UseEconomistObservability();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapGet("/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous();

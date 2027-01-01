@@ -325,6 +325,7 @@ onBeforeUnmount(() => {
 <style>
 .activity-center {
   display: inline-flex;
+  flex: 0 0 auto;
 }
 
 .activity-trigger {

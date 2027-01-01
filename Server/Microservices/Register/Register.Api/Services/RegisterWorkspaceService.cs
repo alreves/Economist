@@ -23,7 +23,9 @@ public sealed class RegisterWorkspaceService
         int? subdivisionId,
         RegisterListSortField sortBy = RegisterListSortField.Date,
         DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        int? page = null,
+        int? pageSize = null)
     {
         if ((year.HasValue && year.Value is < 2000 or > 2100)
             || (month.HasValue && month.Value is < 1 or > 12))
@@ -45,21 +47,31 @@ public sealed class RegisterWorkspaceService
                 Name = x.Name
             })
             .ToList();
-        var entries = await _registerQueryService.GetByMonthAsync(
+        var result = await _registerQueryService.GetPageByMonthAsync(
             requestedPeriod.Year,
             requestedPeriod.Month,
             subdivisionId,
             sortBy,
             sortDirection,
-            cancellationToken);
+            cancellationToken,
+            page,
+            pageSize);
+        var periodFrom = requestedPeriod;
+        var periodTo = requestedPeriod.AddMonths(1).AddDays(-1);
         return new RegisterWorkspaceDto
         {
             Year = requestedPeriod.Year,
             Month = requestedPeriod.Month,
-            PeriodFrom = requestedPeriod,
-            PeriodTo = requestedPeriod.AddMonths(1).AddDays(-1),
+            PeriodFrom = periodFrom,
+            PeriodTo = periodTo,
+            Pagination = result.Pagination,
+            Summary = await _registerQueryService.GetSummaryAsync(
+                periodFrom,
+                periodTo,
+                subdivisionId,
+                cancellationToken),
             Subdivisions = subdivisions,
-            Entries = entries
+            Entries = result.Items
         };
     }
 
@@ -69,25 +81,35 @@ public sealed class RegisterWorkspaceService
         int? subdivisionId,
         RegisterListSortField sortBy = RegisterListSortField.Date,
         DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        int? page = null,
+        int? pageSize = null)
     {
         var periodFrom = from;
         var periodTo = to;
-        var entries = await _registerQueryService.GetByPeriodAsync(
+        var result = await _registerQueryService.GetPageByPeriodAsync(
             periodFrom,
             periodTo,
             subdivisionId,
             sortBy,
             sortDirection,
-            cancellationToken);
+            cancellationToken,
+            page,
+            pageSize);
         return new RegisterWorkspaceDto
         {
             Year = periodFrom.Year,
             Month = periodFrom.Month,
             PeriodFrom = periodFrom,
             PeriodTo = periodTo,
+            Pagination = result.Pagination,
+            Summary = await _registerQueryService.GetSummaryAsync(
+                periodFrom,
+                periodTo,
+                subdivisionId,
+                cancellationToken),
             Subdivisions = await GetSubdivisionsAsync(cancellationToken),
-            Entries = entries
+            Entries = result.Items
         };
     }
 

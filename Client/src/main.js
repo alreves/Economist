@@ -1,6 +1,7 @@
 import { createApp } from 'vue'
 import App from './App.vue'
 import DataTableTools from './components/DataTableTools.vue'
+import TablePagination from './components/TablePagination.vue'
 import router from './router'
 import '@flaticon/flaticon-uicons/css/regular/rounded.css'
 import './styles/main.css'
@@ -25,6 +26,7 @@ initializeAuth()
     createApp(App)
       .use(router)
       .component('DataTableTools', DataTableTools)
+      .component('TablePagination', TablePagination)
       .directive('resize-persist', resizePersist)
       .mount(appRoot)
   })

@@ -12,6 +12,9 @@ using ServiceProvision.DataAccess;
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
+builder.Services.AddEconomistObservability(
+    builder.Configuration,
+    "service-provision-api");
 var connectionString = builder.Configuration.GetConnectionString("ServiceProvisionDb")
     ?? throw new InvalidOperationException("Connection string 'ServiceProvisionDb' is not configured.");
 builder.Services.AddDbContext<ServiceProvisionDbContext>(
@@ -90,6 +93,7 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
+app.UseEconomistObservability();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapGet("/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous();

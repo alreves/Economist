@@ -41,7 +41,7 @@ async function get(baseUrl, path, params = {}) {
       const body = await response.json()
       if (body && body.errors) {
         message = Object.values(body.errors).flat().join(' ')
-      } else if (body && body.error) {
+      } else if (body && body.detail) { message = body.detail } else if (body && body.error) {
         message = body.error
       }
     } catch {
@@ -70,6 +70,9 @@ export const uiWorkspacesApi = {
     sortDirection = null,
     from = null,
     to = null,
+    page = null,
+    pageSize = null,
+    typeId = null,
   ) {
     return get(INCOME_EXPENSES_WORKSPACES, 'income-expenses', {
       year,
@@ -79,6 +82,9 @@ export const uiWorkspacesApi = {
       sortDirection,
       from,
       to,
+      page,
+      pageSize,
+      typeId,
     })
   },
 
@@ -98,6 +104,8 @@ export const uiWorkspacesApi = {
     sortDirection = null,
     from = null,
     to = null,
+    page = null,
+    pageSize = null,
   ) {
     return get(REGISTER_WORKSPACES, 'income-expenses-register', {
       year,
@@ -107,6 +115,8 @@ export const uiWorkspacesApi = {
       sortDirection,
       from,
       to,
+      page,
+      pageSize,
     })
   },
 
@@ -150,6 +160,8 @@ export const uiWorkspacesApi = {
     sortDirection = null,
     from = null,
     to = null,
+    page = null,
+    pageSize = null,
   ) {
     return get(SERVICE_PROVISION_WORKSPACES, 'subdivision-service-provision', {
       year,
@@ -158,6 +170,8 @@ export const uiWorkspacesApi = {
       sortDirection,
       from,
       to,
+      page,
+      pageSize,
     })
   },
 
@@ -176,6 +190,8 @@ export const uiWorkspacesApi = {
     sortDirection = null,
     from = null,
     to = null,
+    page = null,
+    pageSize = null,
   ) {
     return get(ACTUAL_SERVICE_QUANTITIES_WORKSPACES, 'actual-service-quantities', {
       year,
@@ -185,6 +201,8 @@ export const uiWorkspacesApi = {
       sortDirection,
       from,
       to,
+      page,
+      pageSize,
     })
   },
 
@@ -202,6 +220,8 @@ export const uiWorkspacesApi = {
     sortDirection = null,
     from = null,
     to = null,
+    page = null,
+    pageSize = null,
   ) {
     return get(ACTUAL_SERVICE_QUANTITIES_REGISTER_WORKSPACES, 'actual-service-quantities-register', {
       year,
@@ -210,6 +230,8 @@ export const uiWorkspacesApi = {
       sortDirection,
       from,
       to,
+      page,
+      pageSize,
     })
   },
 
@@ -220,6 +242,8 @@ export const uiWorkspacesApi = {
     sortDirection = null,
     from = null,
     to = null,
+    page = null,
+    pageSize = null,
   ) {
     return get(EXPENSE_DISTRIBUTION_REGISTER_WORKSPACES, 'expense-distribution-register', {
       year,
@@ -228,15 +252,26 @@ export const uiWorkspacesApi = {
       sortDirection,
       from,
       to,
+      page,
+      pageSize,
     })
   },
 
-  getServiceCostCalculations(year = null, month = null, from = null, to = null) {
+  getServiceCostCalculations(
+    year = null,
+    month = null,
+    from = null,
+    to = null,
+    page = null,
+    pageSize = null,
+  ) {
     return get(SERVICE_COST_CALCULATIONS_WORKSPACES, 'service-cost-calculations', {
       year,
       month,
       from,
       to,
+      page,
+      pageSize,
     })
   },
 
@@ -263,6 +298,8 @@ export const uiWorkspacesApi = {
     sortDirection = null,
     from = null,
     to = null,
+    page = null,
+    pageSize = null,
   ) {
     return get(FIXED_EXPENSES_WORKSPACES, 'conditionally-fixed-expenses', {
       year,
@@ -271,6 +308,8 @@ export const uiWorkspacesApi = {
       sortDirection,
       from,
       to,
+      page,
+      pageSize,
     })
   },
 

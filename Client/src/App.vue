@@ -216,6 +216,8 @@ watch(
 
     <main class="workspace">
       <header class="topbar">
+        <div id="topbar-page-header" class="topbar-page-header-slot"></div>
+        <div id="topbar-filter-action" class="topbar-filter-action"></div>
         <ActivityCenter />
       </header>
       <div class="content">

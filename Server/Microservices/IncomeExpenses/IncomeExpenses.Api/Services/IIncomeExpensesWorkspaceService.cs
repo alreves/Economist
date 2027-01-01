@@ -12,7 +12,10 @@ public interface IIncomeExpensesWorkspaceService
         int? subdivisionId,
         DocumentListSortField sortBy = DocumentListSortField.Date,
         DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        int? page = null,
+        int? pageSize = null,
+        IncomeExpensesTypes? typeId = null);
 
     Task<IncomeExpensesWorkspaceDto> GetByPeriodAsync(
         DateOnly from,
@@ -20,7 +23,10 @@ public interface IIncomeExpensesWorkspaceService
         int? subdivisionId,
         DocumentListSortField sortBy = DocumentListSortField.Date,
         DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        int? page = null,
+        int? pageSize = null,
+        IncomeExpensesTypes? typeId = null);
 
     Task<IncomeExpensesInputFormDto?> GetFormAsync(
         ulong? id,

@@ -25,13 +25,13 @@ public class RegisterQueryService
         CancellationToken cancellationToken = default)
     {
         var start = new DateOnly(year, month, 1);
-        return await GetByDateRangeAsync(
+        return (await GetPageByDateRangeAsync(
             start,
             start.AddMonths(1),
             subdivisionId,
             sortBy,
             sortDirection,
-            cancellationToken);
+            cancellationToken)).Items;
     }
 
     public async Task<IReadOnlyList<RegisterEntryDto>> GetByPeriodAsync(
@@ -51,22 +51,102 @@ public class RegisterQueryService
 
         var start = from;
         var end = to.AddDays(1);
-        return await GetByDateRangeAsync(
+        return (await GetPageByDateRangeAsync(
             start,
             end,
             subdivisionId,
             sortBy,
             sortDirection,
-            cancellationToken);
+            cancellationToken)).Items;
     }
 
-    private async Task<IReadOnlyList<RegisterEntryDto>> GetByDateRangeAsync(
+    public async Task<PagedResult<RegisterEntryDto>> GetPageByMonthAsync(
+        int year,
+        int month,
+        int? subdivisionId,
+        RegisterListSortField sortBy = RegisterListSortField.Date,
+        DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
+        CancellationToken cancellationToken = default,
+        int? page = null,
+        int? pageSize = null)
+    {
+        var start = new DateOnly(year, month, 1);
+        return await GetPageByDateRangeAsync(
+            start,
+            start.AddMonths(1),
+            subdivisionId,
+            sortBy,
+            sortDirection,
+            cancellationToken,
+            page,
+            pageSize);
+    }
+
+    public async Task<PagedResult<RegisterEntryDto>> GetPageByPeriodAsync(
+        DateOnly from,
+        DateOnly to,
+        int? subdivisionId,
+        RegisterListSortField sortBy = RegisterListSortField.Date,
+        DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
+        CancellationToken cancellationToken = default,
+        int? page = null,
+        int? pageSize = null)
+    {
+        if (to < from)
+        {
+            throw new ArgumentException(
+                "Дата окончания периода не может быть раньше даты начала.",
+                nameof(to));
+        }
+
+        return await GetPageByDateRangeAsync(
+            from,
+            to.AddDays(1),
+            subdivisionId,
+            sortBy,
+            sortDirection,
+            cancellationToken,
+            page,
+            pageSize);
+    }
+
+    public async Task<RegisterSummaryDto> GetSummaryAsync(
+        DateOnly from,
+        DateOnly to,
+        int? subdivisionId = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (to < from)
+        {
+            throw new ArgumentException(
+                "Дата окончания периода не может быть раньше даты начала.",
+                nameof(to));
+        }
+
+        var query = BuildQuery(from, to.AddDays(1), subdivisionId);
+        var income = await query
+            .Where(x => x.TypeId == 1)
+            .SumAsync(x => (decimal?)x.Amount, cancellationToken) ?? 0;
+        var expense = await query
+            .Where(x => x.TypeId == 2)
+            .SumAsync(x => (decimal?)x.Amount, cancellationToken) ?? 0;
+        return new RegisterSummaryDto
+        {
+            IncomeAmount = income,
+            ExpenseAmount = expense,
+            Balance = income - expense
+        };
+    }
+
+    private async Task<PagedResult<RegisterEntryDto>> GetPageByDateRangeAsync(
         DateOnly start,
         DateOnly end,
         int? subdivisionId,
         RegisterListSortField sortBy,
         DocumentSortDirection sortDirection,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        int? page = null,
+        int? pageSize = null)
     {
         if (!Enum.IsDefined(sortBy)
             || !Enum.IsDefined(sortDirection)
@@ -77,13 +157,7 @@ public class RegisterQueryService
                 nameof(sortBy));
         }
 
-        var query = _dbContext.Entries
-            .AsNoTracking()
-            .Where(x => x.OperationDate >= start && x.OperationDate < end);
-        if (subdivisionId is int subdivision)
-        {
-            query = query.Where(x => x.SubdivisionId == subdivision);
-        }
+        var query = BuildQuery(start, end, subdivisionId);
 
         var ordered = sortBy switch
         {
@@ -98,12 +172,34 @@ public class RegisterQueryService
                 : query.OrderByDescending(x => x.SourceSubdivisionName),
             _ => throw new ArgumentOutOfRangeException(nameof(sortBy))
         };
-        var entries = await (sortDirection == DocumentSortDirection.Ascending
+        var orderedWithTieBreaker = sortDirection == DocumentSortDirection.Ascending
                 ? ordered.ThenBy(x => x.Id)
-                : ordered.ThenByDescending(x => x.Id))
+                : ordered.ThenByDescending(x => x.Id);
+        var pageRequest = PageRequest.From(page, pageSize);
+        var totalCount = pageRequest.IsPaged
+            ? await orderedWithTieBreaker.LongCountAsync(cancellationToken)
+            : 0;
+        var entries = await pageRequest.Apply(orderedWithTieBreaker)
             .ToListAsync(cancellationToken);
+        if (!pageRequest.IsPaged) totalCount = entries.Count;
+        return new PagedResult<RegisterEntryDto>
+        {
+            Items = entries.Select(MapToDto).ToList(),
+            Pagination = pageRequest.ToPageInfo(totalCount)
+        };
+    }
 
-        return entries.Select(MapToDto).ToList();
+    private IQueryable<RegisterProjectionEntry> BuildQuery(
+        DateOnly start,
+        DateOnly end,
+        int? subdivisionId)
+    {
+        var query = _dbContext.Entries
+            .AsNoTracking()
+            .Where(x => x.OperationDate >= start && x.OperationDate < end);
+        return subdivisionId is int subdivision
+            ? query.Where(x => x.SubdivisionId == subdivision)
+            : query;
     }
 
     public async Task<RegisterEntryDto?> GetByIdAsync(

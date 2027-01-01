@@ -11,6 +11,9 @@ using Microsoft.IdentityModel.Tokens;
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
+builder.Services.AddEconomistObservability(
+    builder.Configuration,
+    "income-expenses-api");
 var connectionString = builder.Configuration.GetConnectionString("IncomeExpensesDb")
     ?? throw new InvalidOperationException("Connection string 'IncomeExpensesDb' is not configured.");
 builder.Services.AddDbContext<IncomeExpensesDbContext>(
@@ -88,6 +91,7 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
+app.UseEconomistObservability();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapGet("/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous();

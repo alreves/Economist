@@ -20,7 +20,9 @@ public sealed class ExpenseDistributionRegisterWorkspaceService
         int? month,
         RegisterListSortField sortBy = RegisterListSortField.Date,
         DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        int? page = null,
+        int? pageSize = null)
     {
         if ((year.HasValue && year.Value is < 2000 or > 2100)
             || (month.HasValue && month.Value is < 1 or > 12))
@@ -41,7 +43,9 @@ public sealed class ExpenseDistributionRegisterWorkspaceService
             periodMonth,
             sortBy,
             sortDirection,
-            cancellationToken);
+            cancellationToken,
+            page,
+            pageSize);
         result.PeriodTo = periodMonth.AddMonths(1).AddDays(-1);
         return result;
     }
@@ -51,7 +55,9 @@ public sealed class ExpenseDistributionRegisterWorkspaceService
         DateOnly to,
         RegisterListSortField sortBy = RegisterListSortField.Date,
         DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        int? page = null,
+        int? pageSize = null)
     {
         if (to < from)
         {
@@ -67,7 +73,9 @@ public sealed class ExpenseDistributionRegisterWorkspaceService
             queryTo,
             sortBy,
             sortDirection,
-            cancellationToken);
+            cancellationToken,
+            page,
+            pageSize);
         result.Year = from.Year;
         result.Month = from.Month;
         result.PeriodFrom = from;
@@ -80,7 +88,9 @@ public sealed class ExpenseDistributionRegisterWorkspaceService
         DateOnly periodTo,
         RegisterListSortField sortBy,
         DocumentSortDirection sortDirection,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        int? page = null,
+        int? pageSize = null)
     {
         if (!Enum.IsDefined(sortBy) || !Enum.IsDefined(sortDirection))
         {
@@ -108,9 +118,11 @@ public sealed class ExpenseDistributionRegisterWorkspaceService
                 : query.OrderByDescending(x => x.RecipientSubdivisionName),
             _ => throw new ArgumentOutOfRangeException(nameof(sortBy))
         };
-        var entries = await (sortDirection == DocumentSortDirection.Ascending
+        var orderedWithTieBreaker = sortDirection == DocumentSortDirection.Ascending
                 ? ordered.ThenBy(x => x.Id)
-                : ordered.ThenByDescending(x => x.Id))
+                : ordered.ThenByDescending(x => x.Id);
+        var pageRequest = PageRequest.From(page, pageSize);
+        var projected = orderedWithTieBreaker
             .Select(x => new ExpenseDistributionRegisterEntryDto
             {
                 Id = x.Id,
@@ -120,11 +132,16 @@ public sealed class ExpenseDistributionRegisterWorkspaceService
                 RecipientSubdivisionId = x.RecipientSubdivisionId,
                 RecipientSubdivisionName = x.RecipientSubdivisionName,
                 Level = x.Level
-            })
-            .ToListAsync(cancellationToken);
+            });
+        var totalCount = pageRequest.IsPaged
+            ? await projected.LongCountAsync(cancellationToken)
+            : 0;
+        var entries = await pageRequest.Apply(projected).ToListAsync(cancellationToken);
+        if (!pageRequest.IsPaged) totalCount = entries.Count;
         var sourceDocumentsByEntry = await GetSourceDocumentsAsync(
             periodFrom,
             periodTo,
+            entries,
             cancellationToken);
         foreach (var entry in entries)
         {
@@ -145,6 +162,7 @@ public sealed class ExpenseDistributionRegisterWorkspaceService
             Month = periodFrom.Month,
             PeriodFrom = periodFrom,
             PeriodTo = periodTo,
+            Pagination = pageRequest.ToPageInfo(totalCount),
             Entries = entries
         };
     }
@@ -153,8 +171,16 @@ public sealed class ExpenseDistributionRegisterWorkspaceService
         GetSourceDocumentsAsync(
             DateOnly periodFrom,
             DateOnly periodTo,
+            IReadOnlyCollection<ExpenseDistributionRegisterEntryDto> entries,
             CancellationToken cancellationToken)
     {
+        if (entries.Count == 0)
+        {
+            return new Dictionary<EntryKey, IReadOnlyList<ExpenseDistributionRegisterSourceDocumentDto>>();
+        }
+
+        var sourceIds = entries.Select(x => x.SourceSubdivisionId).Distinct().ToList();
+        var recipientIds = entries.Select(x => x.RecipientSubdivisionId).Distinct().ToList();
         var rows = await (
                 from contribution in _dbContext.Contributions.AsNoTracking()
                 join state in _dbContext.ProjectionStates.AsNoTracking()
@@ -170,6 +196,8 @@ public sealed class ExpenseDistributionRegisterWorkspaceService
                     }
                 where contribution.PeriodMonth >= periodFrom
                     && contribution.PeriodMonth <= periodTo
+                    && sourceIds.Contains(contribution.SourceSubdivisionId)
+                    && recipientIds.Contains(contribution.RecipientSubdivisionId)
                 select new
                 {
                     contribution.PeriodMonth,

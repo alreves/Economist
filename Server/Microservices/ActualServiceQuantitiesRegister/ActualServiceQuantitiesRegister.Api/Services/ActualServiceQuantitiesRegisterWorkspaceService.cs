@@ -20,7 +20,9 @@ public sealed class ActualServiceQuantitiesRegisterWorkspaceService
         int? month,
         RegisterListSortField sortBy = RegisterListSortField.Date,
         DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        int? page = null,
+        int? pageSize = null)
     {
         if ((year.HasValue && year.Value is < 2000 or > 2100)
             || (month.HasValue && month.Value is < 1 or > 12))
@@ -41,7 +43,9 @@ public sealed class ActualServiceQuantitiesRegisterWorkspaceService
             periodMonth,
             sortBy,
             sortDirection,
-            cancellationToken);
+            cancellationToken,
+            page,
+            pageSize);
         result.PeriodTo = periodMonth.AddMonths(1).AddDays(-1);
         return result;
     }
@@ -51,7 +55,9 @@ public sealed class ActualServiceQuantitiesRegisterWorkspaceService
         DateOnly to,
         RegisterListSortField sortBy = RegisterListSortField.Date,
         DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        int? page = null,
+        int? pageSize = null)
     {
         if (to < from)
         {
@@ -67,7 +73,9 @@ public sealed class ActualServiceQuantitiesRegisterWorkspaceService
             queryTo,
             sortBy,
             sortDirection,
-            cancellationToken);
+            cancellationToken,
+            page,
+            pageSize);
         result.Year = from.Year;
         result.Month = from.Month;
         result.PeriodFrom = from;
@@ -80,7 +88,9 @@ public sealed class ActualServiceQuantitiesRegisterWorkspaceService
         DateOnly periodTo,
         RegisterListSortField sortBy,
         DocumentSortDirection sortDirection,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        int? page = null,
+        int? pageSize = null)
     {
         if (!Enum.IsDefined(sortBy) || !Enum.IsDefined(sortDirection))
         {
@@ -108,9 +118,11 @@ public sealed class ActualServiceQuantitiesRegisterWorkspaceService
                 : query.OrderByDescending(x => x.RecipientSubdivisionName),
             _ => throw new ArgumentOutOfRangeException(nameof(sortBy))
         };
-        var entries = await (sortDirection == DocumentSortDirection.Ascending
+        var orderedWithTieBreaker = sortDirection == DocumentSortDirection.Ascending
                 ? ordered.ThenBy(x => x.Id)
-                : ordered.ThenByDescending(x => x.Id))
+                : ordered.ThenByDescending(x => x.Id);
+        var pageRequest = PageRequest.From(page, pageSize);
+        var projected = orderedWithTieBreaker
             .Select(x => new ActualServiceQuantitiesRegisterEntryDto
             {
                 Id = x.Id,
@@ -124,14 +136,19 @@ public sealed class ActualServiceQuantitiesRegisterWorkspaceService
                 RecipientSubdivisionId = x.RecipientSubdivisionId,
                 RecipientSubdivisionName = x.RecipientSubdivisionName,
                 Quantity = x.Quantity
-            })
-            .ToListAsync(cancellationToken);
+            });
+        var totalCount = pageRequest.IsPaged
+            ? await projected.LongCountAsync(cancellationToken)
+            : 0;
+        var entries = await pageRequest.Apply(projected).ToListAsync(cancellationToken);
+        if (!pageRequest.IsPaged) totalCount = entries.Count;
         return new ActualServiceQuantitiesRegisterWorkspaceDto
         {
             Year = periodFrom.Year,
             Month = periodFrom.Month,
             PeriodFrom = periodFrom,
             PeriodTo = periodTo,
+            Pagination = pageRequest.ToPageInfo(totalCount),
             Entries = entries
         };
     }

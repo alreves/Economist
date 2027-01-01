@@ -10,6 +10,9 @@ using ServiceCostCalculations.DataAccess;
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
+builder.Services.AddEconomistObservability(
+    builder.Configuration,
+    "service-cost-calculations-api");
 var connectionString = builder.Configuration.GetConnectionString("ServiceCostCalculationsDb")
     ?? throw new InvalidOperationException(
         "Connection string 'ServiceCostCalculationsDb' is not configured.");
@@ -135,6 +138,7 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
+app.UseEconomistObservability();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapGet("/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous();

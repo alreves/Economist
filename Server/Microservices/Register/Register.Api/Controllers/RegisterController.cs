@@ -26,7 +26,7 @@ public class RegisterController : ControllerBase
     {
         if (year is < 2000 or > 2100 || month is < 1 or > 12)
         {
-            return BadRequest(new { error = "Некорректный период." });
+            return Problem(statusCode: StatusCodes.Status400BadRequest, title: "Некорректный запрос", detail: "Некорректный период.");
         }
 
         try
@@ -42,7 +42,7 @@ public class RegisterController : ControllerBase
         }
         catch (ArgumentException ex)
         {
-            return BadRequest(new { error = ex.Message });
+            return Problem(statusCode: StatusCodes.Status400BadRequest, title: "Некорректный запрос", detail: ex.Message);
         }
     }
 

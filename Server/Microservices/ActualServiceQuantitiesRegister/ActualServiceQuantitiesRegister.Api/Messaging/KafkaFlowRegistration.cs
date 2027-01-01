@@ -53,6 +53,8 @@ public static class KafkaFlowRegistration
                     .AddMiddlewares(middlewares => middlewares
                         .Add<ActualServiceQuantitiesRegisterDeadLetterMiddleware>(
                             MiddlewareLifetime.Singleton)
+                        .Add<EconomistKafkaActivityMiddleware>(
+                            MiddlewareLifetime.Singleton)
                         .AddSingleTypeDeserializer<ActualServiceQuantityRegisterChangedEvent, JsonCoreDeserializer>(
                             _ => new JsonCoreDeserializer(JsonOptions))
                         .AddTypedHandlers(handlers => handlers

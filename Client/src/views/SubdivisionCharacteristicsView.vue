@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import AppSelect from '../components/AppSelect.vue'
 import DocumentEditorTabs from '../components/DocumentEditorTabs.vue'
 import FilterPanel from '../components/FilterPanel.vue'
+import PageHeader from '../components/PageHeader.vue'
 import PeriodRangePicker from '../components/PeriodRangePicker.vue'
 import SortableTableHeader from '../components/SortableTableHeader.vue'
 import {
@@ -389,8 +390,8 @@ onMounted(initialize)
 
 <template>
   <div>
-    <div class="page-header">
-      <h1>Характеристики подразделений</h1>
+    <PageHeader title="Характеристики подразделений">
+      <template #actions>
       <button
         class="icon-button page-action primary"
         type="button"
@@ -400,7 +401,8 @@ onMounted(initialize)
       >
         <i class="fi fi-rr-add" aria-hidden="true"></i>
       </button>
-    </div>
+      </template>
+    </PageHeader>
 
     <p v-if="error" class="error">{{ error }}</p>
 

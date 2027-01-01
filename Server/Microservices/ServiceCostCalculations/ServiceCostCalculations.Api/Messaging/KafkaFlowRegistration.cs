@@ -49,6 +49,7 @@ public static class KafkaFlowRegistration
                     .WithBufferSize(100)
                     .WithWorkersCount(1)
                     .AddMiddlewares(middlewares => middlewares
+                        .Add<EconomistKafkaActivityMiddleware>(MiddlewareLifetime.Singleton)
                         .AddSingleTypeDeserializer<ServiceCostCalculationRequestedEvent, JsonCoreDeserializer>(
                             _ => new JsonCoreDeserializer(JsonOptions))
                         .AddTypedHandlers(handlers => handlers
@@ -60,6 +61,7 @@ public static class KafkaFlowRegistration
                     .WithBufferSize(100)
                     .WithWorkersCount(1)
                     .AddMiddlewares(middlewares => middlewares
+                        .Add<EconomistKafkaActivityMiddleware>(MiddlewareLifetime.Singleton)
                         .AddSingleTypeDeserializer<ServiceCostCalculationCancellationRequestedEvent, JsonCoreDeserializer>(
                             _ => new JsonCoreDeserializer(JsonOptions))
                         .AddTypedHandlers(handlers => handlers

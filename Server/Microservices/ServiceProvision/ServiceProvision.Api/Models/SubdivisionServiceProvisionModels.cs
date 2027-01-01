@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
+using Economist.Documents;
 
 namespace ServiceProvision.Api.Models;
 
@@ -135,6 +136,8 @@ public class SubdivisionServiceProvisionWorkspaceDto
     public DateOnly PeriodFrom { get; set; }
 
     public DateOnly PeriodTo { get; set; }
+
+    public PageInfo Pagination { get; set; } = new();
 
     public IReadOnlyList<SubdivisionServiceProvisionDocumentListItemDto> Documents { get; set; } = [];
 }

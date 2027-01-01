@@ -14,43 +14,65 @@ const descriptionId = `page-description-${Math.random().toString(36).slice(2)}`
 </script>
 
 <template>
-  <header class="page-header">
-    <div class="page-title-group">
-      <h1>{{ props.title }}</h1>
-      <span
-        v-if="props.description"
-        class="page-description-control"
-      >
-        <i
-          class="fi fi-rr-info page-description-icon"
-          tabindex="0"
-          role="img"
-          title="Описание страницы"
-          :aria-label="`Описание страницы: ${props.description}`"
-          :aria-describedby="descriptionId"
-          aria-hidden="false"
-        ></i>
+  <Teleport to="#topbar-page-header">
+    <header class="topbar-page-header">
+      <div class="page-title-group">
+        <h1>{{ props.title }}</h1>
         <span
-          :id="descriptionId"
-          class="page-description-tooltip"
-          role="tooltip"
+          v-if="props.description"
+          class="page-description-control"
         >
-          {{ props.description }}
+          <i
+            class="fi fi-rr-info page-description-icon"
+            tabindex="0"
+            role="img"
+            title="Описание страницы"
+            :aria-label="`Описание страницы: ${props.description}`"
+            :aria-describedby="descriptionId"
+            aria-hidden="false"
+          ></i>
+          <span
+            :id="descriptionId"
+            class="page-description-tooltip"
+            role="tooltip"
+          >
+            {{ props.description }}
+          </span>
         </span>
-      </span>
-    </div>
-    <div v-if="$slots.actions" class="page-header-actions">
-      <slot name="actions" />
-    </div>
-  </header>
+      </div>
+      <div v-if="$slots.actions" class="page-header-actions">
+        <slot name="actions" />
+      </div>
+    </header>
+  </Teleport>
 </template>
 
 <style scoped>
+.topbar-page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  min-width: 0;
+}
+
 .page-title-group,
 .page-header-actions {
   display: inline-flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
+}
+
+.page-title-group h1 {
+  margin: 0;
+  overflow: hidden;
+  color: #0f172a;
+  font-size: 1.3rem;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .page-description-control {
@@ -76,7 +98,7 @@ const descriptionId = `page-description-${Math.random().toString(36).slice(2)}`
   position: absolute;
   top: 50%;
   left: calc(100% + 10px);
-  z-index: 1100;
+  z-index: 1400;
   width: min(420px, 60vw);
   padding: 9px 11px;
   border: 1px solid #cbd5e1;

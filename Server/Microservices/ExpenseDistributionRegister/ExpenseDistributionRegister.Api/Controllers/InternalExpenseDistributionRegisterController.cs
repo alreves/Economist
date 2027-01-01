@@ -40,7 +40,7 @@ public sealed class InternalExpenseDistributionRegisterController : ControllerBa
         }
         catch (ArgumentException ex)
         {
-            return BadRequest(new { error = ex.Message });
+            return Problem(statusCode: StatusCodes.Status400BadRequest, title: "Некорректный запрос", detail: ex.Message);
         }
     }
 }

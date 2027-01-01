@@ -1,3 +1,5 @@
+using Economist.Documents;
+
 namespace ActualServiceQuantitiesRegister.Api.Models;
 
 public sealed class ActualServiceQuantitiesRegisterWorkspaceDto
@@ -9,6 +11,8 @@ public sealed class ActualServiceQuantitiesRegisterWorkspaceDto
     public DateOnly PeriodFrom { get; set; }
 
     public DateOnly PeriodTo { get; set; }
+
+    public PageInfo Pagination { get; set; } = new();
 
     public IReadOnlyList<ActualServiceQuantitiesRegisterEntryDto> Entries { get; set; } = [];
 }

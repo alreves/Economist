@@ -20,7 +20,9 @@ async function request(url) {
     let message = `Ошибка запроса (код ${response.status})`
     try {
       const body = await response.json()
-      if (body && body.error) {
+      if (body && body.detail) {
+        message = body.detail
+      } else if (body && body.error) {
         message = body.error
       }
     } catch {

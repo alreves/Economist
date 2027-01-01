@@ -24,7 +24,7 @@ public sealed class InternalRegisterController : ControllerBase
     {
         if (year is < 2000 or > 2100 || month is < 1 or > 12)
         {
-            return BadRequest(new { error = "Некорректный период." });
+            return Problem(statusCode: StatusCodes.Status400BadRequest, title: "Некорректный запрос", detail: "Некорректный период.");
         }
 
         var start = new DateOnly(year, month, 1);
@@ -38,7 +38,7 @@ public sealed class InternalRegisterController : ControllerBase
     {
         if (year is < 2000 or > 2100)
         {
-            return BadRequest(new { error = "Некорректный период." });
+            return Problem(statusCode: StatusCodes.Status400BadRequest, title: "Некорректный запрос", detail: "Некорректный период.");
         }
 
         var start = new DateOnly(year, 1, 1);
@@ -55,7 +55,7 @@ public sealed class InternalRegisterController : ControllerBase
             || from.Year is < 2000 or > 2100
             || to.Year is < 2000 or > 2100)
         {
-            return BadRequest(new { error = "Некорректный период." });
+            return Problem(statusCode: StatusCodes.Status400BadRequest, title: "Некорректный запрос", detail: "Некорректный период.");
         }
 
         return Ok(await GetEntriesAsync(from, to.AddDays(1), cancellationToken));

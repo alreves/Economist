@@ -89,7 +89,7 @@ onBeforeUnmount(() => unregisterTableToolsHost(props.tableId))
           {{ item }}
         </span>
       </div>
-      <div class="filter-toggle-actions">
+      <Teleport to="#topbar-filter-action">
         <button
           class="icon-button filter-toggle"
           :class="{ primary: open || tableSearchQuery }"
@@ -102,7 +102,7 @@ onBeforeUnmount(() => unregisterTableToolsHost(props.tableId))
         >
           <i class="fi fi-rr-filter" aria-hidden="true"></i>
         </button>
-      </div>
+      </Teleport>
     </div>
 
     <Transition name="filter-panel">
@@ -154,14 +154,6 @@ onBeforeUnmount(() => unregisterTableToolsHost(props.tableId))
   color: #475569;
   font-size: 0.78rem;
   line-height: 1.25;
-}
-
-.filter-toggle-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex: 0 0 auto;
-  margin-left: auto;
 }
 
 .filter-panel {

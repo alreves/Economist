@@ -21,7 +21,9 @@ public sealed class UiWorkspacesController : ControllerBase
         [FromQuery] int? month,
         [FromQuery] DateOnly? from,
         [FromQuery] DateOnly? to,
-        CancellationToken cancellationToken)
+        [FromQuery] int? page = null,
+        [FromQuery] int? pageSize = null,
+        CancellationToken cancellationToken = default)
     {
         try
         {
@@ -35,14 +37,16 @@ public sealed class UiWorkspacesController : ControllerBase
                 return Ok(await _service.GetByPeriodAsync(
                     from.Value,
                     to.Value,
-                    cancellationToken));
+                    cancellationToken,
+                    page,
+                    pageSize));
             }
 
             return Ok(await _service.GetByMonthAsync(year, month, cancellationToken));
         }
         catch (ArgumentException ex)
         {
-            return BadRequest(new { error = ex.Message });
+            return Problem(statusCode: StatusCodes.Status400BadRequest, title: "Некорректный запрос", detail: ex.Message);
         }
     }
 

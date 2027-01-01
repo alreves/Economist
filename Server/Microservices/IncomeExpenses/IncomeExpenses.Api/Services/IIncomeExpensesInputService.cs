@@ -34,6 +34,34 @@ public interface IIncomeExpensesInputService
         DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
         CancellationToken cancellationToken = default);
 
+    Task<PagedResult<IncomeExpensesInputListItemDto>> GetListByMonthPageAsync(
+        int year,
+        int month,
+        int? subdivisionId = null,
+        IncomeExpensesTypes? typeId = null,
+        DocumentListSortField sortBy = DocumentListSortField.Date,
+        DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
+        CancellationToken cancellationToken = default,
+        int? page = null,
+        int? pageSize = null);
+
+    Task<PagedResult<IncomeExpensesInputListItemDto>> GetListByPeriodPageAsync(
+        DateOnly from,
+        DateOnly to,
+        int? subdivisionId = null,
+        IncomeExpensesTypes? typeId = null,
+        DocumentListSortField sortBy = DocumentListSortField.Date,
+        DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
+        CancellationToken cancellationToken = default,
+        int? page = null,
+        int? pageSize = null);
+
+    Task<IncomeExpensesTypeCountsDto> GetTypeCountsByPeriodAsync(
+        DateOnly from,
+        DateOnly to,
+        int? subdivisionId = null,
+        CancellationToken cancellationToken = default);
+
     Task<IncomeExpensesInputDto?> GetByIdAsync(
         ulong id,
         CancellationToken cancellationToken = default);

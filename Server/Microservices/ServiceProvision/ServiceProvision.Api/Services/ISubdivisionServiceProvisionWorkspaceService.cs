@@ -10,14 +10,18 @@ public interface ISubdivisionServiceProvisionWorkspaceService
         int? month,
         DocumentListSortField sortBy = DocumentListSortField.Date,
         DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        int? page = null,
+        int? pageSize = null);
 
     Task<SubdivisionServiceProvisionWorkspaceDto> GetByPeriodAsync(
         DateOnly from,
         DateOnly to,
         DocumentListSortField sortBy = DocumentListSortField.Date,
         DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        int? page = null,
+        int? pageSize = null);
 
     Task<SubdivisionServiceProvisionDocumentFormDto?> GetFormAsync(
         ulong? id,

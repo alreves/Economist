@@ -11,7 +11,9 @@ public interface IActualServiceQuantityWorkspaceService
         int? serviceParentId,
         DocumentListSortField sortBy = DocumentListSortField.Date,
         DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        int? page = null,
+        int? pageSize = null);
 
     Task<ActualServiceQuantitiesWorkspaceDto> GetByPeriodAsync(
         DateOnly from,
@@ -19,7 +21,9 @@ public interface IActualServiceQuantityWorkspaceService
         int? serviceParentId,
         DocumentListSortField sortBy = DocumentListSortField.Date,
         DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        int? page = null,
+        int? pageSize = null);
 
     Task<ActualServiceQuantityDocumentFormDto?> GetFormAsync(
         ulong? id,

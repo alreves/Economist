@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
+using Economist.Documents;
 using IncomeExpenses.DataAccess.Entities;
 
 namespace IncomeExpenses.Api.Models;
@@ -172,7 +173,17 @@ public class IncomeExpensesWorkspaceDto
 
     public DateOnly PeriodTo { get; set; }
 
+    public PageInfo Pagination { get; set; } = new();
+
+    public int IncomeCount { get; set; }
+
+    public int ExpenseCount { get; set; }
+
     public IReadOnlyList<IncomeExpensesInputListItemDto> Inputs { get; set; } = [];
 
     public IReadOnlyList<IncomeExpensesInputFormOptionDto> Subdivisions { get; set; } = [];
 }
+
+public sealed record IncomeExpensesTypeCountsDto(
+    int IncomeCount,
+    int ExpenseCount);

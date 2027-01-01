@@ -72,12 +72,12 @@ public sealed class SubdivisionServiceProvisionDocumentService
     {
         DocumentPeriod.EnsureValidMonth(year, month);
         var start = new DateOnly(year, month, 1);
-        return await GetListByDateRangeAsync(
+        return (await GetPageByDateRangeAsync(
             start,
             start.AddMonths(1),
             sortBy,
             sortDirection,
-            cancellationToken);
+            cancellationToken)).Items;
     }
 
     public async Task<IReadOnlyList<SubdivisionServiceProvisionDocumentListItemDto>> GetListByPeriodAsync(
@@ -96,21 +96,69 @@ public sealed class SubdivisionServiceProvisionDocumentService
 
         var start = new DateOnly(from.Year, from.Month, 1);
         var end = new DateOnly(to.Year, to.Month, 1).AddMonths(1);
-        return await GetListByDateRangeAsync(
+        return (await GetPageByDateRangeAsync(
             start,
             end,
             sortBy,
             sortDirection,
-            cancellationToken);
+            cancellationToken)).Items;
     }
 
-    private async Task<IReadOnlyList<SubdivisionServiceProvisionDocumentListItemDto>>
-        GetListByDateRangeAsync(
+    public async Task<PagedResult<SubdivisionServiceProvisionDocumentListItemDto>> GetPageByMonthAsync(
+        int year,
+        int month,
+        DocumentListSortField sortBy = DocumentListSortField.Date,
+        DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
+        CancellationToken cancellationToken = default,
+        int? page = null,
+        int? pageSize = null)
+    {
+        DocumentPeriod.EnsureValidMonth(year, month);
+        return await GetPageByDateRangeAsync(
+            new DateOnly(year, month, 1),
+            new DateOnly(year, month, 1).AddMonths(1),
+            sortBy,
+            sortDirection,
+            cancellationToken,
+            page,
+            pageSize);
+    }
+
+    public async Task<PagedResult<SubdivisionServiceProvisionDocumentListItemDto>> GetPageByPeriodAsync(
+        DateOnly from,
+        DateOnly to,
+        DocumentListSortField sortBy = DocumentListSortField.Date,
+        DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
+        CancellationToken cancellationToken = default,
+        int? page = null,
+        int? pageSize = null)
+    {
+        if (to < from)
+        {
+            throw new ArgumentException(
+                "Дата окончания периода не может быть раньше даты начала.",
+                nameof(to));
+        }
+
+        return await GetPageByDateRangeAsync(
+            new DateOnly(from.Year, from.Month, 1),
+            new DateOnly(to.Year, to.Month, 1).AddMonths(1),
+            sortBy,
+            sortDirection,
+            cancellationToken,
+            page,
+            pageSize);
+    }
+
+    private async Task<PagedResult<SubdivisionServiceProvisionDocumentListItemDto>>
+        GetPageByDateRangeAsync(
             DateOnly start,
             DateOnly end,
             DocumentListSortField sortBy,
             DocumentSortDirection sortDirection,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            int? page = null,
+            int? pageSize = null)
     {
         if (!Enum.IsDefined(sortBy) || !Enum.IsDefined(sortDirection))
         {
@@ -138,7 +186,8 @@ public sealed class SubdivisionServiceProvisionDocumentService
         var orderedWithTieBreaker = sortDirection == DocumentSortDirection.Ascending
             ? ordered.ThenBy(x => x.Id)
             : ordered.ThenByDescending(x => x.Id);
-        return await orderedWithTieBreaker
+        var pageRequest = PageRequest.From(page, pageSize);
+        var projected = orderedWithTieBreaker
             .Select(x => new SubdivisionServiceProvisionDocumentListItemDto
             {
                 Id = x.Id,
@@ -152,8 +201,17 @@ public sealed class SubdivisionServiceProvisionDocumentService
                     .OrderBy(recipient => recipient.SubdivisionName)
                     .Select(recipient => recipient.SubdivisionName)
                     .ToList()
-            })
-            .ToListAsync(cancellationToken);
+            });
+        var totalCount = pageRequest.IsPaged
+            ? await projected.LongCountAsync(cancellationToken)
+            : 0;
+        var items = await pageRequest.Apply(projected).ToListAsync(cancellationToken);
+        if (!pageRequest.IsPaged) totalCount = items.Count;
+        return new PagedResult<SubdivisionServiceProvisionDocumentListItemDto>
+        {
+            Items = items,
+            Pagination = pageRequest.ToPageInfo(totalCount)
+        };
     }
 
     public async Task<SubdivisionServiceProvisionDocumentDto?> GetDetailsByIdAsync(

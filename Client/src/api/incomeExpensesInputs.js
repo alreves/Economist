@@ -25,7 +25,7 @@ async function request(url, options = {}) {
       const body = await response.json()
       if (body && body.errors) {
         message = Object.values(body.errors).flat().join(' ')
-      } else if (body && body.error) {
+      } else if (body && body.detail) { message = body.detail } else if (body && body.error) {
         message = body.error
       }
     } catch {

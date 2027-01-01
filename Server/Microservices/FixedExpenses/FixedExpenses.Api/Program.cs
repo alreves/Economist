@@ -11,6 +11,9 @@ using Microsoft.IdentityModel.Tokens;
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
+builder.Services.AddEconomistObservability(
+    builder.Configuration,
+    "fixed-expenses-api");
 var connectionString = builder.Configuration.GetConnectionString("FixedExpensesDb")
     ?? throw new InvalidOperationException("Connection string 'FixedExpensesDb' is not configured.");
 builder.Services.AddDbContext<FixedExpensesDbContext>(options => options.UseNpgsql(connectionString));
@@ -91,6 +94,7 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
+app.UseEconomistObservability();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapGet("/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous();

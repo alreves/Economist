@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Economist.Documents;
 
 namespace FixedExpenses.Api.Models;
 
@@ -11,6 +12,8 @@ public class ConditionallyFixedExpenseWorkspaceDto
     public DateOnly PeriodFrom { get; set; }
 
     public DateOnly PeriodTo { get; set; }
+
+    public PageInfo Pagination { get; set; } = new();
 
     public IReadOnlyList<ConditionallyFixedExpenseDocumentListItemDto> Documents { get; set; } = [];
 }

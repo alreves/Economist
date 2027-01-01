@@ -1,6 +1,7 @@
 using ActualServiceQuantitiesRegister.Api.Messaging;
 using ActualServiceQuantitiesRegister.Api.Services;
 using ActualServiceQuantitiesRegister.DataAccess;
+using Economist.Http;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -8,6 +9,9 @@ using Microsoft.IdentityModel.Tokens;
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
+builder.Services.AddEconomistObservability(
+    builder.Configuration,
+    "actual-service-quantities-register-api");
 var connectionString = builder.Configuration.GetConnectionString(
         "ActualServiceQuantitiesRegisterDb")
     ?? throw new InvalidOperationException(
@@ -63,6 +67,7 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
+app.UseEconomistObservability();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapGet("/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous();

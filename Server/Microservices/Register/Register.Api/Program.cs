@@ -10,6 +10,9 @@ using Register.DataAccess;
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
+builder.Services.AddEconomistObservability(
+    builder.Configuration,
+    "register-api");
 var connectionString = builder.Configuration.GetConnectionString("RegisterDb")
     ?? throw new InvalidOperationException("Connection string 'RegisterDb' is not configured.");
 builder.Services.AddDbContext<RegisterDbContext>(options => options.UseNpgsql(connectionString));
@@ -68,6 +71,7 @@ using (var scope = app.Services.CreateScope())
 }
 
 if (app.Environment.IsDevelopment()) app.MapOpenApi();
+app.UseEconomistObservability();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapGet("/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous();

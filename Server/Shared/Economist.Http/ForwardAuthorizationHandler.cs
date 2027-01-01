@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http;
+using Economist.Messaging;
 
 namespace Economist.Http;
 
@@ -21,6 +22,8 @@ public sealed class ForwardAuthorizationHandler : DelegatingHandler
         {
             request.Headers.TryAddWithoutValidation("Authorization", authorization);
         }
+
+        CorrelationContext.AddToRequest(request);
 
         return base.SendAsync(request, cancellationToken);
     }

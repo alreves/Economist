@@ -3,8 +3,10 @@ import { computed, onMounted, ref } from 'vue'
 import AppSelect from '../components/AppSelect.vue'
 import FilterPanel from '../components/FilterPanel.vue'
 import IncomeExpensesRegisterPanel from '../components/IncomeExpensesRegisterPanel.vue'
+import PageHeader from '../components/PageHeader.vue'
 import PeriodRangePicker from '../components/PeriodRangePicker.vue'
 import { uiWorkspacesApi } from '../api/uiWorkspaces'
+import { useServerPagination } from '../composables/useServerPagination'
 import {
   formatPeriodSummary,
   periodQuery,
@@ -17,9 +19,11 @@ import {
 
 const subdivisions = ref([])
 const entries = ref([])
+const summary = ref(null)
 const loading = ref(false)
 const error = ref('')
 const selectedPeriod = useGlobalPeriod()
+const { pagination, applyPagination, resetPagination } = useServerPagination()
 const selectedSubdivisionId = ref('')
 const sortBy = ref('Date')
 const sortDirection = ref('Descending')
@@ -50,8 +54,12 @@ async function loadWorkspace(resolveLatest = false) {
       sortDirection.value,
       from,
       to,
+      pagination.page,
+      pagination.pageSize,
     )
     if (!hadPeriod) acceptWorkspacePeriod(workspace)
+    applyPagination(workspace.pagination)
+    summary.value = workspace.summary
     subdivisions.value = workspace.subdivisions
     entries.value = workspace.entries
   } catch (e) {
@@ -64,6 +72,17 @@ async function loadWorkspace(resolveLatest = false) {
 function changeSort({ field, direction }) {
   sortBy.value = field
   sortDirection.value = direction
+  resetPagination()
+  return loadWorkspace()
+}
+
+function reloadFromFirstPage() {
+  resetPagination()
+  return loadWorkspace()
+}
+
+function changePage(page) {
+  pagination.page = page
   return loadWorkspace()
 }
 
@@ -72,9 +91,7 @@ onMounted(() => loadWorkspace(true))
 
 <template>
   <div>
-    <div class="page-header">
-      <h1>Регистр доходов и расходов</h1>
-    </div>
+    <PageHeader title="Регистр доходов и расходов" />
 
     <FilterPanel :summary="filterSummary" table-id="income-expenses-register">
       <div class="period-controls">
@@ -83,7 +100,7 @@ onMounted(() => loadWorkspace(true))
           <PeriodRangePicker
             id-prefix="income-register-period"
             v-model="selectedPeriod"
-            @change="loadWorkspace()"
+            @change="reloadFromFirstPage"
           />
         </div>
         <div class="form-field">
@@ -94,7 +111,7 @@ onMounted(() => loadWorkspace(true))
             :options="subdivisionOptions"
             empty-label="Все подразделения"
             aria-label="Фильтр по подразделению"
-            @change="loadWorkspace"
+            @change="reloadFromFirstPage"
           />
         </div>
       </div>
@@ -106,7 +123,10 @@ onMounted(() => loadWorkspace(true))
       :error="error"
       :sort-by="sortBy"
       :sort-direction="sortDirection"
+      :summary="summary"
+      :pagination="pagination"
       @sort="changeSort"
+      @page="changePage"
     />
   </div>
 </template>

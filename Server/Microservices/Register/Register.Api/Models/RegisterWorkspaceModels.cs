@@ -1,3 +1,5 @@
+using Economist.Documents;
+
 namespace Register.Api.Models;
 
 public sealed class RegisterWorkspaceDto
@@ -10,9 +12,22 @@ public sealed class RegisterWorkspaceDto
 
     public DateOnly PeriodTo { get; set; }
 
+    public PageInfo Pagination { get; set; } = new();
+
+    public RegisterSummaryDto Summary { get; set; } = new();
+
     public IReadOnlyList<RegisterWorkspaceSubdivisionDto> Subdivisions { get; set; } = [];
 
     public IReadOnlyList<RegisterEntryDto> Entries { get; set; } = [];
+}
+
+public sealed class RegisterSummaryDto
+{
+    public decimal IncomeAmount { get; set; }
+
+    public decimal ExpenseAmount { get; set; }
+
+    public decimal Balance { get; set; }
 }
 
 public sealed class RegisterWorkspaceSubdivisionDto

@@ -28,25 +28,30 @@ public sealed class ActualServiceQuantityWorkspaceService
         int? serviceParentId,
         DocumentListSortField sortBy = DocumentListSortField.Date,
         DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        int? page = null,
+        int? pageSize = null)
     {
         var requestedPeriod = year.HasValue && month.HasValue
             ? new DateOnly(year.Value, month.Value, 1)
             : await _documentService.GetLatestPeriodMonthAsync(cancellationToken)
                 ?? new DateOnly(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1);
-        var documents = await _documentService.GetListByMonthAsync(
+        var result = await _documentService.GetPageByMonthAsync(
             requestedPeriod.Year,
             requestedPeriod.Month,
             sortBy,
             sortDirection,
-            cancellationToken);
+            cancellationToken,
+            page,
+            pageSize);
         return new ActualServiceQuantitiesWorkspaceDto
         {
             Year = requestedPeriod.Year,
             Month = requestedPeriod.Month,
             PeriodFrom = requestedPeriod,
             PeriodTo = requestedPeriod.AddMonths(1).AddDays(-1),
-            Documents = documents,
+            Pagination = result.Pagination,
+            Documents = result.Items,
             Services = await GetServicesWorkspaceAsync(serviceParentId, cancellationToken)
         };
     }
@@ -57,23 +62,28 @@ public sealed class ActualServiceQuantityWorkspaceService
         int? serviceParentId,
         DocumentListSortField sortBy = DocumentListSortField.Date,
         DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        int? page = null,
+        int? pageSize = null)
     {
         var periodFrom = from;
         var periodTo = to;
-        var documents = await _documentService.GetListByPeriodAsync(
+        var result = await _documentService.GetPageByPeriodAsync(
             periodFrom,
             periodTo,
             sortBy,
             sortDirection,
-            cancellationToken);
+            cancellationToken,
+            page,
+            pageSize);
         return new ActualServiceQuantitiesWorkspaceDto
         {
             Year = periodFrom.Year,
             Month = periodFrom.Month,
             PeriodFrom = periodFrom,
             PeriodTo = periodTo,
-            Documents = documents,
+            Pagination = result.Pagination,
+            Documents = result.Items,
             Services = await GetServicesWorkspaceAsync(serviceParentId, cancellationToken)
         };
     }

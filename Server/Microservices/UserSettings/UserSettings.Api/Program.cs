@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Economist.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using UserSettings.Api.Services;
@@ -7,6 +8,9 @@ using UserSettings.DataAccess;
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
+builder.Services.AddEconomistObservability(
+    builder.Configuration,
+    "user-settings-api");
 var connectionString = builder.Configuration.GetConnectionString("UserSettingsDb")
     ?? throw new InvalidOperationException("Connection string 'UserSettingsDb' is not configured.");
 builder.Services.AddDbContext<UserSettingsDbContext>(
@@ -57,6 +61,7 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
+app.UseEconomistObservability();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapGet("/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous();

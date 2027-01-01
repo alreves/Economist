@@ -55,10 +55,10 @@ public sealed class UiWorkspacesController : ControllerBase
     {
         if (sortBy == DocumentListSortField.Subdivision)
         {
-            return BadRequest(new
-            {
-                error = "Документы с несколькими подразделениями нельзя сортировать по подразделению."
-            });
+            return Problem(
+                statusCode: StatusCodes.Status400BadRequest,
+                title: "Некорректный запрос",
+                detail: "Документы с несколькими подразделениями нельзя сортировать по подразделению.");
         }
 
         var subdivisions = (await _subdivisionService.GetAllAsync(cancellationToken))

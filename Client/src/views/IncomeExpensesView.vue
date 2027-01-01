@@ -3,10 +3,12 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import AppSelect from '../components/AppSelect.vue'
 import DocumentEditorTabs from '../components/DocumentEditorTabs.vue'
 import FilterPanel from '../components/FilterPanel.vue'
+import PageHeader from '../components/PageHeader.vue'
 import PeriodRangePicker from '../components/PeriodRangePicker.vue'
 import SortableTableHeader from '../components/SortableTableHeader.vue'
 import { incomeExpensesInputsApi } from '../api/incomeExpensesInputs'
 import { uiWorkspacesApi } from '../api/uiWorkspaces'
+import { useServerPagination } from '../composables/useServerPagination'
 import {
   formatPeriodSummary,
   localDateString,
@@ -28,6 +30,7 @@ const amountFormatter = new Intl.NumberFormat('ru-RU', {
 let nextLineKey = 1
 
 const inputs = ref([])
+const typeCounts = reactive({ incomeCount: 0, expenseCount: 0 })
 const formOptions = ref({ articles: [], subdivisions: [] })
 const filterSubdivisions = ref([])
 const loading = ref(false)
@@ -39,6 +42,7 @@ const showForm = ref(false)
 const editingId = ref(null)
 const editingNumber = ref('')
 const selectedPeriod = useGlobalPeriod()
+const { pagination, applyPagination, resetPagination } = useServerPagination()
 const selectedSubdivisionId = ref('')
 const sortBy = ref('Date')
 const sortDirection = ref('Descending')
@@ -60,6 +64,7 @@ const documentSections = computed(() => [
     typeId: 1,
     title: 'Ввод доходов',
     items: incomeInputs.value,
+    count: typeCounts.incomeCount,
     totalClass: 'amount-income',
     emptyMessage: 'За выбранный период вводов доходов нет.',
   },
@@ -67,6 +72,7 @@ const documentSections = computed(() => [
     typeId: 2,
     title: 'Ввод расходов',
     items: expenseInputs.value,
+    count: typeCounts.expenseCount,
     totalClass: 'amount-expense',
     emptyMessage: 'За выбранный период вводов расходов нет.',
   },
@@ -180,7 +186,13 @@ async function loadData() {
       sortDirection.value,
       from,
       to,
+      pagination.page,
+      pagination.pageSize,
+      activeDocumentType.value,
     )
+    applyPagination(workspace.pagination)
+    typeCounts.incomeCount = workspace.incomeCount
+    typeCounts.expenseCount = workspace.expenseCount
     inputs.value = workspace.inputs
     filterSubdivisions.value = workspace.subdivisions ?? []
   } catch (e) {
@@ -193,6 +205,24 @@ async function loadData() {
 function changeSort({ field, direction }) {
   sortBy.value = field
   sortDirection.value = direction
+  resetPagination()
+  return loadData()
+}
+
+function reloadFromFirstPage() {
+  resetPagination()
+  return loadData()
+}
+
+function selectDocumentType(typeId) {
+  if (activeDocumentType.value === typeId) return
+  activeDocumentType.value = typeId
+  resetPagination()
+  void loadData()
+}
+
+function changePage(page) {
+  pagination.page = page
   return loadData()
 }
 
@@ -342,9 +372,20 @@ onMounted(initialize)
 
 <template>
   <div>
-    <div class="page-header">
-      <h1>Доходы и расходы</h1>
-    </div>
+    <PageHeader title="Доходы и расходы">
+      <template #actions>
+        <button
+          class="icon-button page-action primary"
+          type="button"
+          :title="`Создать ввод ${documentTypeName(activeDocumentSection.typeId)}`"
+          :aria-label="`Создать ввод ${documentTypeName(activeDocumentSection.typeId)}`"
+          :disabled="loading"
+          @click="openCreate(activeDocumentSection.typeId)"
+        >
+          <i class="fi fi-rr-add" aria-hidden="true"></i>
+        </button>
+      </template>
+    </PageHeader>
 
     <p v-if="error" class="error">{{ error }}</p>
 
@@ -358,7 +399,7 @@ onMounted(initialize)
           <PeriodRangePicker
             id-prefix="income-expenses-period"
             v-model="selectedPeriod"
-            @change="loadData"
+            @change="reloadFromFirstPage"
           />
         </div>
         <div class="form-field">
@@ -369,7 +410,7 @@ onMounted(initialize)
             :options="subdivisionFilterOptions"
             empty-label="Все подразделения"
             aria-label="Фильтр по подразделению"
-            @change="loadData"
+            @change="reloadFromFirstPage"
           />
         </div>
       </div>
@@ -531,10 +572,10 @@ onMounted(initialize)
         role="tab"
         :aria-selected="section.typeId === activeDocumentType"
         :aria-controls="`document-panel-${section.typeId}`"
-        @click="activeDocumentType = section.typeId"
+        @click="selectDocumentType(section.typeId)"
       >
         <span>{{ section.title }}</span>
-        <span class="tab-count">{{ section.items.length }}</span>
+        <span class="tab-count">{{ section.count }}</span>
       </button>
     </div>
 
@@ -546,16 +587,6 @@ onMounted(initialize)
     >
       <div class="document-section-header">
         <h2>{{ activeDocumentSection.title }}</h2>
-        <button
-          class="icon-button page-action primary"
-          type="button"
-          :title="`Создать ввод ${documentTypeName(activeDocumentSection.typeId)}`"
-          :aria-label="`Создать ввод ${documentTypeName(activeDocumentSection.typeId)}`"
-          :disabled="loading"
-          @click="openCreate(activeDocumentSection.typeId)"
-        >
-          <i class="fi fi-rr-add" aria-hidden="true"></i>
-        </button>
       </div>
 
       <DataTableTools
@@ -637,6 +668,11 @@ onMounted(initialize)
         </tbody>
       </table>
       <p v-else class="muted">{{ activeDocumentSection.emptyMessage }}</p>
+      <TablePagination
+        :pagination="pagination"
+        :disabled="loading"
+        @change="changePage"
+      />
     </section>
 
   </div>

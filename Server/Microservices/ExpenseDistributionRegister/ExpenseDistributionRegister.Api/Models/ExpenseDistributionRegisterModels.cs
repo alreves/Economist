@@ -1,3 +1,5 @@
+using Economist.Documents;
+
 namespace ExpenseDistributionRegister.Api.Models;
 
 public sealed class ExpenseDistributionRegisterWorkspaceDto
@@ -9,6 +11,8 @@ public sealed class ExpenseDistributionRegisterWorkspaceDto
     public DateOnly PeriodFrom { get; set; }
 
     public DateOnly PeriodTo { get; set; }
+
+    public PageInfo Pagination { get; set; } = new();
 
     public IReadOnlyList<ExpenseDistributionRegisterEntryDto> Entries { get; set; } = [];
 }

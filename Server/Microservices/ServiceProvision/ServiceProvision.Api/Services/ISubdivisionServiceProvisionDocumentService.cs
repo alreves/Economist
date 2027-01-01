@@ -27,6 +27,24 @@ public interface ISubdivisionServiceProvisionDocumentService
         DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
         CancellationToken cancellationToken = default);
 
+    Task<PagedResult<SubdivisionServiceProvisionDocumentListItemDto>> GetPageByMonthAsync(
+        int year,
+        int month,
+        DocumentListSortField sortBy = DocumentListSortField.Date,
+        DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
+        CancellationToken cancellationToken = default,
+        int? page = null,
+        int? pageSize = null);
+
+    Task<PagedResult<SubdivisionServiceProvisionDocumentListItemDto>> GetPageByPeriodAsync(
+        DateOnly from,
+        DateOnly to,
+        DocumentListSortField sortBy = DocumentListSortField.Date,
+        DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
+        CancellationToken cancellationToken = default,
+        int? page = null,
+        int? pageSize = null);
+
     Task<SubdivisionServiceProvisionDocumentDto?> GetByIdAsync(
         ulong id,
         CancellationToken cancellationToken = default);

@@ -100,14 +100,14 @@ public sealed class IncomeExpensesInputService : IIncomeExpensesInputService
     {
         DocumentPeriod.EnsureValidMonth(year, month);
         var start = new DateOnly(year, month, 1);
-        return await GetListByDateRangeAsync(
+        return (await GetListByDateRangePageAsync(
             start,
             start.AddMonths(1),
             subdivisionId,
             typeId,
             sortBy,
             sortDirection,
-            cancellationToken);
+            cancellationToken)).Items;
     }
 
     public async Task<IReadOnlyList<IncomeExpensesInputListItemDto>> GetListByPeriodAsync(
@@ -128,24 +128,116 @@ public sealed class IncomeExpensesInputService : IIncomeExpensesInputService
 
         var start = from;
         var end = to.AddDays(1);
-        return await GetListByDateRangeAsync(
+        return (await GetListByDateRangePageAsync(
             start,
             end,
             subdivisionId,
             typeId,
             sortBy,
             sortDirection,
-            cancellationToken);
+            cancellationToken)).Items;
     }
 
-    private async Task<IReadOnlyList<IncomeExpensesInputListItemDto>> GetListByDateRangeAsync(
+    public async Task<PagedResult<IncomeExpensesInputListItemDto>> GetListByMonthPageAsync(
+        int year,
+        int month,
+        int? subdivisionId = null,
+        IncomeExpensesTypes? typeId = null,
+        DocumentListSortField sortBy = DocumentListSortField.Date,
+        DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
+        CancellationToken cancellationToken = default,
+        int? page = null,
+        int? pageSize = null)
+    {
+        DocumentPeriod.EnsureValidMonth(year, month);
+        var start = new DateOnly(year, month, 1);
+        return await GetListByDateRangePageAsync(
+            start,
+            start.AddMonths(1),
+            subdivisionId,
+            typeId,
+            sortBy,
+            sortDirection,
+            cancellationToken,
+            page,
+            pageSize);
+    }
+
+    public async Task<PagedResult<IncomeExpensesInputListItemDto>> GetListByPeriodPageAsync(
+        DateOnly from,
+        DateOnly to,
+        int? subdivisionId = null,
+        IncomeExpensesTypes? typeId = null,
+        DocumentListSortField sortBy = DocumentListSortField.Date,
+        DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
+        CancellationToken cancellationToken = default,
+        int? page = null,
+        int? pageSize = null)
+    {
+        if (to < from)
+        {
+            throw new ArgumentException(
+                "Дата окончания периода не может быть раньше даты начала.",
+                nameof(to));
+        }
+
+        return await GetListByDateRangePageAsync(
+            from,
+            to.AddDays(1),
+            subdivisionId,
+            typeId,
+            sortBy,
+            sortDirection,
+            cancellationToken,
+            page,
+            pageSize);
+    }
+
+    public async Task<IncomeExpensesTypeCountsDto> GetTypeCountsByPeriodAsync(
+        DateOnly from,
+        DateOnly to,
+        int? subdivisionId = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (to < from)
+        {
+            throw new ArgumentException(
+                "Дата окончания периода не может быть раньше даты начала.",
+                nameof(to));
+        }
+
+        var end = to.AddDays(1);
+        var query = _dbContext.IncomeExpensesInputs
+            .AsNoTracking()
+            .Where(x => x.OperationDate >= from && x.OperationDate < end);
+        if (subdivisionId is int id)
+        {
+            query = query.Where(x => x.SubdivisionId == id);
+        }
+
+        var counts = await query
+            .GroupBy(x => x.TypeId)
+            .Select(group => new
+            {
+                TypeId = group.Key,
+                Count = group.Count()
+            })
+            .ToListAsync(cancellationToken);
+        return new IncomeExpensesTypeCountsDto(
+            counts.FirstOrDefault(x => x.TypeId == IncomeExpensesTypes.Income)?.Count ?? 0,
+            counts.FirstOrDefault(x => x.TypeId == IncomeExpensesTypes.Expenses)?.Count ?? 0);
+    }
+
+    private async Task<PagedResult<IncomeExpensesInputListItemDto>> GetListByDateRangePageAsync(
         DateOnly start,
         DateOnly end,
         int? subdivisionId,
         IncomeExpensesTypes? typeId,
         DocumentListSortField sortBy,
         DocumentSortDirection sortDirection,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        int? page = null,
+        int? pageSize = null)
     {
         if (typeId is IncomeExpensesTypes type && !Enum.IsDefined(type))
         {
@@ -189,7 +281,8 @@ public sealed class IncomeExpensesInputService : IIncomeExpensesInputService
             ? ordered.ThenBy(x => x.Id)
             : ordered.ThenByDescending(x => x.Id);
 
-        return await orderedWithTieBreaker
+        var pageRequest = PageRequest.From(page, pageSize);
+        var projected = orderedWithTieBreaker
             .Select(x => new IncomeExpensesInputListItemDto
             {
                 Id = x.Id,
@@ -200,8 +293,17 @@ public sealed class IncomeExpensesInputService : IIncomeExpensesInputService
                 DocumentNumber = x.DocumentNumber,
                 LineCount = x.Lines.Count,
                 Total = x.Lines.Sum(line => line.Amount)
-            })
-            .ToListAsync(cancellationToken);
+            });
+        var totalCount = pageRequest.IsPaged
+            ? await projected.LongCountAsync(cancellationToken)
+            : 0;
+        var items = await pageRequest.Apply(projected).ToListAsync(cancellationToken);
+        if (!pageRequest.IsPaged) totalCount = items.Count;
+        return new PagedResult<IncomeExpensesInputListItemDto>
+        {
+            Items = items,
+            Pagination = pageRequest.ToPageInfo(totalCount)
+        };
     }
 
     public async Task<IncomeExpensesInputDetailsDto?> GetDetailsByIdAsync(

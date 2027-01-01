@@ -143,6 +143,52 @@ public class RegisterWorkspaceServiceTests : IDisposable
         Assert.Equal([2, 1], bySource.Entries.Select(x => x.SubdivisionId));
     }
 
+    [Fact]
+    public async Task Workspace_PaginatesEntriesAndCalculatesSummaryForWholeSelection()
+    {
+        await new RegisterProjectionApplier(_dbContext).ApplyAsync(
+            new RegisterDocumentChangedEvent(
+                Guid.NewGuid(),
+                "IncomeExpensesInput",
+                10,
+                "ВД000010",
+                1,
+                false,
+                new DateOnly(2026, 1, 10),
+                [
+                    new RegisterDocumentLine(10, "Гинекология", 1, "Оплата", 1, 100m, 1),
+                    new RegisterDocumentLine(10, "Гинекология", 2, "Аренда", 2, 250m, 1)
+                ],
+                DateTime.UtcNow));
+        var service = new RegisterWorkspaceService(
+            new RegisterQueryService(_dbContext),
+            new FakeOrganizationDirectoryClient());
+
+        var firstPage = await service.GetByMonthAsync(
+            2026,
+            1,
+            null,
+            cancellationToken: default,
+            page: 1,
+            pageSize: 1);
+        var secondPage = await service.GetByMonthAsync(
+            2026,
+            1,
+            null,
+            cancellationToken: default,
+            page: 2,
+            pageSize: 1);
+
+        Assert.Single(firstPage.Entries);
+        Assert.Single(secondPage.Entries);
+        Assert.Equal(2, firstPage.Pagination.TotalCount);
+        Assert.Equal(2, firstPage.Pagination.TotalPages);
+        Assert.True(firstPage.Pagination.HasNextPage);
+        Assert.Equal(100m, firstPage.Summary.IncomeAmount);
+        Assert.Equal(250m, firstPage.Summary.ExpenseAmount);
+        Assert.Equal(-150m, firstPage.Summary.Balance);
+    }
+
     private sealed class FakeOrganizationDirectoryClient : IOrganizationDirectoryClient
     {
         public Task<IReadOnlyList<OrganizationSubdivision>> GetAllSubdivisionsAsync(

@@ -1,4 +1,5 @@
 using System.Net.Http.Headers;
+using Economist.Messaging;
 
 namespace Economist.Http;
 
@@ -17,6 +18,7 @@ public sealed class ServiceAccessTokenHandler : DelegatingHandler
     {
         var token = await _tokenProvider.GetTokenAsync(cancellationToken);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        CorrelationContext.AddToRequest(request);
         return await base.SendAsync(request, cancellationToken);
     }
 }

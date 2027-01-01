@@ -1,9 +1,11 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import FilterPanel from '../components/FilterPanel.vue'
+import PageHeader from '../components/PageHeader.vue'
 import PeriodRangePicker from '../components/PeriodRangePicker.vue'
 import SortableTableHeader from '../components/SortableTableHeader.vue'
 import { uiWorkspacesApi } from '../api/uiWorkspaces'
+import { useServerPagination } from '../composables/useServerPagination'
 import {
   formatPeriodSummary,
   periodQuery,
@@ -23,6 +25,7 @@ function formatQuantity(value) {
 }
 
 const selectedPeriod = useGlobalPeriod()
+const { pagination, applyPagination, resetPagination } = useServerPagination()
 const sortBy = ref('Date')
 const sortDirection = ref('Descending')
 const entries = ref([])
@@ -43,8 +46,11 @@ async function loadWorkspace(resolveLatest = false) {
       sortDirection.value,
       from,
       to,
+      pagination.page,
+      pagination.pageSize,
     )
     if (!hadPeriod) acceptWorkspacePeriod(workspace)
+    applyPagination(workspace.pagination)
     entries.value = workspace.entries
   } catch (e) {
     error.value = e.message
@@ -56,6 +62,17 @@ async function loadWorkspace(resolveLatest = false) {
 function changeSort({ field, direction }) {
   sortBy.value = field
   sortDirection.value = direction
+  resetPagination()
+  return loadWorkspace()
+}
+
+function reloadFromFirstPage() {
+  resetPagination()
+  return loadWorkspace()
+}
+
+function changePage(page) {
+  pagination.page = page
   return loadWorkspace()
 }
 
@@ -64,9 +81,7 @@ onMounted(() => loadWorkspace(true))
 
 <template>
   <div>
-    <div class="page-header">
-      <h1>Полные фактически оказанные услуги</h1>
-    </div>
+    <PageHeader title="Полные фактически оказанные услуги" />
 
     <FilterPanel
       :summary="filterSummary"
@@ -78,7 +93,7 @@ onMounted(() => loadWorkspace(true))
           <PeriodRangePicker
             id-prefix="actual-register-period"
             v-model="selectedPeriod"
-            @change="loadWorkspace()"
+            @change="reloadFromFirstPage"
           />
         </div>
       </div>
@@ -129,6 +144,11 @@ onMounted(() => loadWorkspace(true))
         </tbody>
       </table>
       <p v-else class="muted">За выбранный период записей регистра нет.</p>
+      <TablePagination
+        :pagination="pagination"
+        :disabled="loading"
+        @change="changePage"
+      />
     </div>
   </div>
 </template>

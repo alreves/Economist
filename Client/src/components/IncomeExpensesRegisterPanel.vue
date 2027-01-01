@@ -26,6 +26,14 @@ const props = defineProps({
     type: String,
     default: '',
   },
+  summary: {
+    type: Object,
+    default: null,
+  },
+  pagination: {
+    type: Object,
+    default: null,
+  },
   sortBy: {
     type: String,
     default: 'Date',
@@ -36,10 +44,18 @@ const props = defineProps({
   },
 })
 
-const emit = defineEmits(['sort'])
+const emit = defineEmits(['sort', 'page'])
 
-const incomeTotal = computed(() => sumByType(1))
-const expenseTotal = computed(() => sumByType(2))
+const incomeTotal = computed(() =>
+  props.summary
+    ? Number(props.summary.incomeAmount || 0)
+    : sumByType(1),
+)
+const expenseTotal = computed(() =>
+  props.summary
+    ? Number(props.summary.expenseAmount || 0)
+    : sumByType(2),
+)
 const balance = computed(() => roundAmount(incomeTotal.value - expenseTotal.value))
 
 function roundAmount(value) {
@@ -185,6 +201,12 @@ function sourceTypeClass(entry) {
         </tbody>
       </table>
       <p v-else class="muted">За выбранный период записей регистра нет.</p>
+      <TablePagination
+        v-if="pagination"
+        :pagination="pagination"
+        :disabled="loading"
+        @change="emit('page', $event)"
+      />
     </div>
   </div>
 </template>

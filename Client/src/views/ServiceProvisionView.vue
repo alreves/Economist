@@ -9,6 +9,7 @@ import PeriodRangePicker from '../components/PeriodRangePicker.vue'
 import SortableTableHeader from '../components/SortableTableHeader.vue'
 import { serviceProvisionApi } from '../api/serviceProvision'
 import { uiWorkspacesApi } from '../api/uiWorkspaces'
+import { useServerPagination } from '../composables/useServerPagination'
 import {
   formatPeriodSummary,
   periodQuery,
@@ -38,6 +39,7 @@ const saving = ref(false)
 const formError = ref('')
 const formLoading = ref(false)
 const selectedPeriod = useGlobalPeriod()
+const { pagination, applyPagination, resetPagination } = useServerPagination()
 const sortBy = ref('Date')
 const sortDirection = ref('Descending')
 const showForm = ref(false)
@@ -84,8 +86,11 @@ async function loadWorkspace(resolveLatest = false) {
     sortDirection.value,
     from,
     to,
+    pagination.page,
+    pagination.pageSize,
   )
   if (!hadPeriod) acceptWorkspacePeriod(workspace)
+  applyPagination(workspace.pagination)
   documents.value = workspace.documents
 }
 
@@ -104,6 +109,17 @@ async function reloadWorkspace() {
 function changeSort({ field, direction }) {
   sortBy.value = field
   sortDirection.value = direction
+  resetPagination()
+  return reloadWorkspace()
+}
+
+function reloadFromFirstPage() {
+  resetPagination()
+  return reloadWorkspace()
+}
+
+function changePage(page) {
+  pagination.page = page
   return reloadWorkspace()
 }
 
@@ -312,7 +328,7 @@ onMounted(initialize)
           <PeriodRangePicker
             id-prefix="service-provision-period"
             v-model="selectedPeriod"
-            @change="reloadWorkspace"
+            @change="reloadFromFirstPage"
           />
         </div>
       </div>
@@ -399,6 +415,11 @@ onMounted(initialize)
         </tbody>
       </table>
       <p v-else class="muted">За выбранный период документов нет.</p>
+      <TablePagination
+        :pagination="pagination"
+        :disabled="loading"
+        @change="changePage"
+      />
     </div>
 
     <Teleport to="body">

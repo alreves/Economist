@@ -21,6 +21,13 @@ public interface IServiceCostCalculationDocumentService
         DateOnly to,
         CancellationToken cancellationToken = default);
 
+    Task<PagedResult<ServiceCostCalculationDocumentListItemDto>> GetPageByPeriodAsync(
+        DateOnly from,
+        DateOnly to,
+        CancellationToken cancellationToken = default,
+        int? page = null,
+        int? pageSize = null);
+
     Task<ServiceCostCalculationDocumentDto?> GetByIdAsync(
         ulong id,
         CancellationToken cancellationToken = default);

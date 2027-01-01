@@ -25,7 +25,7 @@ async function request(url, options = {}) {
         message = Object.values(body.errors).flat().join(' ')
       } else if (body && body.error) {
         message = body.error
-      } else if (body && body.title) {
+      } else if (body && body.detail) { message = body.detail } else if (body && body.title) {
         message = body.title
       }
     } catch {

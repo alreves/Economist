@@ -332,6 +332,45 @@ public class IncomeExpensesInputServiceTests : IDisposable
         Assert.Equal([second.Id, first.Id], bySubdivision.Select(x => x.Id));
     }
 
+    [Fact]
+    public async Task GetListByMonthPageAsync_ReturnsStableServerPage()
+    {
+        var subdivision = _organization.Add("Терапия");
+        var article = _articles.Add("Оплата", 1);
+        await _service.CreateAsync(CreateInput(
+            subdivision.Id,
+            article.Id,
+            IncomeExpensesTypes.Income,
+            new DateOnly(2026, 12, 10)));
+        await _service.CreateAsync(CreateInput(
+            subdivision.Id,
+            article.Id,
+            IncomeExpensesTypes.Income,
+            new DateOnly(2026, 12, 5)));
+
+        var firstPage = await _service.GetListByMonthPageAsync(
+            2026,
+            12,
+            sortBy: DocumentListSortField.Date,
+            sortDirection: DocumentSortDirection.Descending,
+            page: 1,
+            pageSize: 1);
+        var secondPage = await _service.GetListByMonthPageAsync(
+            2026,
+            12,
+            sortBy: DocumentListSortField.Date,
+            sortDirection: DocumentSortDirection.Descending,
+            page: 2,
+            pageSize: 1);
+
+        Assert.Single(firstPage.Items);
+        Assert.Single(secondPage.Items);
+        Assert.NotEqual(firstPage.Items[0].Id, secondPage.Items[0].Id);
+        Assert.Equal(2, firstPage.Pagination.TotalCount);
+        Assert.True(firstPage.Pagination.HasNextPage);
+        Assert.False(secondPage.Pagination.HasNextPage);
+    }
+
     private static SaveIncomeExpensesInputDto CreateInput(
         int subdivisionId,
         int articleId,

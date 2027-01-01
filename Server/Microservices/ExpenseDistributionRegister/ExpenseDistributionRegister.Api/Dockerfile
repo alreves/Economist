@@ -9,11 +9,13 @@ COPY Server/Economist.slnx Server/
 COPY Server/Microservices/ExpenseDistributionRegister/ExpenseDistributionRegister.Api/ExpenseDistributionRegister.Api.csproj Server/Microservices/ExpenseDistributionRegister/ExpenseDistributionRegister.Api/
 COPY Server/Microservices/ExpenseDistributionRegister/ExpenseDistributionRegister.DataAccess/ExpenseDistributionRegister.DataAccess.csproj Server/Microservices/ExpenseDistributionRegister/ExpenseDistributionRegister.DataAccess/
 COPY Server/Shared/Economist.Documents/Economist.Documents.csproj Server/Shared/Economist.Documents/
+COPY Server/Shared/Economist.Http/Economist.Http.csproj Server/Shared/Economist.Http/
 COPY Server/Shared/Economist.Messaging/Economist.Messaging.csproj Server/Shared/Economist.Messaging/
 RUN dotnet restore Server/Microservices/ExpenseDistributionRegister/ExpenseDistributionRegister.Api/ExpenseDistributionRegister.Api.csproj
 COPY Server/Microservices/ExpenseDistributionRegister/ExpenseDistributionRegister.Api Server/Microservices/ExpenseDistributionRegister/ExpenseDistributionRegister.Api
 COPY Server/Microservices/ExpenseDistributionRegister/ExpenseDistributionRegister.DataAccess Server/Microservices/ExpenseDistributionRegister/ExpenseDistributionRegister.DataAccess
 COPY Server/Shared/Economist.Documents Server/Shared/Economist.Documents
+COPY Server/Shared/Economist.Http Server/Shared/Economist.Http
 COPY Server/Shared/Economist.Messaging Server/Shared/Economist.Messaging
 RUN dotnet publish Server/Microservices/ExpenseDistributionRegister/ExpenseDistributionRegister.Api/ExpenseDistributionRegister.Api.csproj -c Release -o /app/publish /p:UseAppHost=false
 

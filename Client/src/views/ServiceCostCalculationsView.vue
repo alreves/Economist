@@ -8,6 +8,7 @@ import PageHeader from '../components/PageHeader.vue'
 import PeriodRangePicker from '../components/PeriodRangePicker.vue'
 import { serviceCostCalculationsApi } from '../api/serviceCostCalculations'
 import { uiWorkspacesApi } from '../api/uiWorkspaces'
+import { useServerPagination } from '../composables/useServerPagination'
 import { createPeriod, formatPeriodSummary, periodQuery } from '../utils/period'
 import { refreshBackgroundTasks } from '../settings/backgroundTasksStore'
 import {
@@ -59,6 +60,7 @@ function statusClass(name) {
 }
 
 const selectedPeriod = useGlobalPeriod()
+const { pagination, applyPagination, resetPagination } = useServerPagination()
 const filterSummary = computed(() => [formatPeriodSummary(selectedPeriod.value)])
 const calculationDocuments = ref([])
 const loading = ref(false)
@@ -185,8 +187,11 @@ async function loadWorkspace(resolveLatest = false) {
     null,
     from,
     to,
+    pagination.page,
+    pagination.pageSize,
   )
   if (!hadPeriod) acceptWorkspacePeriod(workspace)
+  applyPagination(workspace.pagination)
   calculationDocuments.value = workspace.documents?.length
     ? workspace.documents
     : workspace.document
@@ -205,6 +210,16 @@ async function reloadWorkspace() {
     loading.value = false
   }
   scheduleProcessingPolling()
+}
+
+function reloadFromFirstPage() {
+  resetPagination()
+  return reloadWorkspace()
+}
+
+function changePage(page) {
+  pagination.page = page
+  return reloadWorkspace()
 }
 
 function openCreate() {
@@ -458,7 +473,7 @@ onBeforeUnmount(stopProcessingPolling)
           <PeriodRangePicker
             id-prefix="cost-calculation-period"
             v-model="selectedPeriod"
-            @change="reloadWorkspace"
+            @change="reloadFromFirstPage"
           />
         </div>
       </div>
@@ -554,6 +569,11 @@ onBeforeUnmount(stopProcessingPolling)
         </tbody>
       </table>
       <p v-else class="muted">За выбранный период документы не сформированы.</p>
+      <TablePagination
+        :pagination="pagination"
+        :disabled="loading"
+        @change="changePage"
+      />
     </div>
 
     <Teleport to="body">

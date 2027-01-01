@@ -1,5 +1,6 @@
 <script setup>
 import { onMounted, ref } from 'vue'
+import PageHeader from '../components/PageHeader.vue'
 import { subdivisionsApi } from '../api/subdivisions'
 
 const status = ref('checking')
@@ -22,10 +23,19 @@ onMounted(checkHealth)
 
 <template>
   <div>
-    <div class="page-header">
-      <h1>Главная</h1>
-      <button @click="checkHealth">Проверить статус API</button>
-    </div>
+    <PageHeader title="Главная">
+      <template #actions>
+        <button
+          class="icon-button page-action"
+          type="button"
+          title="Проверить статус API"
+          aria-label="Проверить статус API"
+          @click="checkHealth"
+        >
+          <i class="fi fi-rr-refresh" aria-hidden="true"></i>
+        </button>
+      </template>
+    </PageHeader>
 
     <div class="card">
       <p>

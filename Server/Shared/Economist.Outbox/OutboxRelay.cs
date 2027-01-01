@@ -1,5 +1,7 @@
 using System.Text;
+using System.Text.Json;
 using Confluent.Kafka;
+using Economist.Messaging;
 using KafkaFlow;
 using KafkaFlow.Producers;
 using Microsoft.EntityFrameworkCore;
@@ -57,19 +59,23 @@ public sealed class OutboxRelay<TDbContext> : BackgroundService
     {
         using var scope = _scopeFactory.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<TDbContext>();
-        var messages = await dbContext.OutboxMessages
-            .Where(x => x.ProcessedAt == null)
+        var pendingQuery = dbContext.OutboxMessages
+            .Where(x => x.ProcessedAt == null);
+        OutboxMetrics.RecordPending(await pendingQuery.CountAsync(cancellationToken));
+        var messages = await pendingQuery
             .OrderBy(x => x.OccurredAt)
             .Take(100)
             .ToListAsync(cancellationToken);
 
         foreach (var message in messages)
         {
+            var startedAt = System.Diagnostics.Stopwatch.GetTimestamp();
             try
             {
                 var headers = new MessageHeaders();
                 headers.SetString("message-id", message.Id.ToString());
                 headers.SetString("message-type", message.MessageType);
+                AddTelemetryHeaders(headers, message.Payload);
                 var delivery = await producer.ProduceAsync(
                     message.Topic,
                     message.MessageKey,
@@ -83,9 +89,17 @@ public sealed class OutboxRelay<TDbContext> : BackgroundService
 
                 message.ProcessedAt = DateTime.UtcNow;
                 message.LastError = null;
+                OutboxMetrics.RecordPublish(
+                    System.Diagnostics.Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds,
+                    succeeded: true,
+                    message.Topic);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
+                OutboxMetrics.RecordPublish(
+                    System.Diagnostics.Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds,
+                    succeeded: false,
+                    message.Topic);
                 message.Attempts += 1;
                 message.LastError = ex.Message.Length > 4000
                     ? ex.Message[..4000]
@@ -98,5 +112,39 @@ public sealed class OutboxRelay<TDbContext> : BackgroundService
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    private static void AddTelemetryHeaders(MessageHeaders headers, string payload)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(payload);
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                return;
+            }
+
+            if (document.RootElement.TryGetProperty(
+                    CorrelationContext.OutboxPayloadProperty,
+                    out var correlationProperty)
+                && correlationProperty.ValueKind == JsonValueKind.String
+                && correlationProperty.GetString() is { Length: > 0 } correlationId)
+            {
+                headers.SetString(CorrelationContext.KafkaHeaderName, correlationId);
+            }
+
+            if (document.RootElement.TryGetProperty(
+                    CorrelationContext.OutboxTraceParentProperty,
+                    out var traceParentProperty)
+                && traceParentProperty.ValueKind == JsonValueKind.String
+                && traceParentProperty.GetString() is { Length: > 0 } traceParent)
+            {
+                headers.SetString(CorrelationContext.TraceParentHeaderName, traceParent);
+            }
+        }
+        catch (JsonException)
+        {
+            // The payload serializer reports malformed messages when they are handled.
+        }
     }
 }

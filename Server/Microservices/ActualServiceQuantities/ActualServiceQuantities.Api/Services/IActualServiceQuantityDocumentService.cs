@@ -22,6 +22,24 @@ public interface IActualServiceQuantityDocumentService
         DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
         CancellationToken cancellationToken = default);
 
+    Task<PagedResult<ActualServiceQuantityDocumentListItemDto>> GetPageByMonthAsync(
+        int year,
+        int month,
+        DocumentListSortField sortBy = DocumentListSortField.Date,
+        DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
+        CancellationToken cancellationToken = default,
+        int? page = null,
+        int? pageSize = null);
+
+    Task<PagedResult<ActualServiceQuantityDocumentListItemDto>> GetPageByPeriodAsync(
+        DateOnly from,
+        DateOnly to,
+        DocumentListSortField sortBy = DocumentListSortField.Date,
+        DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
+        CancellationToken cancellationToken = default,
+        int? page = null,
+        int? pageSize = null);
+
     Task<ActualServiceQuantityDocumentDto?> GetByIdAsync(
         ulong id,
         CancellationToken cancellationToken = default);

@@ -45,20 +45,26 @@ public sealed class ServiceCostCalculationWorkspaceService
     public async Task<ServiceCostCalculationsWorkspaceDto> GetByPeriodAsync(
         DateOnly from,
         DateOnly to,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        int? page = null,
+        int? pageSize = null)
     {
         var periodFrom = from;
         var periodTo = to;
-        var documents = await _documentService.GetByPeriodAsync(
+        var result = await _documentService.GetPageByPeriodAsync(
             periodFrom,
             periodTo,
-            cancellationToken);
+            cancellationToken,
+            page,
+            pageSize);
+        var documents = result.Items;
         return new ServiceCostCalculationsWorkspaceDto
         {
             Year = periodFrom.Year,
             Month = periodFrom.Month,
             PeriodFrom = periodFrom,
             PeriodTo = periodTo,
+            Pagination = result.Pagination,
             Document = documents.Count == 1 ? documents[0] : null,
             Documents = documents
         };

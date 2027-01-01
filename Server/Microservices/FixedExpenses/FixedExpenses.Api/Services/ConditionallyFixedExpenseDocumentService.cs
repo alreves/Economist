@@ -44,12 +44,12 @@ public sealed class ConditionallyFixedExpenseDocumentService
     {
         DocumentPeriod.EnsureValidMonth(year, month);
         var start = new DateOnly(year, month, 1);
-        return await GetListByDateRangeAsync(
+        return (await GetPageByDateRangeAsync(
             start,
             start.AddMonths(1),
             sortBy,
             sortDirection,
-            cancellationToken);
+            cancellationToken)).Items;
     }
 
     public async Task<IReadOnlyList<ConditionallyFixedExpenseDocumentListItemDto>> GetByPeriodAsync(
@@ -68,21 +68,70 @@ public sealed class ConditionallyFixedExpenseDocumentService
 
         var start = from;
         var end = to.AddDays(1);
-        return await GetListByDateRangeAsync(
+        return (await GetPageByDateRangeAsync(
             start,
             end,
             sortBy,
             sortDirection,
-            cancellationToken);
+            cancellationToken)).Items;
     }
 
-    private async Task<IReadOnlyList<ConditionallyFixedExpenseDocumentListItemDto>>
-        GetListByDateRangeAsync(
+    public async Task<PagedResult<ConditionallyFixedExpenseDocumentListItemDto>> GetPageByMonthAsync(
+        int year,
+        int month,
+        DocumentListSortField sortBy = DocumentListSortField.Date,
+        DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
+        CancellationToken cancellationToken = default,
+        int? page = null,
+        int? pageSize = null)
+    {
+        DocumentPeriod.EnsureValidMonth(year, month);
+        var start = new DateOnly(year, month, 1);
+        return await GetPageByDateRangeAsync(
+            start,
+            start.AddMonths(1),
+            sortBy,
+            sortDirection,
+            cancellationToken,
+            page,
+            pageSize);
+    }
+
+    public async Task<PagedResult<ConditionallyFixedExpenseDocumentListItemDto>> GetPageByPeriodAsync(
+        DateOnly from,
+        DateOnly to,
+        DocumentListSortField sortBy = DocumentListSortField.Date,
+        DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
+        CancellationToken cancellationToken = default,
+        int? page = null,
+        int? pageSize = null)
+    {
+        if (to < from)
+        {
+            throw new ArgumentException(
+                "Дата окончания периода не может быть раньше даты начала.",
+                nameof(to));
+        }
+
+        return await GetPageByDateRangeAsync(
+            from,
+            to.AddDays(1),
+            sortBy,
+            sortDirection,
+            cancellationToken,
+            page,
+            pageSize);
+    }
+
+    private async Task<PagedResult<ConditionallyFixedExpenseDocumentListItemDto>>
+        GetPageByDateRangeAsync(
             DateOnly start,
             DateOnly end,
             DocumentListSortField sortBy,
             DocumentSortDirection sortDirection,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            int? page = null,
+            int? pageSize = null)
     {
         if (!Enum.IsDefined(sortBy) || !Enum.IsDefined(sortDirection))
         {
@@ -114,7 +163,8 @@ public sealed class ConditionallyFixedExpenseDocumentService
         var orderedWithTieBreaker = sortDirection == DocumentSortDirection.Ascending
             ? ordered.ThenBy(x => x.Id)
             : ordered.ThenByDescending(x => x.Id);
-        var documents = await orderedWithTieBreaker
+        var pageRequest = PageRequest.From(page, pageSize);
+        var projected = orderedWithTieBreaker
             .Select(x => new ConditionallyFixedExpenseDocumentListItemDto
             {
                 Id = x.Id,
@@ -131,9 +181,17 @@ public sealed class ConditionallyFixedExpenseDocumentService
                     .OrderBy(allocation => allocation.SubdivisionName)
                     .Select(allocation => allocation.SubdivisionName)
                     .ToList()
-            })
-            .ToListAsync(cancellationToken);
-        return documents;
+            });
+        var totalCount = pageRequest.IsPaged
+            ? await projected.LongCountAsync(cancellationToken)
+            : 0;
+        var documents = await pageRequest.Apply(projected).ToListAsync(cancellationToken);
+        if (!pageRequest.IsPaged) totalCount = documents.Count;
+        return new PagedResult<ConditionallyFixedExpenseDocumentListItemDto>
+        {
+            Items = documents,
+            Pagination = pageRequest.ToPageInfo(totalCount)
+        };
     }
 
     public async Task<DateOnly?> GetLatestPeriodMonthAsync(

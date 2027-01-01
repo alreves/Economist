@@ -1,3 +1,7 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Economist.Messaging;
+
 namespace Economist.Outbox;
 
 public class OutboxMessage
@@ -31,7 +35,33 @@ public class OutboxMessage
             Topic = topic,
             MessageKey = messageKey,
             MessageType = messageType,
-            Payload = payload,
+            Payload = AddTelemetryContext(payload),
             OccurredAt = occurredAt
         };
+
+    private static string AddTelemetryContext(string payload)
+    {
+        try
+        {
+            if (JsonNode.Parse(payload) is not JsonObject json)
+            {
+                return payload;
+            }
+
+            json[CorrelationContext.OutboxPayloadProperty] =
+                CorrelationContext.CurrentCorrelationId
+                ?? CorrelationContext.NormalizeOrCreate(null);
+            var traceParent = CorrelationContext.CurrentTraceParent;
+            if (!string.IsNullOrWhiteSpace(traceParent))
+            {
+                json[CorrelationContext.OutboxTraceParentProperty] = traceParent;
+            }
+
+            return json.ToJsonString();
+        }
+        catch (JsonException)
+        {
+            return payload;
+        }
+    }
 }

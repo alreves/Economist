@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Economist.Documents;
 
 namespace ServiceCostCalculations.Api.Models;
 
@@ -71,6 +72,8 @@ public class ServiceCostCalculationsWorkspaceDto
     public DateOnly PeriodFrom { get; set; }
 
     public DateOnly PeriodTo { get; set; }
+
+    public PageInfo Pagination { get; set; } = new();
 
     public ServiceCostCalculationDocumentListItemDto? Document { get; set; }
 
