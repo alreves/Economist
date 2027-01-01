@@ -494,7 +494,10 @@ onMounted(initialize)
     </div>
 
     <template v-if="activeTab === 'documents'">
-      <FilterPanel :summary="filterSummary">
+      <FilterPanel
+        :summary="filterSummary"
+        table-id="actual-service-quantities-documents"
+      >
         <div class="period-controls">
           <div class="form-field">
             <label>Период</label>
@@ -508,6 +511,10 @@ onMounted(initialize)
       </FilterPanel>
 
       <div class="card table-card">
+        <DataTableTools
+          table-id="actual-service-quantities-documents"
+          export-name="Фактическое количество оказанных услуг"
+        />
         <p v-if="loading" class="muted">Загрузка…</p>
         <table v-else-if="documents.length">
           <thead>
@@ -622,6 +629,10 @@ onMounted(initialize)
       </div>
 
       <div class="card table-card tab-panel">
+        <DataTableTools
+          table-id="actual-service-quantities-services"
+          export-name="Справочник оказанных услуг"
+        />
         <p v-if="loading" class="muted">Загрузка…</p>
         <table v-else-if="currentServices.length">
           <thead>

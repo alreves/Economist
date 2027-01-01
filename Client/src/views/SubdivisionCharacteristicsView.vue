@@ -456,6 +456,11 @@ onMounted(initialize)
         </button>
       </div>
 
+      <DataTableTools
+        table-id="subdivision-characteristics-catalog"
+        export-name="Справочник характеристик подразделений"
+      />
+
       <p v-if="loading" class="muted">Загрузка…</p>
       <div v-else-if="characteristics.length" class="table-wrap">
         <table>
@@ -515,6 +520,11 @@ onMounted(initialize)
           </p>
         </div>
       </div>
+
+      <DataTableTools
+        table-id="subdivision-characteristics-documents"
+        export-name="Документы характеристик подразделений"
+      />
 
       <p v-if="loading" class="muted">Загрузка…</p>
       <div v-else-if="documents.length" class="table-wrap">
@@ -590,7 +600,10 @@ onMounted(initialize)
         </div>
       </div>
 
-      <FilterPanel :summary="filterSummary">
+      <FilterPanel
+        :summary="filterSummary"
+        table-id="subdivision-characteristics-register"
+      >
         <div class="register-controls">
         <div class="form-field">
           <label>{{ registerShowHistory ? 'Период изменений' : 'Период' }}</label>
@@ -629,6 +642,11 @@ onMounted(initialize)
           Показать все изменения без свёртки на дату
         </label>
       </FilterPanel>
+
+      <DataTableTools
+        table-id="subdivision-characteristics-register"
+        export-name="Регистр характеристик подразделений"
+      />
 
       <p v-if="registerLoading" class="muted">Загрузка…</p>
       <div v-else-if="registerEntries.length" class="table-wrap">

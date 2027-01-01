@@ -1,5 +1,6 @@
 <script setup>
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
 import DocumentEditorTabs from '../components/DocumentEditorTabs.vue'
 import FilterPanel from '../components/FilterPanel.vue'
@@ -7,7 +8,8 @@ import PageHeader from '../components/PageHeader.vue'
 import PeriodRangePicker from '../components/PeriodRangePicker.vue'
 import { serviceCostCalculationsApi } from '../api/serviceCostCalculations'
 import { uiWorkspacesApi } from '../api/uiWorkspaces'
-import { formatPeriodSummary, periodQuery } from '../utils/period'
+import { createPeriod, formatPeriodSummary, periodQuery } from '../utils/period'
+import { refreshBackgroundTasks } from '../settings/backgroundTasksStore'
 import {
   acceptWorkspacePeriod,
   hasGlobalPeriod,
@@ -18,6 +20,8 @@ import {
 const HierarchyGraph = defineAsyncComponent(
   () => import('../components/HierarchyGraph.vue'),
 )
+const route = useRoute()
+const router = useRouter()
 const STAGE_ORDER = ['prepare', 'hierarchy', 'calculation', 'register']
 
 const periodFormatter = new Intl.DateTimeFormat('ru-RU', {
@@ -296,6 +300,7 @@ async function remove(document) {
   try {
     await serviceCostCalculationsApi.remove(document.id)
     await reloadWorkspace()
+    void refreshBackgroundTasks()
   } catch (e) {
     error.value = e.message
   }
@@ -310,6 +315,7 @@ async function startProcessing(documentId) {
       form.statusName = result.statusName
     }
     await reloadWorkspace()
+    void refreshBackgroundTasks()
   } catch (e) {
     if (showForm.value) formError.value = e.message
     else error.value = e.message
@@ -334,6 +340,7 @@ async function cancelProcessing(documentId) {
       form.statusName = result.statusName
     }
     await reloadWorkspace()
+    void refreshBackgroundTasks()
   } catch (e) {
     if (showForm.value) formError.value = e.message
     else error.value = e.message
@@ -377,6 +384,19 @@ function scheduleProcessingPolling() {
   processingPollTimer = setTimeout(refreshProcessingState, 2000)
 }
 
+async function openDocumentFromRoute() {
+  const documentId = route.query.documentId
+  if (!documentId) return
+
+  await openForm(documentId)
+  const month = form.periodMonth
+  if (month) {
+    setGlobalPeriod(createPeriod(month))
+    await reloadWorkspace()
+  }
+  await router.replace({ path: route.path, query: {} })
+}
+
 async function refreshProcessingState() {
   processingPollTimer = null
   try {
@@ -394,7 +414,16 @@ async function refreshProcessingState() {
   scheduleProcessingPolling()
 }
 
-onMounted(initialize)
+onMounted(async () => {
+  await initialize()
+  await openDocumentFromRoute()
+})
+watch(
+  () => route.query.documentId,
+  (documentId) => {
+    if (documentId) void openDocumentFromRoute()
+  },
+)
 onBeforeUnmount(stopProcessingPolling)
 </script>
 
@@ -419,7 +448,10 @@ onBeforeUnmount(stopProcessingPolling)
     </PageHeader>
     <p v-if="error" class="error">{{ error }}</p>
 
-    <FilterPanel :summary="filterSummary">
+    <FilterPanel
+      :summary="filterSummary"
+      table-id="service-cost-calculations"
+    >
       <div class="period-controls">
         <div class="form-field">
           <label>Период расчёта</label>
@@ -433,6 +465,10 @@ onBeforeUnmount(stopProcessingPolling)
     </FilterPanel>
 
     <div class="card table-card">
+      <DataTableTools
+        table-id="service-cost-calculations"
+        export-name="Расчёт стоимости услуг"
+      />
       <p v-if="loading" class="muted">Загрузка…</p>
       <table v-else-if="calculationDocuments.length">
         <thead>

@@ -38,6 +38,10 @@ async function request(url, options = {}) {
 }
 
 export const serviceCostCalculationsApi = {
+  getActivity(limit = 12) {
+    return request(`${BASE_URL}/activity?limit=${limit}`)
+  },
+
   create(payload) {
     return request(BASE_URL, {
       method: 'POST',

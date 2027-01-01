@@ -187,6 +187,10 @@ onMounted(load)
     <p v-if="error" class="error">{{ error }}</p>
 
     <div class="card table-card">
+      <DataTableTools
+        table-id="subdivisions"
+        export-name="Подразделения"
+      />
       <p v-if="loading" class="muted">Загрузка…</p>
       <table v-else-if="currentItems.length">
         <thead>

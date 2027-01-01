@@ -87,6 +87,30 @@ public class ServiceCostCalculationProcessingResultDto
     public string StatusName { get; set; } = string.Empty;
 }
 
+public sealed class ServiceCostCalculationActivityDto
+{
+    [JsonConverter(typeof(UInt64StringJsonConverter))]
+    public ulong Id { get; set; }
+
+    public string DocumentNumber { get; set; } = string.Empty;
+
+    public DateOnly PeriodMonth { get; set; }
+
+    public int StatusId { get; set; }
+
+    public string StatusName { get; set; } = string.Empty;
+
+    public DateTime LastActivityAtUtc { get; set; }
+
+    public DateTime? StartedAtUtc { get; set; }
+
+    public DateTime? CompletedAtUtc { get; set; }
+
+    public string? ErrorMessage { get; set; }
+
+    public bool CanRetry { get; set; }
+}
+
 public sealed class ServiceCostCalculationExecutionStageDto
 {
     public long Id { get; set; }

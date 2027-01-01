@@ -106,6 +106,10 @@ function sourceTypeClass(entry) {
     </div>
 
     <div class="card table-card">
+      <DataTableTools
+        table-id="income-expenses-register"
+        export-name="Регистр доходов и расходов"
+      />
       <p v-if="loading" class="muted">Загрузка…</p>
       <table v-else-if="entries.length">
         <thead>

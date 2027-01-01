@@ -7,6 +7,10 @@ public interface IServiceCostCalculationDocumentService
     Task<DateOnly?> GetLatestPeriodMonthAsync(
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<ServiceCostCalculationActivityDto>> GetActivityAsync(
+        int limit = 12,
+        CancellationToken cancellationToken = default);
+
     Task<ServiceCostCalculationDocumentListItemDto?> GetByMonthAsync(
         int year,
         int month,

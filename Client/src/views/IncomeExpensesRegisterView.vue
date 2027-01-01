@@ -76,7 +76,7 @@ onMounted(() => loadWorkspace(true))
       <h1>Регистр доходов и расходов</h1>
     </div>
 
-    <FilterPanel :summary="filterSummary">
+    <FilterPanel :summary="filterSummary" table-id="income-expenses-register">
       <div class="period-controls">
         <div class="form-field">
           <label>Период</label>

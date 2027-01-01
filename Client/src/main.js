@@ -1,5 +1,6 @@
 import { createApp } from 'vue'
 import App from './App.vue'
+import DataTableTools from './components/DataTableTools.vue'
 import router from './router'
 import '@flaticon/flaticon-uicons/css/regular/rounded.css'
 import './styles/main.css'
@@ -21,7 +22,11 @@ initializeAuth()
       // application remains available even if settings cannot be loaded
     })
     initializePeriodFilter()
-    createApp(App).use(router).directive('resize-persist', resizePersist).mount(appRoot)
+    createApp(App)
+      .use(router)
+      .component('DataTableTools', DataTableTools)
+      .directive('resize-persist', resizePersist)
+      .mount(appRoot)
   })
   .catch(() => {
     const message = document.createElement('p')

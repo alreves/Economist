@@ -17,6 +17,21 @@ public sealed class ServiceCostCalculationDocumentsController : ControllerBase
         _service = service;
     }
 
+    [HttpGet("activity")]
+    public async Task<ActionResult<IReadOnlyList<ServiceCostCalculationActivityDto>>> GetActivity(
+        [FromQuery] int limit = 12,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return Ok(await _service.GetActivityAsync(limit, cancellationToken));
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
     [HttpGet]
     public async Task<ActionResult<ServiceCostCalculationDocumentListItemDto>> GetByMonth(
         [FromQuery] int year,

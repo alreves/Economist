@@ -218,6 +218,17 @@ public sealed class ServiceCostCalculationProcessor : IServiceCostCalculationPro
         }
 
         var now = DateTime.UtcNow;
+        var document = await _dbContext.ServiceCostCalculationDocuments
+            .FirstOrDefaultAsync(
+                x => x.Id == stage.ServiceCostCalculationDocumentId,
+                CancellationToken.None);
+        if (document is not null
+            && document.Status == ServiceCostCalculationStatus.InProgress)
+        {
+            document.Status = ServiceCostCalculationStatus.New;
+            document.UpdatedAt = now;
+        }
+
         stage.Status = ServiceCostCalculationStageStatus.Failed;
         stage.Message = null;
         stage.ErrorMessage = FormatError(exception);

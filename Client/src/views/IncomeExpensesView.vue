@@ -348,7 +348,10 @@ onMounted(initialize)
 
     <p v-if="error" class="error">{{ error }}</p>
 
-    <FilterPanel :summary="filterSummary">
+    <FilterPanel
+      :summary="filterSummary"
+      :table-id="`income-expenses-${activeDocumentSection.typeId}`"
+    >
       <div class="period-controls">
         <div class="form-field">
           <label>Период</label>
@@ -554,6 +557,11 @@ onMounted(initialize)
           <i class="fi fi-rr-add" aria-hidden="true"></i>
         </button>
       </div>
+
+      <DataTableTools
+        :table-id="`income-expenses-${activeDocumentSection.typeId}`"
+        :export-name="`Ввод: ${documentTypeName(activeDocumentSection.typeId)}`"
+      />
 
       <p v-if="loading" class="muted">Загрузка…</p>
       <table v-else-if="activeDocumentSection.items.length">

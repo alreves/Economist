@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
+import ActivityCenter from './components/ActivityCenter.vue'
 import UserMenu from './components/UserMenu.vue'
 import { authStore } from './auth/authStore'
 
@@ -213,8 +214,13 @@ watch(
       </div>
     </aside>
 
-    <main class="content">
-      <RouterView />
+    <main class="workspace">
+      <header class="topbar">
+        <ActivityCenter />
+      </header>
+      <div class="content">
+        <RouterView />
+      </div>
     </main>
   </div>
 </template>

@@ -298,7 +298,10 @@ onMounted(initialize)
       </template>
     </PageHeader>
     <p v-if="error" class="error">{{ error }}</p>
-    <FilterPanel :summary="filterSummary">
+    <FilterPanel
+      :summary="filterSummary"
+      table-id="conditionally-fixed-expenses"
+    >
       <div class="period-controls">
         <div class="form-field">
           <label>Период</label>
@@ -312,6 +315,10 @@ onMounted(initialize)
     </FilterPanel>
 
     <div class="card table-card">
+      <DataTableTools
+        table-id="conditionally-fixed-expenses"
+        export-name="Условно-постоянные расходы"
+      />
       <p v-if="loading" class="muted">Загрузка…</p>
       <table v-else-if="documents.length">
         <thead>

@@ -305,7 +305,7 @@ onMounted(initialize)
     </PageHeader>
     <p v-if="error" class="error">{{ error }}</p>
 
-    <FilterPanel :summary="filterSummary">
+    <FilterPanel :summary="filterSummary" table-id="service-provision">
       <div class="period-controls">
         <div class="form-field">
           <label>Период</label>
@@ -319,6 +319,10 @@ onMounted(initialize)
     </FilterPanel>
 
     <div class="card table-card">
+      <DataTableTools
+        table-id="service-provision"
+        export-name="Оказание услуг подразделениям"
+      />
       <p v-if="loading" class="muted">Загрузка…</p>
       <table v-else-if="documents.length">
         <thead>

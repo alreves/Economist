@@ -68,7 +68,10 @@ onMounted(() => loadWorkspace(true))
       <h1>Полные фактически оказанные услуги</h1>
     </div>
 
-    <FilterPanel :summary="filterSummary">
+    <FilterPanel
+      :summary="filterSummary"
+      table-id="actual-service-quantities-register"
+    >
       <div class="period-controls">
         <div class="form-field">
           <label>Период</label>
@@ -84,6 +87,10 @@ onMounted(() => loadWorkspace(true))
     <p v-if="error" class="error">{{ error }}</p>
 
     <div class="card table-card">
+      <DataTableTools
+        table-id="actual-service-quantities-register"
+        export-name="Полные фактически оказанные услуги"
+      />
       <p v-if="loading" class="muted">Загрузка…</p>
       <table v-else-if="entries.length">
         <thead>

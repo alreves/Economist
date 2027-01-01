@@ -100,6 +100,90 @@ public sealed class ServiceCostCalculationDocumentService
         return latest == default ? null : latest;
     }
 
+    public async Task<IReadOnlyList<ServiceCostCalculationActivityDto>> GetActivityAsync(
+        int limit = 12,
+        CancellationToken cancellationToken = default)
+    {
+        if (limit is < 1 or > 50)
+        {
+            throw new ArgumentException(
+                "Количество операций должно быть в диапазоне от 1 до 50.",
+                nameof(limit));
+        }
+
+        var documents = await _dbContext.ServiceCostCalculationDocuments
+            .AsNoTracking()
+            .OrderByDescending(x => x.UpdatedAt ?? x.CreatedAt)
+            .ThenByDescending(x => x.Id)
+            .Take(limit)
+            .ToListAsync(cancellationToken);
+        if (documents.Count == 0)
+        {
+            return [];
+        }
+
+        var documentIds = documents.Select(x => x.Id).ToList();
+        var stages = await _dbContext.ServiceCostCalculationExecutionStages
+            .AsNoTracking()
+            .Where(x => documentIds.Contains(x.ServiceCostCalculationDocumentId))
+            .ToListAsync(cancellationToken);
+        var stagesByDocument = stages
+            .GroupBy(x => x.ServiceCostCalculationDocumentId)
+            .ToDictionary(group => group.Key, group => group.ToList());
+
+        return documents.Select(document =>
+        {
+            var documentStages = stagesByDocument.GetValueOrDefault(document.Id) ?? [];
+            var latestRun = documentStages
+                .GroupBy(x => x.CommandId)
+                .Select(group => group.ToList())
+                .OrderByDescending(run => run.Min(stage => stage.StartedAtUtc))
+                .ThenByDescending(run => run.Max(stage => stage.Id))
+                .FirstOrDefault();
+            var failedStage = latestRun?
+                .Where(stage => stage.Status == ServiceCostCalculationStageStatus.Failed)
+                .OrderByDescending(stage => stage.ErrorOccurredAtUtc ?? stage.CompletedAtUtc)
+                .FirstOrDefault();
+            DateTime? startedAtUtc = latestRun is { Count: > 0 }
+                ? latestRun.Min(stage => stage.StartedAtUtc)
+                : document.Status == ServiceCostCalculationStatus.InProgress
+                    ? document.UpdatedAt ?? document.CreatedAt
+                    : null;
+            DateTime? completedAtUtc = document.Status == ServiceCostCalculationStatus.Processed
+                ? latestRun?
+                    .Where(stage => stage.CompletedAtUtc.HasValue)
+                    .Max(stage => stage.CompletedAtUtc)
+                    ?? document.UpdatedAt
+                    ?? document.CreatedAt
+                : failedStage?.CompletedAtUtc
+                    ?? failedStage?.ErrorOccurredAtUtc;
+            var lastActivityAtUtc = new[]
+                {
+                    document.UpdatedAt ?? document.CreatedAt,
+                    latestRun?.Max(stage => stage.LastUpdatedAtUtc)
+                        ?? document.UpdatedAt
+                        ?? document.CreatedAt
+                }
+                .Max();
+
+            return new ServiceCostCalculationActivityDto
+            {
+                Id = document.Id,
+                DocumentNumber = document.DocumentNumber,
+                PeriodMonth = document.PeriodMonth,
+                StatusId = (int)document.Status,
+                StatusName = ServiceCostCalculationStatusCatalog.GetName(document.Status),
+                LastActivityAtUtc = lastActivityAtUtc,
+                StartedAtUtc = startedAtUtc,
+                CompletedAtUtc = completedAtUtc,
+                ErrorMessage = failedStage?.ErrorMessage,
+                CanRetry = failedStage is not null
+                    && document.Status is ServiceCostCalculationStatus.New
+                        or ServiceCostCalculationStatus.InProgress
+            };
+        }).ToList();
+    }
+
     public async Task<ServiceCostCalculationDocumentDto?> GetByIdAsync(
         ulong id,
         CancellationToken cancellationToken = default)
@@ -247,7 +331,8 @@ public sealed class ServiceCostCalculationDocumentService
             return null;
         }
 
-        if (document.Status == ServiceCostCalculationStatus.InProgress)
+        if (document.Status == ServiceCostCalculationStatus.InProgress
+            && !await HasFailedLatestRunAsync(document.Id, cancellationToken))
         {
             throw new InvalidOperationException("Обработка документа уже запущена.");
         }
@@ -282,6 +367,17 @@ public sealed class ServiceCostCalculationDocumentService
             StatusName = ServiceCostCalculationStatusCatalog.GetName(document.Status)
         };
     }
+
+    private Task<bool> HasFailedLatestRunAsync(
+        ulong documentId,
+        CancellationToken cancellationToken) =>
+        _dbContext.ServiceCostCalculationExecutionStages
+            .AsNoTracking()
+            .Where(x => x.ServiceCostCalculationDocumentId == documentId)
+            .OrderByDescending(x => x.StartedAtUtc)
+            .ThenByDescending(x => x.Id)
+            .Select(x => x.Status == ServiceCostCalculationStageStatus.Failed)
+            .FirstOrDefaultAsync(cancellationToken);
 
     public async Task<ServiceCostCalculationProcessingResultDto?> RequestCancellationAsync(
         ulong id,

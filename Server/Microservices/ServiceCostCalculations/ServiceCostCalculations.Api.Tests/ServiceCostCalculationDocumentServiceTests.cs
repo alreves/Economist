@@ -235,6 +235,11 @@ public class ServiceCostCalculationDocumentServiceTests : IDisposable
             Assert.Null(stage.ErrorMessage);
             Assert.NotNull(stage.Message);
         });
+        var activity = Assert.Single(await _service.GetActivityAsync());
+        Assert.Equal("Обработан", activity.StatusName);
+        Assert.NotNull(activity.CompletedAtUtc);
+        Assert.Null(activity.ErrorMessage);
+        Assert.False(activity.CanRetry);
     }
 
     [Fact]
@@ -273,6 +278,22 @@ public class ServiceCostCalculationDocumentServiceTests : IDisposable
             .GetFormAsync(created.Id, null);
         Assert.NotNull(form);
         Assert.Contains(form!.ExecutionStages, x => x.StageCode == "calculation");
+        var document = await _service.GetByIdAsync(created.Id);
+        Assert.NotNull(document);
+        Assert.Equal("Новый", document!.StatusName);
+
+        var activity = Assert.Single(await _service.GetActivityAsync());
+        Assert.Equal("Новый", activity.StatusName);
+        Assert.True(activity.CanRetry);
+        Assert.Contains("Ошибка тестового расчёта", activity.ErrorMessage);
+
+        var retry = await _service.RequestProcessingAsync(created.Id);
+        Assert.NotNull(retry);
+        Assert.Equal("В обработке", retry!.StatusName);
+        Assert.Equal(
+            2,
+            await _dbContext.OutboxMessages.CountAsync(
+                x => x.Topic == MessagingTopics.ServiceCostCalculationCommands));
     }
 
     [Fact]

@@ -68,6 +68,11 @@ const workspace = ref(null)
 const loading = ref(false)
 const error = ref('')
 const filterSummary = computed(() => [formatPeriodSummary(selectedPeriod.value)])
+const activeReportTableId = computed(() =>
+  activeTab.value === 'quality'
+    ? 'financial-reports-quality-issues'
+    : `financial-reports-${activeTab.value}`,
+)
 
 async function loadWorkspace() {
   loading.value = true
@@ -142,7 +147,7 @@ onMounted(loadWorkspace)
       description="Отчёты формируются на сервере по регистру доходов и расходов, иерархии подразделений, фактическим услугам и результатам распределения. Группы показывают сумму всех вложенных подразделений; общесистемные итоги не включают строки групп повторно."
     />
 
-    <FilterPanel :summary="filterSummary">
+    <FilterPanel :summary="filterSummary" :table-id="activeReportTableId">
       <div class="report-filter-fields">
         <div class="form-field">
           <label>Период</label>
@@ -239,6 +244,10 @@ onMounted(loadWorkspace)
         </div>
 
         <div v-else-if="activeTab === 'results'" class="card table-card">
+          <DataTableTools
+            table-id="financial-reports-results"
+            export-name="Финансовый результат"
+          />
           <table v-if="workspace.financialResults.length">
             <thead>
               <tr>
@@ -282,6 +291,10 @@ onMounted(loadWorkspace)
         </div>
 
         <div v-else-if="activeTab === 'distribution'" class="card table-card">
+          <DataTableTools
+            table-id="financial-reports-distribution"
+            export-name="Распределение доходов и расходов"
+          />
           <table v-if="workspace.incomeExpenseDistribution.length">
             <thead>
               <tr>
@@ -363,6 +376,10 @@ onMounted(loadWorkspace)
         </div>
 
         <div v-else-if="activeTab === 'calculation'" class="card table-card">
+          <DataTableTools
+            table-id="financial-reports-calculation"
+            export-name="Расчёт доходов и расходов"
+          />
           <table v-if="workspace.incomeExpenseCalculations.length">
             <thead>
               <tr>
@@ -406,6 +423,10 @@ onMounted(loadWorkspace)
         </div>
 
         <div v-else-if="activeTab === 'dynamics'" class="card table-card">
+          <DataTableTools
+            table-id="financial-reports-dynamics"
+            export-name="Динамика финансового результата"
+          />
           <table v-if="workspace.financialResultDynamics.length">
             <thead>
               <tr>
@@ -444,6 +465,10 @@ onMounted(loadWorkspace)
         </div>
 
         <div v-else-if="activeTab === 'transfers'" class="card table-card">
+          <DataTableTools
+            table-id="financial-reports-transfers"
+            export-name="Взаиморасчёты подразделений"
+          />
           <table v-if="workspace.subdivisionTransfers.length">
             <thead>
               <tr>
@@ -492,6 +517,10 @@ onMounted(loadWorkspace)
         </div>
 
         <div v-else-if="activeTab === 'services'" class="card table-card">
+          <DataTableTools
+            table-id="financial-reports-services"
+            export-name="Фактические услуги"
+          />
           <table v-if="workspace.actualServices.length">
             <thead>
               <tr>
@@ -552,6 +581,10 @@ onMounted(loadWorkspace)
           </div>
 
           <div v-if="workspace.qualityControl.summary.length" class="card table-card quality-summary-table">
+            <DataTableTools
+              table-id="financial-reports-quality-summary"
+              export-name="Контроль качества — сводка"
+            />
             <table>
               <thead>
                 <tr>
@@ -579,6 +612,10 @@ onMounted(loadWorkspace)
           </div>
 
           <div class="card table-card">
+            <DataTableTools
+              table-id="financial-reports-quality-issues"
+              export-name="Контроль качества — проблемы"
+            />
             <table v-if="workspace.qualityControl.issues.length">
               <thead>
                 <tr>
