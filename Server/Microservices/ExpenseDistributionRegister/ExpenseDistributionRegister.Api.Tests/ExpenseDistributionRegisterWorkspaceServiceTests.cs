@@ -29,7 +29,7 @@ public class ExpenseDistributionRegisterWorkspaceServiceTests : IDisposable
         await new ExpenseDistributionRegisterProjectionApplier(_dbContext).ApplyAsync(
             new ExpenseDistributionRegisterChangedEvent(
                 Guid.NewGuid(),
-                "ServiceProvision",
+                "SubdivisionServiceProvisionDocument",
                 100,
                 "ОУ000001",
                 1,
@@ -55,7 +55,7 @@ public class ExpenseDistributionRegisterWorkspaceServiceTests : IDisposable
         await new ExpenseDistributionRegisterProjectionApplier(_dbContext).ApplyAsync(
             new ExpenseDistributionRegisterChangedEvent(
                 Guid.NewGuid(),
-                "ServiceProvision",
+                "SubdivisionServiceProvisionDocument",
                 102,
                 "ОУ000002",
                 1,
@@ -65,6 +65,19 @@ public class ExpenseDistributionRegisterWorkspaceServiceTests : IDisposable
                 "Диагностика",
                 [new ExpenseDistributionRegisterRecipient(12, "Лаборатория")],
                 DateTime.UtcNow));
+        await new ExpenseDistributionRegisterProjectionApplier(_dbContext).ApplyAsync(
+            new ExpenseDistributionRegisterChangedEvent(
+                Guid.NewGuid(),
+                "ActualServiceQuantityDocument",
+                103,
+                "КУ000003",
+                1,
+                false,
+                new DateOnly(2026, 12, 1),
+                10,
+                "Хирургия",
+                [new ExpenseDistributionRegisterRecipient(11, "Терапия")],
+                DateTime.UtcNow));
         var service = new ExpenseDistributionRegisterWorkspaceService(_dbContext);
 
         var workspace = await service.GetByMonthAsync(2026, 12);
@@ -73,8 +86,31 @@ public class ExpenseDistributionRegisterWorkspaceServiceTests : IDisposable
         var first = Assert.Single(
             workspace.Entries,
             x => x.SourceSubdivisionId == 10);
+        Assert.Equal(new DateOnly(2026, 12, 1), first.PeriodMonth);
         Assert.Equal("Терапия", first.RecipientSubdivisionName);
         Assert.Equal(2, first.Level);
+        Assert.Collection(
+            first.SourceDocuments,
+            document =>
+            {
+                Assert.Equal("КУ000003", document.SourceDocumentNumber);
+                Assert.Equal(
+                    "ActualServiceQuantityDocument",
+                    document.SourceDocumentType);
+                Assert.Equal(
+                    "Фактическое количество оказанных услуг",
+                    document.SourceDocumentTypeName);
+            },
+            document =>
+            {
+                Assert.Equal("ОУ000001", document.SourceDocumentNumber);
+                Assert.Equal(
+                    "SubdivisionServiceProvisionDocument",
+                    document.SourceDocumentType);
+                Assert.Equal(
+                    "Оказание услуг подразделениям",
+                    document.SourceDocumentTypeName);
+            });
         Assert.All(
             workspace.Entries.Where(x => x.RecipientSubdivisionId == 12),
             x => Assert.Equal(3, x.Level));

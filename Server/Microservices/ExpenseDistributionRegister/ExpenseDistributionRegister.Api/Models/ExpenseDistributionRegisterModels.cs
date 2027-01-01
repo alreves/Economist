@@ -28,6 +28,17 @@ public sealed class ExpenseDistributionRegisterEntryDto
     public string RecipientSubdivisionName { get; set; } = string.Empty;
 
     public int? Level { get; set; }
+
+    public IReadOnlyList<ExpenseDistributionRegisterSourceDocumentDto> SourceDocuments { get; set; } = [];
+}
+
+public sealed class ExpenseDistributionRegisterSourceDocumentDto
+{
+    public string SourceDocumentType { get; set; } = string.Empty;
+
+    public string SourceDocumentTypeName { get; set; } = string.Empty;
+
+    public string SourceDocumentNumber { get; set; } = string.Empty;
 }
 
 public sealed class ExpenseDistributionRegisterPairDto

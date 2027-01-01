@@ -122,6 +122,23 @@ public sealed class ExpenseDistributionRegisterWorkspaceService
                 Level = x.Level
             })
             .ToListAsync(cancellationToken);
+        var sourceDocumentsByEntry = await GetSourceDocumentsAsync(
+            periodFrom,
+            periodTo,
+            cancellationToken);
+        foreach (var entry in entries)
+        {
+            if (sourceDocumentsByEntry.TryGetValue(
+                    new EntryKey(
+                        entry.PeriodMonth,
+                        entry.SourceSubdivisionId,
+                        entry.RecipientSubdivisionId),
+                    out var sourceDocuments))
+            {
+                entry.SourceDocuments = sourceDocuments;
+            }
+        }
+
         return new ExpenseDistributionRegisterWorkspaceDto
         {
             Year = periodFrom.Year,
@@ -131,4 +148,76 @@ public sealed class ExpenseDistributionRegisterWorkspaceService
             Entries = entries
         };
     }
+
+    private async Task<IReadOnlyDictionary<EntryKey, IReadOnlyList<ExpenseDistributionRegisterSourceDocumentDto>>>
+        GetSourceDocumentsAsync(
+            DateOnly periodFrom,
+            DateOnly periodTo,
+            CancellationToken cancellationToken)
+    {
+        var rows = await (
+                from contribution in _dbContext.Contributions.AsNoTracking()
+                join state in _dbContext.ProjectionStates.AsNoTracking()
+                    on new
+                    {
+                        contribution.SourceDocumentType,
+                        contribution.SourceDocumentId
+                    }
+                    equals new
+                    {
+                        state.SourceDocumentType,
+                        state.SourceDocumentId
+                    }
+                where contribution.PeriodMonth >= periodFrom
+                    && contribution.PeriodMonth <= periodTo
+                select new
+                {
+                    contribution.PeriodMonth,
+                    contribution.SourceSubdivisionId,
+                    contribution.RecipientSubdivisionId,
+                    state.SourceDocumentType,
+                    state.SourceDocumentId,
+                    state.SourceDocumentNumber
+                })
+            .ToListAsync(cancellationToken);
+
+        return rows
+            .GroupBy(x => new EntryKey(
+                x.PeriodMonth,
+                x.SourceSubdivisionId,
+                x.RecipientSubdivisionId))
+            .ToDictionary(
+                group => group.Key,
+                group => (IReadOnlyList<ExpenseDistributionRegisterSourceDocumentDto>)group
+                    .GroupBy(x => new
+                    {
+                        x.SourceDocumentType,
+                        x.SourceDocumentId
+                    })
+                    .Select(documentGroup => documentGroup.First())
+                    .OrderBy(x => x.SourceDocumentNumber, StringComparer.Ordinal)
+                    .Select(x => new ExpenseDistributionRegisterSourceDocumentDto
+                    {
+                        SourceDocumentType = x.SourceDocumentType,
+                        SourceDocumentTypeName = GetSourceDocumentTypeName(
+                            x.SourceDocumentType),
+                        SourceDocumentNumber = x.SourceDocumentNumber
+                    })
+                    .ToList());
+    }
+
+    private static string GetSourceDocumentTypeName(string sourceDocumentType) =>
+        sourceDocumentType switch
+        {
+            nameof(DocumentType.SubdivisionServiceProvisionDocument) =>
+                "Оказание услуг подразделениям",
+            nameof(DocumentType.ActualServiceQuantityDocument) =>
+                "Фактическое количество оказанных услуг",
+            _ => sourceDocumentType
+        };
+
+    private readonly record struct EntryKey(
+        DateOnly PeriodMonth,
+        int SourceSubdivisionId,
+        int RecipientSubdivisionId);
 }
