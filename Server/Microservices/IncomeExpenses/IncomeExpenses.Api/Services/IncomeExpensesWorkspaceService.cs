@@ -48,7 +48,7 @@ public sealed class IncomeExpensesWorkspaceService : IIncomeExpensesWorkspaceSer
             Year = requestedPeriod.Year,
             Month = requestedPeriod.Month,
             PeriodFrom = requestedPeriod,
-            PeriodTo = requestedPeriod,
+            PeriodTo = requestedPeriod.AddMonths(1).AddDays(-1),
             Inputs = inputs,
             Subdivisions = subdivisions
         };
@@ -62,8 +62,8 @@ public sealed class IncomeExpensesWorkspaceService : IIncomeExpensesWorkspaceSer
         DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
         CancellationToken cancellationToken = default)
     {
-        var periodFrom = new DateOnly(from.Year, from.Month, 1);
-        var periodTo = new DateOnly(to.Year, to.Month, 1);
+        var periodFrom = from;
+        var periodTo = to;
         var inputs = await _inputService.GetListByPeriodAsync(
             periodFrom,
             periodTo,

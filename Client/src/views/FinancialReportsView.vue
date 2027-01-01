@@ -1,10 +1,15 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import FilterPanel from '../components/FilterPanel.vue'
-import MonthPicker from '../components/MonthPicker.vue'
 import PageHeader from '../components/PageHeader.vue'
+import PeriodRangePicker from '../components/PeriodRangePicker.vue'
 import { uiWorkspacesApi } from '../api/uiWorkspaces'
-import { currentMonth, formatMonth as formatPeriodMonth } from '../utils/period'
+import { formatPeriodSummary, periodQuery } from '../utils/period'
+import {
+  acceptWorkspacePeriod,
+  hasGlobalPeriod,
+  useGlobalPeriod,
+} from '../settings/periodFilterStore'
 
 const tabs = [
   {
@@ -57,27 +62,27 @@ const quantityFormatter = new Intl.NumberFormat('ru-RU', {
   maximumFractionDigits: 4,
 })
 
-const selectedMonth = ref(currentMonth())
+const selectedPeriod = useGlobalPeriod()
 const activeTab = ref('results')
 const workspace = ref(null)
 const loading = ref(false)
 const error = ref('')
-const filterSummary = computed(() => [formatPeriodMonth(selectedMonth.value)])
+const filterSummary = computed(() => [formatPeriodSummary(selectedPeriod.value)])
 
 const selectedPeriodLabel = computed(() => {
-  const [year, month] = selectedMonth.value.split('-').map(Number)
-  return Number.isFinite(year) && Number.isFinite(month)
-    ? periodFormatter.format(new Date(year, month - 1, 1))
-    : ''
+  if (!selectedPeriod.value.from) return ''
+  return formatPeriodSummary(selectedPeriod.value)
 })
 
 async function loadWorkspace() {
-  if (!selectedMonth.value) return
   loading.value = true
   error.value = ''
   try {
-    const [year, month] = selectedMonth.value.split('-').map(Number)
-    workspace.value = await uiWorkspacesApi.getFinancialReports(year, month)
+    const hadPeriod = hasGlobalPeriod()
+    const { from, to } = periodQuery(selectedPeriod.value)
+    const result = await uiWorkspacesApi.getFinancialReports(null, null, from, to)
+    if (!hadPeriod) acceptWorkspacePeriod(result)
+    workspace.value = result
   } catch (e) {
     error.value = e.message
   } finally {
@@ -151,11 +156,10 @@ onMounted(loadWorkspace)
     <FilterPanel :summary="filterSummary">
       <div class="report-filter-fields">
         <div class="form-field">
-          <label for="financial-report-month">Отчётный месяц</label>
-          <MonthPicker
-            id="financial-report-month"
-            v-model="selectedMonth"
-            aria-label="Отчётный месяц"
+          <label>Отчётный период</label>
+          <PeriodRangePicker
+            id-prefix="financial-report-period"
+            v-model="selectedPeriod"
             @change="loadWorkspace"
           />
         </div>

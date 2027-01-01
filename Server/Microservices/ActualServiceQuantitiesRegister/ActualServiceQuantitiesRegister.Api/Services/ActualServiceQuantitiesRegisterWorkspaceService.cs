@@ -36,12 +36,14 @@ public sealed class ActualServiceQuantitiesRegisterWorkspaceService
                 .Select(x => (DateOnly?)x.PeriodMonth)
                 .FirstOrDefaultAsync(cancellationToken)
                 ?? new DateOnly(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1);
-        return await GetByPeriodCoreAsync(
+        var result = await GetByPeriodCoreAsync(
             periodMonth,
             periodMonth,
             sortBy,
             sortDirection,
             cancellationToken);
+        result.PeriodTo = periodMonth.AddMonths(1).AddDays(-1);
+        return result;
     }
 
     public async Task<ActualServiceQuantitiesRegisterWorkspaceDto> GetByPeriodAsync(
@@ -58,14 +60,19 @@ public sealed class ActualServiceQuantitiesRegisterWorkspaceService
                 nameof(to));
         }
 
-        var periodFrom = new DateOnly(from.Year, from.Month, 1);
-        var periodTo = new DateOnly(to.Year, to.Month, 1);
-        return await GetByPeriodCoreAsync(
-            periodFrom,
-            periodTo,
+        var queryFrom = new DateOnly(from.Year, from.Month, 1);
+        var queryTo = new DateOnly(to.Year, to.Month, 1);
+        var result = await GetByPeriodCoreAsync(
+            queryFrom,
+            queryTo,
             sortBy,
             sortDirection,
             cancellationToken);
+        result.Year = from.Year;
+        result.Month = from.Month;
+        result.PeriodFrom = from;
+        result.PeriodTo = to;
+        return result;
     }
 
     private async Task<ActualServiceQuantitiesRegisterWorkspaceDto> GetByPeriodCoreAsync(

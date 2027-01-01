@@ -49,6 +49,8 @@ public sealed class UiWorkspacesController : ControllerBase
         [FromQuery] DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
         [FromQuery] RegisterListSortField registerSortBy = RegisterListSortField.Date,
         [FromQuery] DocumentSortDirection registerSortDirection = DocumentSortDirection.Descending,
+        [FromQuery] DateOnly? from = null,
+        [FromQuery] DateOnly? to = null,
         CancellationToken cancellationToken = default)
     {
         if (sortBy == DocumentListSortField.Subdivision)
@@ -73,12 +75,14 @@ public sealed class UiWorkspacesController : ControllerBase
             sortDirection,
             cancellationToken: cancellationToken);
         var registerEntries = await _registerService.GetAsync(
-            history ? null : asOfDate ?? DateOnly.FromDateTime(DateTime.UtcNow),
+            history ? null : asOfDate ?? to ?? DateOnly.FromDateTime(DateTime.UtcNow),
             subdivisionId,
             characteristicId,
             registerSortBy,
             registerSortDirection,
-            cancellationToken);
+            cancellationToken,
+            history ? from : null,
+            history ? to : null);
         return Ok(new
         {
             subdivisions,

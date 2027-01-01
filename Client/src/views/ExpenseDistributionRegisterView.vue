@@ -5,13 +5,16 @@ import PeriodRangePicker from '../components/PeriodRangePicker.vue'
 import SortableTableHeader from '../components/SortableTableHeader.vue'
 import { uiWorkspacesApi } from '../api/uiWorkspaces'
 import {
-  createPeriod,
   formatPeriodSummary,
   periodQuery,
-  readWorkspacePeriod,
 } from '../utils/period'
+import {
+  acceptWorkspacePeriod,
+  hasGlobalPeriod,
+  useGlobalPeriod,
+} from '../settings/periodFilterStore'
 
-const selectedPeriod = ref(createPeriod())
+const selectedPeriod = useGlobalPeriod()
 const sortBy = ref('Date')
 const sortDirection = ref('Descending')
 const entries = ref([])
@@ -23,9 +26,8 @@ async function loadWorkspace(resolveLatest = false) {
   loading.value = true
   error.value = ''
   try {
-    const { from, to } = resolveLatest
-      ? { from: null, to: null }
-      : periodQuery(selectedPeriod.value)
+    const hadPeriod = hasGlobalPeriod()
+    const { from, to } = periodQuery(selectedPeriod.value)
     const workspace = await uiWorkspacesApi.getExpenseDistributionRegister(
       null,
       null,
@@ -34,9 +36,7 @@ async function loadWorkspace(resolveLatest = false) {
       from,
       to,
     )
-    if (resolveLatest) {
-      selectedPeriod.value = readWorkspacePeriod(workspace)
-    }
+    if (!hadPeriod) acceptWorkspacePeriod(workspace)
     entries.value = workspace.entries
   } catch (e) {
     error.value = e.message

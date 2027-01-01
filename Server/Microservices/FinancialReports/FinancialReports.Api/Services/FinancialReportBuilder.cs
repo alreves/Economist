@@ -23,12 +23,69 @@ public sealed class FinancialReportBuilder
         IReadOnlyList<SubdivisionCharacteristicValue> characteristicValues,
         IReadOnlyList<ActualServiceReportTotal> actualServices,
         IReadOnlyList<ServiceProvisionReportMethod> serviceProvisionMethods,
+        IReadOnlyList<ExpenseDistributionReportPair> distributionPairs) =>
+        BuildCore(
+            new DateOnly(year, month, 1),
+            new DateOnly(year, month, 1).AddMonths(1).AddDays(-1),
+            new DateOnly(year, 1, 1),
+            new DateOnly(year, month, 1),
+            yearEntries,
+            organizationNodes,
+            characteristics,
+            characteristicValues,
+            actualServices,
+            serviceProvisionMethods,
+            distributionPairs);
+
+    public FinancialReportsWorkspaceDto BuildPeriod(
+        DateOnly from,
+        DateOnly to,
+        IReadOnlyList<RegisterReportEntry> entries,
+        IReadOnlyList<OrganizationNode> organizationNodes,
+        IReadOnlyList<SubdivisionCharacteristicDefinition> characteristics,
+        IReadOnlyList<SubdivisionCharacteristicValue> characteristicValues,
+        IReadOnlyList<ActualServiceReportTotal> actualServices,
+        IReadOnlyList<ServiceProvisionReportMethod> serviceProvisionMethods,
         IReadOnlyList<ExpenseDistributionReportPair> distributionPairs)
     {
-        var periodStart = new DateOnly(year, month, 1);
-        var periodEnd = periodStart.AddMonths(1).AddDays(-1);
-        var selectedEntries = yearEntries
-            .Where(x => x.OperationDate.Year == year && x.OperationDate.Month == month)
+        var periodFrom = from;
+        var periodTo = to;
+        if (periodTo < periodFrom)
+        {
+            throw new ArgumentException("Дата окончания периода не может быть раньше даты начала.");
+        }
+
+        return BuildCore(
+            periodFrom,
+            periodTo,
+            periodFrom,
+            periodTo,
+            entries,
+            organizationNodes,
+            characteristics,
+            characteristicValues,
+            actualServices,
+            serviceProvisionMethods,
+            distributionPairs);
+    }
+
+    private static FinancialReportsWorkspaceDto BuildCore(
+        DateOnly reportFrom,
+        DateOnly reportTo,
+        DateOnly dynamicsFrom,
+        DateOnly dynamicsTo,
+        IReadOnlyList<RegisterReportEntry> allEntries,
+        IReadOnlyList<OrganizationNode> organizationNodes,
+        IReadOnlyList<SubdivisionCharacteristicDefinition> characteristics,
+        IReadOnlyList<SubdivisionCharacteristicValue> characteristicValues,
+        IReadOnlyList<ActualServiceReportTotal> actualServices,
+        IReadOnlyList<ServiceProvisionReportMethod> serviceProvisionMethods,
+        IReadOnlyList<ExpenseDistributionReportPair> distributionPairs)
+    {
+        var selectedEnd = reportTo.AddDays(1);
+        var periodEnd = reportTo;
+        var selectedEntries = allEntries
+            .Where(x => x.OperationDate >= reportFrom && x.OperationDate < selectedEnd)
             .ToList();
         var hierarchy = Hierarchy.Create(organizationNodes, selectedEntries, actualServices, distributionPairs);
         var directMetrics = BuildDirectMetrics(hierarchy, selectedEntries);
@@ -36,7 +93,12 @@ public sealed class FinancialReportBuilder
         var financialResults = BuildFinancialResults(hierarchy, directMetrics, rollupMetrics);
         var distributionRows = BuildDistributionRows(hierarchy, selectedEntries);
         var calculationRows = BuildCalculationRows(hierarchy, selectedEntries);
-        var dynamicsRows = BuildDynamicsRows(year, month, yearEntries);
+        var dynamicsRows = BuildDynamicsRows(
+            dynamicsFrom.Year,
+            dynamicsFrom.Month,
+            dynamicsTo.Year,
+            dynamicsTo.Month,
+            allEntries);
         var transferRows = BuildTransferRows(hierarchy, selectedEntries);
         var actualServiceRows = BuildActualServiceRows(hierarchy, actualServices);
         var summary = BuildSummary(
@@ -58,9 +120,9 @@ public sealed class FinancialReportBuilder
 
         return new FinancialReportsWorkspaceDto
         {
-            Year = year,
-            Month = month,
-            PeriodStart = periodStart,
+            Year = reportFrom.Year,
+            Month = reportFrom.Month,
+            PeriodStart = reportFrom,
             PeriodEnd = periodEnd,
             Summary = summary,
             FinancialResults = financialResults,
@@ -310,18 +372,23 @@ public sealed class FinancialReportBuilder
     }
 
     private static List<FinancialResultDynamicsRowDto> BuildDynamicsRows(
-        int year,
-        int selectedMonth,
-        IReadOnlyList<RegisterReportEntry> yearEntries)
+        int fromYear,
+        int fromMonth,
+        int toYear,
+        int toMonth,
+        IReadOnlyList<RegisterReportEntry> entries)
     {
         var rows = new List<FinancialResultDynamicsRowDto>();
         var yearToDate = 0m;
         decimal? previousResult = null;
-        for (var month = 1; month <= selectedMonth; month++)
+        var month = new DateOnly(fromYear, fromMonth, 1);
+        var finalMonth = new DateOnly(toYear, toMonth, 1);
+        while (month <= finalMonth)
         {
             var metric = new Metric();
-            foreach (var entry in yearEntries.Where(
-                x => x.OperationDate.Year == year && x.OperationDate.Month == month))
+            foreach (var entry in entries.Where(
+                x => x.OperationDate.Year == month.Year
+                    && x.OperationDate.Month == month.Month))
             {
                 metric.AddEntry(entry);
             }
@@ -329,10 +396,10 @@ public sealed class FinancialReportBuilder
             yearToDate += metric.FinancialResult;
             rows.Add(new FinancialResultDynamicsRowDto
             {
-                Year = year,
-                Month = month,
-                MonthKey = $"{year.ToString("D4", CultureInfo.InvariantCulture)}-"
-                    + month.ToString("D2", CultureInfo.InvariantCulture),
+                Year = month.Year,
+                Month = month.Month,
+                MonthKey = $"{month.Year.ToString("D4", CultureInfo.InvariantCulture)}-"
+                    + month.Month.ToString("D2", CultureInfo.InvariantCulture),
                 IncomeAmount = metric.Income,
                 OwnExpenseAmount = metric.OwnExpense,
                 IndirectExpenseAmount = metric.IndirectExpense,
@@ -347,6 +414,7 @@ public sealed class FinancialReportBuilder
                     metric.FinancialResult)
             });
             previousResult = metric.FinancialResult;
+            month = month.AddMonths(1);
         }
 
         return rows;

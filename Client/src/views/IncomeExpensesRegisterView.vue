@@ -6,17 +6,20 @@ import IncomeExpensesRegisterPanel from '../components/IncomeExpensesRegisterPan
 import PeriodRangePicker from '../components/PeriodRangePicker.vue'
 import { uiWorkspacesApi } from '../api/uiWorkspaces'
 import {
-  createPeriod,
   formatPeriodSummary,
   periodQuery,
-  readWorkspacePeriod,
 } from '../utils/period'
+import {
+  acceptWorkspacePeriod,
+  hasGlobalPeriod,
+  useGlobalPeriod,
+} from '../settings/periodFilterStore'
 
 const subdivisions = ref([])
 const entries = ref([])
 const loading = ref(false)
 const error = ref('')
-const selectedPeriod = ref(createPeriod())
+const selectedPeriod = useGlobalPeriod()
 const selectedSubdivisionId = ref('')
 const sortBy = ref('Date')
 const sortDirection = ref('Descending')
@@ -37,9 +40,8 @@ async function loadWorkspace(resolveLatest = false) {
   loading.value = true
   error.value = ''
   try {
-    const { from, to } = resolveLatest
-      ? { from: null, to: null }
-      : periodQuery(selectedPeriod.value)
+    const hadPeriod = hasGlobalPeriod()
+    const { from, to } = periodQuery(selectedPeriod.value)
     const workspace = await uiWorkspacesApi.getIncomeExpensesRegister(
       null,
       null,
@@ -49,9 +51,7 @@ async function loadWorkspace(resolveLatest = false) {
       from,
       to,
     )
-    if (resolveLatest) {
-      selectedPeriod.value = readWorkspacePeriod(workspace)
-    }
+    if (!hadPeriod) acceptWorkspacePeriod(workspace)
     subdivisions.value = workspace.subdivisions
     entries.value = workspace.entries
   } catch (e) {

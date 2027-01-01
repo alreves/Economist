@@ -33,10 +33,34 @@ public sealed class ServiceCostCalculationWorkspaceService
         {
             Year = requestedPeriod.Year,
             Month = requestedPeriod.Month,
+            PeriodFrom = requestedPeriod,
+            PeriodTo = requestedPeriod.AddMonths(1).AddDays(-1),
             Document = await _documentService.GetByMonthAsync(
                 requestedPeriod.Year,
                 requestedPeriod.Month,
                 cancellationToken)
+        };
+    }
+
+    public async Task<ServiceCostCalculationsWorkspaceDto> GetByPeriodAsync(
+        DateOnly from,
+        DateOnly to,
+        CancellationToken cancellationToken = default)
+    {
+        var periodFrom = from;
+        var periodTo = to;
+        var documents = await _documentService.GetByPeriodAsync(
+            periodFrom,
+            periodTo,
+            cancellationToken);
+        return new ServiceCostCalculationsWorkspaceDto
+        {
+            Year = periodFrom.Year,
+            Month = periodFrom.Month,
+            PeriodFrom = periodFrom,
+            PeriodTo = periodTo,
+            Document = documents.Count == 1 ? documents[0] : null,
+            Documents = documents
         };
     }
 

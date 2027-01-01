@@ -57,7 +57,7 @@ public sealed class RegisterWorkspaceService
             Year = requestedPeriod.Year,
             Month = requestedPeriod.Month,
             PeriodFrom = requestedPeriod,
-            PeriodTo = requestedPeriod,
+            PeriodTo = requestedPeriod.AddMonths(1).AddDays(-1),
             Subdivisions = subdivisions,
             Entries = entries
         };
@@ -71,8 +71,8 @@ public sealed class RegisterWorkspaceService
         DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
         CancellationToken cancellationToken = default)
     {
-        var periodFrom = new DateOnly(from.Year, from.Month, 1);
-        var periodTo = new DateOnly(to.Year, to.Month, 1);
+        var periodFrom = from;
+        var periodTo = to;
         var entries = await _registerQueryService.GetByPeriodAsync(
             periodFrom,
             periodTo,

@@ -11,11 +11,15 @@ import { providedServicesApi } from '../api/providedServices'
 import { uiWorkspacesApi } from '../api/uiWorkspaces'
 import { buildGroupOptions } from '../utils/hierarchy'
 import {
-  createPeriod,
   formatPeriodSummary,
   periodQuery,
-  readWorkspacePeriod,
 } from '../utils/period'
+import {
+  acceptWorkspacePeriod,
+  hasGlobalPeriod,
+  setGlobalPeriod,
+  useGlobalPeriod,
+} from '../settings/periodFilterStore'
 
 const periodFormatter = new Intl.DateTimeFormat('ru-RU', {
   month: 'long',
@@ -36,7 +40,7 @@ function formatQuantity(value) {
 }
 
 const activeTab = ref('documents')
-const selectedPeriod = ref(createPeriod())
+const selectedPeriod = useGlobalPeriod()
 const sortBy = ref('Date')
 const sortDirection = ref('Descending')
 const serviceParentId = ref(null)
@@ -125,9 +129,8 @@ async function loadWorkspace() {
 }
 
 async function loadWorkspaceForPeriod(resolveLatest = false) {
-  const { from, to } = resolveLatest
-    ? { from: null, to: null }
-    : periodQuery(selectedPeriod.value)
+  const hadPeriod = hasGlobalPeriod()
+  const { from, to } = periodQuery(selectedPeriod.value)
   const workspace = await uiWorkspacesApi.getActualServiceQuantities(
     null,
     null,
@@ -137,9 +140,7 @@ async function loadWorkspaceForPeriod(resolveLatest = false) {
     from,
     to,
   )
-  if (resolveLatest) {
-    selectedPeriod.value = readWorkspacePeriod(workspace)
-  }
+  if (!hadPeriod) acceptWorkspacePeriod(workspace)
   documents.value = workspace.documents
   services.value = workspace.services
 }
@@ -424,7 +425,8 @@ async function saveDocument() {
       editingDocumentId.value === null
         ? await actualServiceQuantitiesApi.create(payload)
         : await actualServiceQuantitiesApi.update(editingDocumentId.value, payload)
-    selectedPeriod.value = createPeriod(saved.periodMonth.slice(0, 7))
+    const month = saved.periodMonth.slice(0, 7)
+    setGlobalPeriod({ from: month, to: month })
     closeDocumentForm()
     await reloadWorkspace()
   } catch (e) {

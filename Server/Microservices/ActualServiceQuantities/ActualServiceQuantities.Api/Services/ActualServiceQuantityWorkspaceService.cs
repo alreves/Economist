@@ -45,7 +45,7 @@ public sealed class ActualServiceQuantityWorkspaceService
             Year = requestedPeriod.Year,
             Month = requestedPeriod.Month,
             PeriodFrom = requestedPeriod,
-            PeriodTo = requestedPeriod,
+            PeriodTo = requestedPeriod.AddMonths(1).AddDays(-1),
             Documents = documents,
             Services = await GetServicesWorkspaceAsync(serviceParentId, cancellationToken)
         };
@@ -59,8 +59,8 @@ public sealed class ActualServiceQuantityWorkspaceService
         DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
         CancellationToken cancellationToken = default)
     {
-        var periodFrom = new DateOnly(from.Year, from.Month, 1);
-        var periodTo = new DateOnly(to.Year, to.Month, 1);
+        var periodFrom = from;
+        var periodTo = to;
         var documents = await _documentService.GetListByPeriodAsync(
             periodFrom,
             periodTo,

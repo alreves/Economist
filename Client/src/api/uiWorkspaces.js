@@ -119,6 +119,8 @@ export const uiWorkspacesApi = {
     sortDirection = null,
     registerSortBy = null,
     registerSortDirection = null,
+    from = null,
+    to = null,
   ) {
     return get(ORGANIZATION_WORKSPACES, 'subdivision-characteristics', {
       asOfDate,
@@ -129,6 +131,8 @@ export const uiWorkspacesApi = {
       sortDirection,
       registerSortBy,
       registerSortDirection,
+      from,
+      to,
     })
   },
 
@@ -227,10 +231,12 @@ export const uiWorkspacesApi = {
     })
   },
 
-  getServiceCostCalculations(year, month) {
+  getServiceCostCalculations(year = null, month = null, from = null, to = null) {
     return get(SERVICE_COST_CALCULATIONS_WORKSPACES, 'service-cost-calculations', {
       year,
       month,
+      from,
+      to,
     })
   },
 
@@ -241,10 +247,12 @@ export const uiWorkspacesApi = {
     })
   },
 
-  getFinancialReports(year, month) {
+  getFinancialReports(year = null, month = null, from = null, to = null) {
     return get(FINANCIAL_REPORTS_WORKSPACES, 'financial-reports', {
       year,
       month,
+      from,
+      to,
     })
   },
 

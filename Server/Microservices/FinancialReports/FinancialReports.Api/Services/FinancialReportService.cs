@@ -31,52 +31,98 @@ public sealed class FinancialReportService
     public async Task<FinancialReportsWorkspaceDto> GetAsync(
         int year,
         int month,
+        CancellationToken cancellationToken = default) =>
+        await GetPeriodAsync(
+            new DateOnly(year, month, 1),
+            new DateOnly(year, month, 1).AddMonths(1).AddDays(-1),
+            cancellationToken);
+
+    public async Task<FinancialReportsWorkspaceDto> GetLatestAsync(
         CancellationToken cancellationToken = default)
     {
-        if (year is < 2000 or > 2100 || month is < 1 or > 12)
+        var latest = await _registerClient.GetLatestPeriodAsync(cancellationToken)
+            ?? DateOnly.FromDateTime(DateTime.UtcNow);
+        var latestMonth = new DateOnly(latest.Year, latest.Month, 1);
+        return await GetPeriodAsync(
+            latestMonth,
+            latestMonth.AddMonths(1).AddDays(-1),
+            cancellationToken);
+    }
+
+    public async Task<FinancialReportsWorkspaceDto> GetPeriodAsync(
+        DateOnly from,
+        DateOnly to,
+        CancellationToken cancellationToken = default)
+    {
+        if (from > to
+            || from.Year is < 2000 or > 2100
+            || to.Year is < 2000 or > 2100)
         {
             throw new ArgumentException("Некорректный период.");
         }
 
-        var periodStart = new DateOnly(year, month, 1);
-        var periodEnd = periodStart.AddMonths(1).AddDays(-1);
-        var entriesTask = _registerClient.GetYearEntriesAsync(year, cancellationToken);
+        var periodFrom = from;
+        var periodTo = to;
+        var periodEnd = to;
+        var months = GetMonths(periodFrom, periodTo).ToList();
+        var entriesTask = _registerClient.GetPeriodEntriesAsync(
+            periodFrom,
+            periodTo,
+            cancellationToken);
         var hierarchyTask = _organizationClient.GetHierarchyAsync(cancellationToken);
         var characteristicsTask = _organizationClient.GetCharacteristicsAsync(cancellationToken);
         var characteristicValuesTask = _organizationClient.GetCharacteristicValuesAsync(
             periodEnd,
             cancellationToken);
-        var actualServicesTask = _actualServiceClient.GetMonthTotalsAsync(
-            year,
-            month,
-            cancellationToken);
-        var serviceProvisionMethodsTask = _serviceProvisionClient.GetMonthMethodsAsync(
-            year,
-            month,
-            cancellationToken);
-        var distributionPairsTask = _expenseDistributionClient.GetMonthPairsAsync(
-            year,
-            month,
-            cancellationToken);
+        var actualServicesTasks = months
+            .Select(month => _actualServiceClient.GetMonthTotalsAsync(
+                month.Year,
+                month.Month,
+                cancellationToken))
+            .ToList();
+        var serviceProvisionMethodsTasks = months
+            .Select(month => _serviceProvisionClient.GetMonthMethodsAsync(
+                month.Year,
+                month.Month,
+                cancellationToken))
+            .ToList();
+        var distributionPairsTasks = months
+            .Select(month => _expenseDistributionClient.GetMonthPairsAsync(
+                month.Year,
+                month.Month,
+                cancellationToken))
+            .ToList();
 
-        await Task.WhenAll(
+        await Task.WhenAll(new Task[]
+        {
             entriesTask,
             hierarchyTask,
             characteristicsTask,
-            characteristicValuesTask,
-            actualServicesTask,
-            serviceProvisionMethodsTask,
-            distributionPairsTask);
+            characteristicValuesTask
+        }.Concat(actualServicesTasks)
+            .Concat(serviceProvisionMethodsTasks)
+            .Concat(distributionPairsTasks));
 
-        return _builder.Build(
-            year,
-            month,
+        return _builder.BuildPeriod(
+            periodFrom,
+            periodTo,
             await entriesTask,
             await hierarchyTask,
             await characteristicsTask,
             await characteristicValuesTask,
-            await actualServicesTask,
-            await serviceProvisionMethodsTask,
-            await distributionPairsTask);
+            (await Task.WhenAll(actualServicesTasks)).SelectMany(x => x).ToList(),
+            (await Task.WhenAll(serviceProvisionMethodsTasks)).SelectMany(x => x).ToList(),
+            (await Task.WhenAll(distributionPairsTasks)).SelectMany(x => x).ToList());
+    }
+
+    private static IEnumerable<DateOnly> GetMonths(DateOnly from, DateOnly to)
+    {
+        var current = new DateOnly(from.Year, from.Month, 1);
+        var final = new DateOnly(to.Year, to.Month, 1);
+        while (current <= final)
+        {
+            yield return current;
+            current = current.AddMonths(1);
+        }
     }
 }

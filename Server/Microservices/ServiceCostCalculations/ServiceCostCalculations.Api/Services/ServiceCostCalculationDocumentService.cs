@@ -56,6 +56,39 @@ public sealed class ServiceCostCalculationDocumentService
             };
     }
 
+    public async Task<IReadOnlyList<ServiceCostCalculationDocumentListItemDto>> GetByPeriodAsync(
+        DateOnly from,
+        DateOnly to,
+        CancellationToken cancellationToken = default)
+    {
+        var periodFrom = ValidateMonth(from);
+        var periodTo = ValidateMonth(to);
+        if (periodTo < periodFrom)
+        {
+            throw new ArgumentException("Дата окончания периода не может быть раньше даты начала.");
+        }
+
+        var rows = await _dbContext.ServiceCostCalculationDocuments
+            .AsNoTracking()
+            .Where(x => x.PeriodMonth >= periodFrom && x.PeriodMonth <= periodTo)
+            .OrderByDescending(x => x.PeriodMonth)
+            .Select(x => new
+            {
+                x.Id,
+                x.PeriodMonth,
+                x.DocumentNumber,
+                x.Status
+            })
+            .ToListAsync(cancellationToken);
+        return rows.Select(x => new ServiceCostCalculationDocumentListItemDto
+        {
+            Id = x.Id,
+            PeriodMonth = x.PeriodMonth,
+            DocumentNumber = x.DocumentNumber,
+            StatusName = ServiceCostCalculationStatusCatalog.GetName(x.Status)
+        }).ToList();
+    }
+
     public async Task<DateOnly?> GetLatestPeriodMonthAsync(
         CancellationToken cancellationToken = default)
     {

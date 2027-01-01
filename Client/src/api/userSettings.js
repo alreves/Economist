@@ -59,6 +59,8 @@ export const userSettingsApi = {
   set(key, value) {
     return request(`${BASE_URL}/${encodeURIComponent(key)}`, {
       method: 'PUT',
+      // Do not lose a preference when the page is reloaded right after it changes.
+      keepalive: true,
       body: JSON.stringify(value),
     })
   },

@@ -8,12 +8,16 @@ import SortableTableHeader from '../components/SortableTableHeader.vue'
 import { incomeExpensesInputsApi } from '../api/incomeExpensesInputs'
 import { uiWorkspacesApi } from '../api/uiWorkspaces'
 import {
-  createPeriod,
   formatPeriodSummary,
   localDateString,
   periodQuery,
-  readWorkspacePeriod,
 } from '../utils/period'
+import {
+  acceptWorkspacePeriod,
+  hasGlobalPeriod,
+  setGlobalPeriod,
+  useGlobalPeriod,
+} from '../settings/periodFilterStore'
 
 const amountFormatter = new Intl.NumberFormat('ru-RU', {
   style: 'currency',
@@ -34,7 +38,7 @@ const saving = ref(false)
 const showForm = ref(false)
 const editingId = ref(null)
 const editingNumber = ref('')
-const selectedPeriod = ref(createPeriod())
+const selectedPeriod = useGlobalPeriod()
 const selectedSubdivisionId = ref('')
 const sortBy = ref('Date')
 const sortDirection = ref('Descending')
@@ -141,14 +145,18 @@ async function initialize() {
   error.value = ''
 
   try {
+    const hadPeriod = hasGlobalPeriod()
+    const { from, to } = periodQuery(selectedPeriod.value)
     const workspace = await uiWorkspacesApi.getIncomeExpenses(
       null,
       null,
       null,
       sortBy.value,
       sortDirection.value,
+      from,
+      to,
     )
-    selectedPeriod.value = readWorkspacePeriod(workspace)
+    if (!hadPeriod) acceptWorkspacePeriod(workspace)
     inputs.value = workspace.inputs
     filterSubdivisions.value = workspace.subdivisions ?? []
   } catch (e) {
@@ -295,7 +303,8 @@ async function save() {
         : await incomeExpensesInputsApi.update(editingId.value, payload)
 
     closeForm()
-    selectedPeriod.value = createPeriod(saved.operationDate.slice(0, 7))
+    const month = saved.operationDate.slice(0, 7)
+    setGlobalPeriod({ from: month, to: month })
     if (
       selectedSubdivisionId.value &&
       Number(selectedSubdivisionId.value) !== saved.subdivisionId

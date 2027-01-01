@@ -225,16 +225,20 @@ public sealed class CachedSubdivisionCharacteristicRegisterService
         int? characteristicId = null,
         RegisterListSortField sortBy = RegisterListSortField.Date,
         DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
-        CancellationToken cancellationToken = default) =>
+        CancellationToken cancellationToken = default,
+        DateOnly? fromDate = null,
+        DateOnly? toDate = null) =>
         _cache.GetOrCreateAsync(
-            $"characteristic-register:{asOfDate}:{subdivisionId}:{characteristicId}:{sortBy}:{sortDirection}",
+            $"characteristic-register:{asOfDate}:{fromDate}:{toDate}:{subdivisionId}:{characteristicId}:{sortBy}:{sortDirection}",
             token => _inner.GetAsync(
                 asOfDate,
                 subdivisionId,
                 characteristicId,
                 sortBy,
                 sortDirection,
-                token),
+                token,
+                fromDate,
+                toDate),
             cancellationToken);
 
     public Task<SubdivisionCharacteristicRegisterEntryDto?> GetByIdAsync(

@@ -16,8 +16,16 @@ public sealed record RegisterReportEntry(
 
 public interface IRegisterReportClient
 {
+    Task<DateOnly?> GetLatestPeriodAsync(
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<RegisterReportEntry>> GetYearEntriesAsync(
         int year,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<RegisterReportEntry>> GetPeriodEntriesAsync(
+        DateOnly from,
+        DateOnly to,
         CancellationToken cancellationToken = default);
 }
 

@@ -3,11 +3,17 @@ import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, reactive, r
 import ConfirmDialog from '../components/ConfirmDialog.vue'
 import DocumentEditorTabs from '../components/DocumentEditorTabs.vue'
 import FilterPanel from '../components/FilterPanel.vue'
-import MonthPicker from '../components/MonthPicker.vue'
 import PageHeader from '../components/PageHeader.vue'
+import PeriodRangePicker from '../components/PeriodRangePicker.vue'
 import { serviceCostCalculationsApi } from '../api/serviceCostCalculations'
 import { uiWorkspacesApi } from '../api/uiWorkspaces'
-import { currentMonth, formatMonth } from '../utils/period'
+import { formatPeriodSummary, periodQuery } from '../utils/period'
+import {
+  acceptWorkspacePeriod,
+  hasGlobalPeriod,
+  setGlobalPeriod,
+  useGlobalPeriod,
+} from '../settings/periodFilterStore'
 
 const HierarchyGraph = defineAsyncComponent(
   () => import('../components/HierarchyGraph.vue'),
@@ -26,11 +32,6 @@ const stageDateFormatter = new Intl.DateTimeFormat('ru-RU', {
   minute: '2-digit',
   second: '2-digit',
 })
-
-function monthParts() {
-  const [year, month] = selectedMonth.value.split('-').map(Number)
-  return { year, month }
-}
 
 function formatPeriod(value) {
   const [year, month] = value.split('-').map(Number)
@@ -53,9 +54,9 @@ function statusClass(name) {
   return 'status-new'
 }
 
-const selectedMonth = ref(currentMonth())
-const filterSummary = computed(() => [formatMonth(selectedMonth.value)])
-const calculationDocument = ref(null)
+const selectedPeriod = useGlobalPeriod()
+const filterSummary = computed(() => [formatPeriodSummary(selectedPeriod.value)])
+const calculationDocuments = ref([])
 const loading = ref(false)
 const error = ref('')
 
@@ -102,16 +103,18 @@ function resolveConfirmation(confirmed) {
   resolve?.(confirmed)
 }
 
+const periodStartDocument = computed(() =>
+  calculationDocuments.value.find(
+    (document) => document.periodMonth.slice(0, 7) === selectedPeriod.value.from,
+  ),
+)
 const createActionTitle = computed(() =>
-  calculationDocument.value
-    ? 'Документ за выбранный месяц уже создан'
+  periodStartDocument.value
+    ? 'Документ за первый месяц периода уже создан'
     : 'Сформировать расчёт стоимости услуг',
 )
-const documentIsProcessing = computed(
-  () => calculationDocument.value?.statusName === 'В обработке',
-)
-const documentIsProcessed = computed(
-  () => calculationDocument.value?.statusName === 'Обработан',
+const hasProcessingDocuments = computed(() =>
+  calculationDocuments.value.some((document) => document.statusName === 'В обработке'),
 )
 const formIsProcessing = computed(() => form.statusName === 'В обработке')
 const formIsProcessed = computed(() => form.statusName === 'Обработан')
@@ -152,11 +155,11 @@ const stageLogGroups = computed(() => {
     number: runs.length - index,
   }))
 })
-const processActionTitle = computed(() =>
-  documentIsProcessing.value
+function processActionTitle(document) {
+  return document.statusName === 'В обработке'
     ? 'Обработка уже запущена'
-    : 'Запустить обработку',
-)
+    : 'Запустить обработку'
+}
 async function initialize() {
   loading.value = true
   error.value = ''
@@ -171,12 +174,20 @@ async function initialize() {
 }
 
 async function loadWorkspace(resolveLatest = false) {
-  const { year, month } = resolveLatest ? { year: null, month: null } : monthParts()
-  const workspace = await uiWorkspacesApi.getServiceCostCalculations(year, month)
-  if (resolveLatest && workspace.year && workspace.month) {
-    selectedMonth.value = `${workspace.year}-${String(workspace.month).padStart(2, '0')}`
-  }
-  calculationDocument.value = workspace.document
+  const hadPeriod = hasGlobalPeriod()
+  const { from, to } = periodQuery(selectedPeriod.value)
+  const workspace = await uiWorkspacesApi.getServiceCostCalculations(
+    null,
+    null,
+    from,
+    to,
+  )
+  if (!hadPeriod) acceptWorkspacePeriod(workspace)
+  calculationDocuments.value = workspace.documents?.length
+    ? workspace.documents
+    : workspace.document
+      ? [workspace.document]
+      : []
 }
 
 async function reloadWorkspace() {
@@ -193,8 +204,8 @@ async function reloadWorkspace() {
 }
 
 function openCreate() {
-  if (calculationDocument.value) return
-  return openForm(null, `${selectedMonth.value}-01`)
+  if (periodStartDocument.value) return
+  return openForm(null, `${selectedPeriod.value.from}-01`)
 }
 
 function openEdit(document) {
@@ -259,7 +270,8 @@ async function save() {
       editingId.value === null
         ? await serviceCostCalculationsApi.create(payload)
         : await serviceCostCalculationsApi.update(editingId.value, payload)
-    selectedMonth.value = saved.periodMonth.slice(0, 7)
+    const month = saved.periodMonth.slice(0, 7)
+    setGlobalPeriod({ from: month, to: month })
     closeForm()
     await reloadWorkspace()
   } catch (e) {
@@ -361,7 +373,7 @@ function stopProcessingPolling() {
 
 function scheduleProcessingPolling() {
   stopProcessingPolling()
-  if (!documentIsProcessing.value) return
+  if (!hasProcessingDocuments.value) return
   processingPollTimer = setTimeout(refreshProcessingState, 2000)
 }
 
@@ -398,7 +410,7 @@ onBeforeUnmount(stopProcessingPolling)
           type="button"
           :title="createActionTitle"
           :aria-label="createActionTitle"
-          :disabled="loading || Boolean(calculationDocument)"
+          :disabled="loading || Boolean(periodStartDocument)"
           @click="openCreate"
         >
           <i class="fi fi-rr-add" aria-hidden="true"></i>
@@ -410,11 +422,10 @@ onBeforeUnmount(stopProcessingPolling)
     <FilterPanel :summary="filterSummary">
       <div class="period-controls">
         <div class="form-field">
-          <label for="cost-calculation-month">Месяц расчёта</label>
-          <MonthPicker
-            id="cost-calculation-month"
-            v-model="selectedMonth"
-            aria-label="Месяц расчёта"
+          <label>Период расчёта</label>
+          <PeriodRangePicker
+            id-prefix="cost-calculation-period"
+            v-model="selectedPeriod"
             @change="reloadWorkspace"
           />
         </div>
@@ -423,7 +434,7 @@ onBeforeUnmount(stopProcessingPolling)
 
     <div class="card table-card">
       <p v-if="loading" class="muted">Загрузка…</p>
-      <table v-else-if="calculationDocument">
+      <table v-else-if="calculationDocuments.length">
         <thead>
           <tr>
             <th>Документ</th>
@@ -433,17 +444,22 @@ onBeforeUnmount(stopProcessingPolling)
           </tr>
         </thead>
         <tbody>
-          <tr class="editable-row" @dblclick="openEdit(calculationDocument)">
-            <td class="nowrap">{{ calculationDocument.documentNumber }}</td>
+          <tr
+            v-for="document in calculationDocuments"
+            :key="document.id"
+            class="editable-row"
+            @dblclick="openEdit(document)"
+          >
+            <td class="nowrap">{{ document.documentNumber }}</td>
             <td class="nowrap period-cell">
-              {{ formatPeriod(calculationDocument.periodMonth) }}
+              {{ formatPeriod(document.periodMonth) }}
             </td>
             <td>
               <span
                 class="status-badge"
-                :class="statusClass(calculationDocument.statusName)"
+                :class="statusClass(document.statusName)"
               >
-                {{ calculationDocument.statusName }}
+                {{ document.statusName }}
               </span>
             </td>
             <td>
@@ -451,30 +467,30 @@ onBeforeUnmount(stopProcessingPolling)
                 <button
                   class="icon-button primary"
                   type="button"
-                  :title="processActionTitle"
-                  :aria-label="processActionTitle"
-                  :disabled="documentIsProcessing"
-                  @click="startProcessing(calculationDocument.id)"
+                  :title="processActionTitle(document)"
+                  :aria-label="processActionTitle(document)"
+                  :disabled="document.statusName === 'В обработке'"
+                  @click="startProcessing(document.id)"
                 >
                   <i class="fi fi-rr-play" aria-hidden="true"></i>
                 </button>
                 <button
-                  v-if="documentIsProcessed"
+                  v-if="document.statusName === 'Обработан'"
                   class="icon-button"
                   type="button"
                   title="Показать иерархию распределения"
                   aria-label="Показать иерархию распределения"
-                  @click="openHierarchy(calculationDocument)"
+                  @click="openHierarchy(document)"
                 >
                   <i class="fi fi-rr-sitemap" aria-hidden="true"></i>
                 </button>
                 <button
-                  v-if="documentIsProcessed"
+                  v-if="document.statusName === 'Обработан'"
                   class="icon-button danger"
                   type="button"
                   title="Отменить обработку"
                   aria-label="Отменить обработку"
-                  @click="cancelProcessing(calculationDocument.id)"
+                  @click="cancelProcessing(document.id)"
                 >
                   <i class="fi fi-rr-rotate-left" aria-hidden="true"></i>
                 </button>
@@ -483,7 +499,7 @@ onBeforeUnmount(stopProcessingPolling)
                   type="button"
                   title="Открыть документ"
                   aria-label="Открыть документ"
-                  @click="openEdit(calculationDocument)"
+                  @click="openEdit(document)"
                 >
                   <i class="fi fi-rr-pencil" aria-hidden="true"></i>
                 </button>
@@ -492,7 +508,7 @@ onBeforeUnmount(stopProcessingPolling)
                   type="button"
                   title="Удалить документ"
                   aria-label="Удалить документ"
-                  @click="remove(calculationDocument)"
+                  @click="remove(document)"
                 >
                   <i class="fi fi-rr-trash" aria-hidden="true"></i>
                 </button>
@@ -501,7 +517,7 @@ onBeforeUnmount(stopProcessingPolling)
           </tr>
         </tbody>
       </table>
-      <p v-else class="muted">За выбранный месяц документ не сформирован.</p>
+      <p v-else class="muted">За выбранный период документы не сформированы.</p>
     </div>
 
     <Teleport to="body">

@@ -3,13 +3,25 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import AppSelect from '../components/AppSelect.vue'
 import DocumentEditorTabs from '../components/DocumentEditorTabs.vue'
 import FilterPanel from '../components/FilterPanel.vue'
+import PeriodRangePicker from '../components/PeriodRangePicker.vue'
 import SortableTableHeader from '../components/SortableTableHeader.vue'
 import {
   subdivisionCharacteristicDocumentsApi,
   subdivisionCharacteristicsApi,
 } from '../api/subdivisionCharacteristics'
 import { uiWorkspacesApi } from '../api/uiWorkspaces'
-import { localDateString } from '../utils/period'
+import {
+  currentMonth,
+  createPeriod,
+  formatPeriodSummary,
+  localDateString,
+  periodQuery,
+} from '../utils/period'
+import {
+  hasGlobalPeriod,
+  setGlobalPeriod,
+  useGlobalPeriod,
+} from '../settings/periodFilterStore'
 
 const valueFormatter = new Intl.NumberFormat('ru-RU', {
   maximumFractionDigits: 8,
@@ -63,7 +75,7 @@ const documentFormOptions = ref({ subdivisions: [], characteristics: [] })
 const documentFormLoading = ref(false)
 let documentFormRequestId = 0
 
-const registerAsOfDate = ref(localDateString())
+const selectedPeriod = useGlobalPeriod()
 const registerShowHistory = ref(false)
 const registerSubdivisionId = ref('')
 const registerCharacteristicId = ref('')
@@ -85,8 +97,8 @@ const filterSummary = computed(() => {
   )
   return [
     registerShowHistory.value
-      ? 'Вся история'
-      : `На ${formatDate(registerAsOfDate.value)}`,
+      ? `История: ${formatPeriodSummary(selectedPeriod.value)}`
+      : `На конец периода: ${formatPeriodSummary(selectedPeriod.value)}`,
     subdivision ? `Подразделение: ${subdivision.name}` : 'Все подразделения',
     characteristic ? `Характеристика: ${characteristic.name}` : 'Все характеристики',
   ]
@@ -104,6 +116,9 @@ const documentCharacteristicSelectOptions = computed(() =>
 async function initialize() {
   loading.value = true
   error.value = ''
+  if (!hasGlobalPeriod()) {
+    setGlobalPeriod(createPeriod(currentMonth()))
+  }
   try {
     await loadWorkspace()
   } catch (e) {
@@ -114,8 +129,15 @@ async function initialize() {
 }
 
 async function loadWorkspace() {
+  const { from } = periodQuery(selectedPeriod.value)
+  const asOfDate = registerShowHistory.value
+    ? null
+    : selectedPeriod.value.to || null
+  const historyTo = registerShowHistory.value
+    ? selectedPeriod.value.to || null
+    : null
   const workspace = await uiWorkspacesApi.getSubdivisionCharacteristics(
-    registerAsOfDate.value,
+    asOfDate,
     registerSubdivisionId.value,
     registerCharacteristicId.value,
     registerShowHistory.value,
@@ -123,6 +145,8 @@ async function loadWorkspace() {
     sortDirection.value,
     registerSortBy.value,
     registerSortDirection.value,
+    registerShowHistory.value ? from : null,
+    historyTo,
   )
   subdivisions.value = workspace.subdivisions
   characteristics.value = workspace.characteristics
@@ -569,13 +593,10 @@ onMounted(initialize)
       <FilterPanel :summary="filterSummary">
         <div class="register-controls">
         <div class="form-field">
-          <label for="characteristic-register-date">Значения на дату</label>
-          <input
-            id="characteristic-register-date"
-            class="date-filter-input"
-            v-model="registerAsOfDate"
-            type="date"
-            :disabled="registerShowHistory"
+          <label>{{ registerShowHistory ? 'Период изменений' : 'Период' }}</label>
+          <PeriodRangePicker
+            id-prefix="characteristic-register-period"
+            v-model="selectedPeriod"
             @change="loadRegister"
           />
         </div>

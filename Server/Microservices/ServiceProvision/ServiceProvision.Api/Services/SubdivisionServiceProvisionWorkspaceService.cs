@@ -34,7 +34,7 @@ public sealed class SubdivisionServiceProvisionWorkspaceService
             Year = requestedPeriod.Year,
             Month = requestedPeriod.Month,
             PeriodFrom = requestedPeriod,
-            PeriodTo = requestedPeriod,
+            PeriodTo = requestedPeriod.AddMonths(1).AddDays(-1),
             Documents = await _documentService.GetListByMonthAsync(
                 requestedPeriod.Year,
                 requestedPeriod.Month,
@@ -51,8 +51,8 @@ public sealed class SubdivisionServiceProvisionWorkspaceService
         DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
         CancellationToken cancellationToken = default)
     {
-        var periodFrom = new DateOnly(from.Year, from.Month, 1);
-        var periodTo = new DateOnly(to.Year, to.Month, 1);
+        var periodFrom = from;
+        var periodTo = to;
         return new SubdivisionServiceProvisionWorkspaceDto
         {
             Year = periodFrom.Year,

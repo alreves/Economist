@@ -9,6 +9,11 @@ public interface IServiceCostCalculationWorkspaceService
         int? month,
         CancellationToken cancellationToken = default);
 
+    Task<ServiceCostCalculationsWorkspaceDto> GetByPeriodAsync(
+        DateOnly from,
+        DateOnly to,
+        CancellationToken cancellationToken = default);
+
     Task<ServiceCostCalculationDocumentFormDto?> GetFormAsync(
         ulong? id,
         DateOnly? periodMonth,

@@ -10,11 +10,15 @@ import SortableTableHeader from '../components/SortableTableHeader.vue'
 import { serviceProvisionApi } from '../api/serviceProvision'
 import { uiWorkspacesApi } from '../api/uiWorkspaces'
 import {
-  createPeriod,
   formatPeriodSummary,
   periodQuery,
-  readWorkspacePeriod,
 } from '../utils/period'
+import {
+  acceptWorkspacePeriod,
+  hasGlobalPeriod,
+  setGlobalPeriod,
+  useGlobalPeriod,
+} from '../settings/periodFilterStore'
 
 const periodFormatter = new Intl.DateTimeFormat('ru-RU', {
   month: 'long',
@@ -33,7 +37,7 @@ const error = ref('')
 const saving = ref(false)
 const formError = ref('')
 const formLoading = ref(false)
-const selectedPeriod = ref(createPeriod())
+const selectedPeriod = useGlobalPeriod()
 const sortBy = ref('Date')
 const sortDirection = ref('Descending')
 const showForm = ref(false)
@@ -71,9 +75,8 @@ async function initialize() {
 }
 
 async function loadWorkspace(resolveLatest = false) {
-  const { from, to } = resolveLatest
-    ? { from: null, to: null }
-    : periodQuery(selectedPeriod.value)
+  const hadPeriod = hasGlobalPeriod()
+  const { from, to } = periodQuery(selectedPeriod.value)
   const workspace = await uiWorkspacesApi.getServiceProvision(
     null,
     null,
@@ -82,9 +85,7 @@ async function loadWorkspace(resolveLatest = false) {
     from,
     to,
   )
-  if (resolveLatest) {
-    selectedPeriod.value = readWorkspacePeriod(workspace)
-  }
+  if (!hadPeriod) acceptWorkspacePeriod(workspace)
   documents.value = workspace.documents
 }
 
@@ -256,7 +257,8 @@ async function save() {
       editingId.value === null
         ? await serviceProvisionApi.create(payload)
         : await serviceProvisionApi.update(editingId.value, payload)
-    selectedPeriod.value = createPeriod(saved.periodMonth.slice(0, 7))
+    const month = saved.periodMonth.slice(0, 7)
+    setGlobalPeriod({ from: month, to: month })
     closeForm()
     await reloadWorkspace()
   } catch (e) {

@@ -2,6 +2,11 @@ const periodFormatter = new Intl.DateTimeFormat('ru-RU', {
   month: 'long',
   year: 'numeric',
 })
+const dateFormatter = new Intl.DateTimeFormat('ru-RU', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+})
 
 export function localDateString(date = new Date()) {
   const year = date.getFullYear()
@@ -15,7 +20,18 @@ export function currentMonth() {
 }
 
 export function createPeriod(month = currentMonth()) {
-  return { from: month, to: month }
+  return /^\d{4}-\d{2}$/.test(month)
+    ? { from: `${month}-01`, to: monthEndDate(month) }
+    : { from: month, to: month }
+}
+
+export function formatDateValue(value) {
+  if (!value) return '—'
+  const [year, month, day] = String(value).split('-').map(Number)
+  if (!Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(day)) {
+    return '—'
+  }
+  return dateFormatter.format(new Date(year, month - 1, day))
 }
 
 export function formatMonth(month) {
@@ -28,22 +44,42 @@ export function formatMonth(month) {
 
 export function formatPeriodSummary(period) {
   if (!period?.from) return 'Период не выбран'
-  if (!period.to || period.from === period.to) return formatMonth(period.from)
-  return `${formatMonth(period.from)} — ${formatMonth(period.to)}`
+  if (!period.to || period.from === period.to) return formatDateValue(period.from)
+  return `${formatDateValue(period.from)} — ${formatDateValue(period.to)}`
 }
 
 export function periodQuery(period) {
   return {
-    from: period?.from ? `${period.from}-01` : null,
-    to: period?.to ? `${period.to}-01` : null,
+    from: period?.from || null,
+    to: period?.to || null,
   }
 }
 
+export function monthEndDate(month) {
+  const [year, monthNumber] = String(month || '').split('-').map(Number)
+  if (!Number.isFinite(year) || !Number.isFinite(monthNumber)) return localDateString()
+  const day = new Date(year, monthNumber, 0).getDate()
+  return `${year}-${String(monthNumber).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+}
+
 export function readWorkspacePeriod(workspace) {
-  const fallback = workspace?.year && workspace?.month
+  const fallbackMonth = workspace?.year && workspace?.month
     ? `${workspace.year}-${String(workspace.month).padStart(2, '0')}`
-    : null
-  const from = workspace?.periodFrom?.slice(0, 7) || fallback
-  const to = workspace?.periodTo?.slice(0, 7) || fallback || from
-  return { from: from || currentMonth(), to: to || from || currentMonth() }
+    : currentMonth()
+  const normalize = (value, endOfMonth) => {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(String(value || ''))) return value
+    if (/^\d{4}-\d{2}$/.test(String(value || ''))) {
+      return endOfMonth ? monthEndDate(value) : `${value}-01`
+    }
+    return endOfMonth ? monthEndDate(fallbackMonth) : `${fallbackMonth}-01`
+  }
+  const from = normalize(
+    workspace?.periodFrom || workspace?.periodStart,
+    false,
+  )
+  const to = normalize(
+    workspace?.periodTo || workspace?.periodEnd || workspace?.periodFrom || workspace?.periodStart,
+    true,
+  )
+  return { from, to }
 }

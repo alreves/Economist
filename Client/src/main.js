@@ -6,6 +6,7 @@ import './styles/main.css'
 import { initializeAuth, redirectToLogin } from './auth/authStore'
 import { resizePersist } from './directives/resizePersist'
 import { ensureUserSettingsLoaded } from './settings/userSettingsStore'
+import { initializePeriodFilter } from './settings/periodFilterStore'
 
 const appRoot = document.getElementById('app')
 
@@ -19,6 +20,7 @@ initializeAuth()
     await ensureUserSettingsLoaded().catch(() => {
       // application remains available even if settings cannot be loaded
     })
+    initializePeriodFilter()
     createApp(App).use(router).directive('resize-persist', resizePersist).mount(appRoot)
   })
   .catch(() => {

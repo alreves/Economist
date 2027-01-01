@@ -9,12 +9,16 @@ import SortableTableHeader from '../components/SortableTableHeader.vue'
 import { conditionallyFixedExpensesApi } from '../api/conditionallyFixedExpenses'
 import { uiWorkspacesApi } from '../api/uiWorkspaces'
 import {
-  createPeriod,
   formatPeriodSummary,
   localDateString,
   periodQuery,
-  readWorkspacePeriod,
 } from '../utils/period'
+import {
+  acceptWorkspacePeriod,
+  hasGlobalPeriod,
+  setGlobalPeriod,
+  useGlobalPeriod,
+} from '../settings/periodFilterStore'
 
 const amountFormatter = new Intl.NumberFormat('ru-RU', {
   style: 'currency',
@@ -34,7 +38,7 @@ const error = ref('')
 const formError = ref('')
 const formLoading = ref(false)
 const saving = ref(false)
-const selectedPeriod = ref(createPeriod())
+const selectedPeriod = useGlobalPeriod()
 const sortBy = ref('Date')
 const sortDirection = ref('Descending')
 const showForm = ref(false)
@@ -79,9 +83,8 @@ async function initialize() {
 }
 
 async function loadWorkspace(resolveLatest = false) {
-  const { from, to } = resolveLatest
-    ? { from: null, to: null }
-    : periodQuery(selectedPeriod.value)
+  const hadPeriod = hasGlobalPeriod()
+  const { from, to } = periodQuery(selectedPeriod.value)
   const workspace = await uiWorkspacesApi.getConditionallyFixedExpenses(
     null,
     null,
@@ -90,9 +93,7 @@ async function loadWorkspace(resolveLatest = false) {
     from,
     to,
   )
-  if (resolveLatest) {
-    selectedPeriod.value = readWorkspacePeriod(workspace)
-  }
+  if (!hadPeriod) acceptWorkspacePeriod(workspace)
   documents.value = workspace.documents
 }
 
@@ -250,7 +251,8 @@ async function save() {
       editingId.value === null
         ? await conditionallyFixedExpensesApi.create(payload)
         : await conditionallyFixedExpensesApi.update(editingId.value, payload)
-    selectedPeriod.value = createPeriod(saved.operationDate.slice(0, 7))
+    const month = saved.operationDate.slice(0, 7)
+    setGlobalPeriod({ from: month, to: month })
     closeForm()
     await reloadWorkspace()
   } catch (e) {

@@ -4,12 +4,18 @@ const GAP = 4
 const VIEWPORT_PADDING = 8
 const MAX_HEIGHT = 280
 
-export function useFixedDropdownPanel({ root, panel, open, minWidth = 0 }) {
+export function useFixedDropdownPanel({
+  root,
+  panel,
+  open,
+  minWidth = 0,
+  maxHeight: configuredMaxHeight = MAX_HEIGHT,
+}) {
   const panelStyle = ref({
     left: '0px',
     top: '0px',
     width: '0px',
-    maxHeight: `${MAX_HEIGHT}px`,
+    maxHeight: `${configuredMaxHeight}px`,
   })
 
   function updatePosition() {
@@ -23,10 +29,13 @@ export function useFixedDropdownPanel({ root, panel, open, minWidth = 0 }) {
       window.innerHeight - rect.bottom - VIEWPORT_PADDING - GAP,
     )
     const spaceAbove = Math.max(0, rect.top - VIEWPORT_PADDING - GAP)
-    const desiredHeight = Math.min(panelHeight, MAX_HEIGHT)
+    const desiredHeight = Math.min(panelHeight, configuredMaxHeight)
     const openUp = spaceBelow < desiredHeight && spaceAbove > spaceBelow
     const availableHeight = openUp ? spaceAbove : spaceBelow
-    const maxHeight = Math.max(80, Math.min(MAX_HEIGHT, availableHeight))
+    const maxHeight = Math.max(
+      80,
+      Math.min(configuredMaxHeight, availableHeight),
+    )
     const visibleHeight = Math.min(panelHeight, maxHeight)
     const top = openUp ? rect.top - GAP - visibleHeight : rect.bottom + GAP
     const width = Math.min(

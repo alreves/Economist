@@ -22,7 +22,9 @@ public class SubdivisionCharacteristicRegisterService
         int? characteristicId = null,
         RegisterListSortField sortBy = RegisterListSortField.Date,
         DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        DateOnly? fromDate = null,
+        DateOnly? toDate = null)
     {
         if (!Enum.IsDefined(sortBy)
             || !Enum.IsDefined(sortDirection)
@@ -44,6 +46,23 @@ public class SubdivisionCharacteristicRegisterService
         if (characteristicId is int characteristic)
         {
             query = query.Where(x => x.CharacteristicId == characteristic);
+        }
+
+        if (fromDate.HasValue && toDate.HasValue && fromDate > toDate)
+        {
+            throw new ArgumentException(
+                "Дата окончания периода не может быть раньше даты начала.",
+                nameof(toDate));
+        }
+
+        if (fromDate.HasValue)
+        {
+            query = query.Where(x => x.EffectiveDate >= fromDate.Value);
+        }
+
+        if (toDate.HasValue)
+        {
+            query = query.Where(x => x.EffectiveDate <= toDate.Value);
         }
 
         if (asOfDate is null)

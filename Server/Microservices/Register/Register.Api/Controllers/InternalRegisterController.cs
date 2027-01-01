@@ -45,6 +45,35 @@ public sealed class InternalRegisterController : ControllerBase
         return Ok(await GetEntriesAsync(start, start.AddYears(1), cancellationToken));
     }
 
+    [HttpGet("range")]
+    public async Task<ActionResult<IReadOnlyList<RegisterCalculationEntryDto>>> GetRange(
+        [FromQuery] DateOnly from,
+        [FromQuery] DateOnly to,
+        CancellationToken cancellationToken)
+    {
+        if (from > to
+            || from.Year is < 2000 or > 2100
+            || to.Year is < 2000 or > 2100)
+        {
+            return BadRequest(new { error = "Некорректный период." });
+        }
+
+        return Ok(await GetEntriesAsync(from, to.AddDays(1), cancellationToken));
+    }
+
+    [HttpGet("latest")]
+    public async Task<ActionResult> GetLatest(CancellationToken cancellationToken)
+    {
+        var latest = await _dbContext.Entries
+            .AsNoTracking()
+            .OrderByDescending(x => x.OperationDate)
+            .Select(x => (DateOnly?)x.OperationDate)
+            .FirstOrDefaultAsync(cancellationToken);
+        return latest.HasValue
+            ? Ok(new { year = latest.Value.Year, month = latest.Value.Month })
+            : NoContent();
+    }
+
     private async Task<List<RegisterCalculationEntryDto>> GetEntriesAsync(
         DateOnly start,
         DateOnly end,

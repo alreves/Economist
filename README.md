@@ -639,11 +639,13 @@ proxies each frontend API prefix to its owning service.
   the factual-services and expense-distribution registers support source and
   recipient subdivisions; the characteristic register supports effective date
   and subdivision.
-- Document lists and monthly registers accept an inclusive calendar-month
-  range through `from` and `to` (`yyyy-MM-01`) and return the resolved
-  `periodFrom`/`periodTo`. When the period is omitted, the workspace selects
-  the latest period with available data. Single-month workspaces remain
-  backward compatible through `year`/`month`.
+- Document lists and registers accept an inclusive exact-date range through
+  `from` and `to` (`yyyy-MM-dd`) and return the resolved `periodFrom`/
+  `periodTo`. Date-based entries are filtered by their operation date; monthly
+  documents and entries are included when their calendar month intersects the
+  selected range. When the period is omitted, the workspace selects the latest
+  period with available data. Single-month workspaces remain backward
+  compatible through `year`/`month`.
 
 ## Organization cache
 

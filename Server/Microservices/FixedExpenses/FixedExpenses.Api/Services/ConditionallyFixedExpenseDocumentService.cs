@@ -66,8 +66,8 @@ public sealed class ConditionallyFixedExpenseDocumentService
                 nameof(to));
         }
 
-        var start = new DateOnly(from.Year, from.Month, 1);
-        var end = new DateOnly(to.Year, to.Month, 1).AddMonths(1);
+        var start = from;
+        var end = to.AddDays(1);
         return await GetListByDateRangeAsync(
             start,
             end,

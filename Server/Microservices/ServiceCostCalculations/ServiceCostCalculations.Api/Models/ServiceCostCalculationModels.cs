@@ -68,7 +68,13 @@ public class ServiceCostCalculationsWorkspaceDto
 
     public int Month { get; set; }
 
+    public DateOnly PeriodFrom { get; set; }
+
+    public DateOnly PeriodTo { get; set; }
+
     public ServiceCostCalculationDocumentListItemDto? Document { get; set; }
+
+    public IReadOnlyList<ServiceCostCalculationDocumentListItemDto> Documents { get; set; } = [];
 }
 
 public class ServiceCostCalculationProcessingResultDto

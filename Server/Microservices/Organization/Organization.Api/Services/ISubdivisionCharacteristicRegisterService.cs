@@ -11,7 +11,9 @@ public interface ISubdivisionCharacteristicRegisterService
         int? characteristicId = null,
         RegisterListSortField sortBy = RegisterListSortField.Date,
         DocumentSortDirection sortDirection = DocumentSortDirection.Descending,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        DateOnly? fromDate = null,
+        DateOnly? toDate = null);
 
     Task<SubdivisionCharacteristicRegisterEntryDto?> GetByIdAsync(
         int id,

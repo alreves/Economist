@@ -12,6 +12,11 @@ public interface IServiceCostCalculationDocumentService
         int month,
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<ServiceCostCalculationDocumentListItemDto>> GetByPeriodAsync(
+        DateOnly from,
+        DateOnly to,
+        CancellationToken cancellationToken = default);
+
     Task<ServiceCostCalculationDocumentDto?> GetByIdAsync(
         ulong id,
         CancellationToken cancellationToken = default);
