@@ -69,11 +69,6 @@ const loading = ref(false)
 const error = ref('')
 const filterSummary = computed(() => [formatPeriodSummary(selectedPeriod.value)])
 
-const selectedPeriodLabel = computed(() => {
-  if (!selectedPeriod.value.from) return ''
-  return formatPeriodSummary(selectedPeriod.value)
-})
-
 async function loadWorkspace() {
   loading.value = true
   error.value = ''
@@ -145,18 +140,12 @@ onMounted(loadWorkspace)
     <PageHeader
       title="Финансовые отчёты"
       description="Отчёты формируются на сервере по регистру доходов и расходов, иерархии подразделений, фактическим услугам и результатам распределения. Группы показывают сумму всех вложенных подразделений; общесистемные итоги не включают строки групп повторно."
-    >
-      <template #actions>
-        <span v-if="selectedPeriodLabel" class="period-chip">
-          {{ selectedPeriodLabel }}
-        </span>
-      </template>
-    </PageHeader>
+    />
 
     <FilterPanel :summary="filterSummary">
       <div class="report-filter-fields">
         <div class="form-field">
-          <label>Отчётный период</label>
+          <label>Период</label>
           <PeriodRangePicker
             id-prefix="financial-report-period"
             v-model="selectedPeriod"
@@ -628,19 +617,6 @@ onMounted(loadWorkspace)
 </template>
 
 <style scoped>
-.period-chip {
-  display: inline-flex;
-  align-items: center;
-  padding: 5px 10px;
-  border: 1px solid #dbe3ee;
-  border-radius: 999px;
-  background: #ffffff;
-  color: #475569;
-  font-size: 0.82rem;
-  font-weight: 600;
-  text-transform: capitalize;
-}
-
 .report-filter-fields {
   width: min(320px, 100%);
 }
